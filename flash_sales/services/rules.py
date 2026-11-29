@@ -27,6 +27,10 @@ logger = logging.getLogger("flash_sales.services.crud")
 
 MAX_DURATION_MINUTES = 120  # 2 heures — maximum autorise par l'app
 MAX_DAILY_SALES = 3  # max 3 ventes par jour
+SHOP_SUSPENDED_OPENING_MESSAGE = (
+    "Cette boutique est suspendue : ouverture de vente impossible pour le moment. "
+    "Contactez l'équipe HayaFlash."
+)
 
 
 class SaleRuleError(ValidationError):
@@ -127,12 +131,19 @@ def enforce_creation_rules(seller, start_time, end_time, *, exclude_pk=None, quo
         check_monthly_quota(seller, exclude_pk=exclude_pk)
 
 
+def check_shop_can_open(owner) -> None:
+    """Une boutique suspendue (SellerProfile.is_active faux) n'ouvre plus de vente."""
+    if not owner.is_active:
+        raise SaleRuleError(SHOP_SUSPENDED_OPENING_MESSAGE)
+
+
 def enforce_opening_rules(sale, start_time=None, end_time=None) -> None:
     """Defense en profondeur au passage a LIVE (manuel ou Celery).
 
     La vente est deja comptee dans le quota du mois : on l'exclut de son propre
     decompte (« hors cette vente, hors CANCELLED »).
     """
+    check_shop_can_open(sale.owner)
     enforce_creation_rules(
         sale.owner,
         start_time or sale.start_time,

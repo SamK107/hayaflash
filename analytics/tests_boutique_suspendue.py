@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from accounts.services.suspension import suspend_shop
 from analytics.tests import ViralGrowthFixture
+from flash_sales.models import SaleInterest
 from flash_sales.services.ordering import MSG_SHOP_UNAVAILABLE
 from orders.models import Order
 from orders.services.create_order import create_order
@@ -48,3 +49,33 @@ class SuspendedShopPublicPageTests(ViralGrowthFixture):
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, "Chaque paiement à la livraison est tracé")
+
+
+class SuspendedShopPulseAndAlertTests(ViralGrowthFixture):
+    def _pulse(self):
+        return self.client.get(reverse("flash_sale_pulse", kwargs={"slug": self.sale.public_slug}))
+
+    def _alert(self):
+        return self.client.post(
+            reverse("flash_sale_interest", kwargs={"slug": self.sale.public_slug}),
+            data={"phone": "+22370000921", "name": "Awa"},
+            content_type="application/json",
+        )
+
+    def test_pulse_returns_404_even_with_a_cached_value(self) -> None:
+        cache.clear()
+        self.assertEqual(self._pulse().status_code, 200)  # remplit le cache
+        suspend_shop(self.seller, actor=None, reason="Test pouls")
+        self.assertEqual(self._pulse().status_code, 404)
+
+    def test_alert_signup_is_refused_and_nothing_is_stored(self) -> None:
+        cache.clear()
+        suspend_shop(self.seller, actor=None, reason="Test alerte")
+        resp = self._alert()
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json()["error"], MSG_SHOP_UNAVAILABLE)
+        self.assertFalse(SaleInterest.objects.exists())
+
+    def test_active_shop_still_accepts_alert_signup(self) -> None:
+        cache.clear()
+        self.assertEqual(self._alert().status_code, 201)
