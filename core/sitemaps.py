@@ -46,9 +46,9 @@ class FlashSaleSitemap(Sitemap):
         # Seules les ventes visibles publiquement méritent d'être indexées —
         # une vente terminée/annulée n'a plus d'intérêt pour un moteur de
         # recherche et sa page affiche un état "vente terminée".
-        return FlashSale.objects.filter(live_now_q() | upcoming_q()).order_by(
-            "-start_time"
-        )
+        return FlashSale.objects.filter(
+            live_now_q() | upcoming_q(), owner__is_active=True
+        ).order_by("-start_time")
 
     def location(self, item):
         return reverse("public_flash_sale", kwargs={"slug": item.public_slug})
