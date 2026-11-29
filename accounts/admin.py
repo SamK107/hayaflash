@@ -16,11 +16,25 @@ from core.services.client_ip import get_client_ip
 from .models import SellerProfile, ShopReport, User
 
 
+# « Is active » d'une boutique ne se modifie que par les actions de suspension :
+# elles exigent un motif et ecrivent AuditLog (accounts/services/suspension.py).
+SHOP_ACTIVE_HELP = (
+    "Lecture seule. Pour changer cet état, allez dans la liste des boutiques et utilisez "
+    "l'action « Suspendre la boutique » ou « Réactiver la boutique » (motif obligatoire, "
+    "journal d'audit)."
+)
+
+
 class SellerProfileInline(admin.StackedInline):
     model = SellerProfile
     extra = 0
     can_delete = False
     max_num = 1
+    readonly_fields = ("is_active",)
+
+    def get_formset(self, request, obj=None, **kwargs):
+        kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}
+        return super().get_formset(request, obj, **kwargs)
 
 
 @admin.register(User)
@@ -174,6 +188,11 @@ class SellerProfileAdmin(admin.ModelAdmin):
     list_filter   = ("is_active", "trust_level")
     search_fields = ("seller_code", "business_name", "user__phone", "user__display_name")
     actions = [_action_free, _action_medium, _action_pro, _action_suspend, _action_reactivate]
+    readonly_fields = ("is_active",)
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}
+        return super().get_form(request, obj, change=change, **kwargs)
 
     @admin.display(description="Signalements", ordering="_reports_count")
     def reports_count(self, obj):
