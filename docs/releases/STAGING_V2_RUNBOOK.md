@@ -20,7 +20,7 @@ Les commandes qui suivent supposent un shell SSH sur le VPS, dans le dossier de 
 | D1 | Accepter ou non que la recette Orange (étape 4.2) utilise de l'argent réel | Staging et prod partagent les mêmes identifiants Orange Money. Un paiement de test à 100 FCFA est donc un **vrai paiement** sur le compte marchand de production. | Registre rc1, F-165 (risque accepté le 02/11/2026) |
 | D2 | Valeur de `PARTNER_REGISTRATIONS_OPEN` en staging | Ouvrir l'inscription partenaire en staging teste le parcours ; en prod elle reste fermée tant que D11 n'est pas tranchée. | Section 3 |
 | D3 | Valeur de `MARKET_REQUIRE_VERIFIED` en prod | Vrai = le Marché ne liste que les boutiques vérifiées : change la visibilité des boutiques existantes. Reste faux tant que non décidé. | `flash_sales/services/marche_visibility.py` |
-| D4 | Point (b) du finding F-170 (accès du grossiste par URL en dur) | Non précisé : rien à valider tant qu'il n'est pas décrit. | Registre rc1, F-170 |
+| D4 | Point (b) du finding F-172(accès du grossiste par URL en dur) | Non précisé : rien à valider tant qu'il n'est pas décrit. | Registre rc1, F-172|
 | D5 | Fenêtre de déploiement staging | Une migration et un redémarrage de `web` ; le staging n'est pas sur un domaine indexé (`SITE_NOINDEX`), mais des utilisateurs de test peuvent être connectés. | — |
 
 ---
@@ -259,7 +259,7 @@ Pour chaque point : le résultat attendu, et la preuve à noter (capture ou sort
 - Avec `DISTRIB_ENABLED=true` : `/platform-admin/` affiche « Grossistes » à côté de « Programme partenaires » et « Boutiques et bilans » (`templates/core/platform_admin.html:21`).
 - Avec `false` : le lien disparaît, `/distrib/*` renvoie 404.
 - Accès grossiste : se connecter avec un compte grossiste de test. Attendu : redirection vers `/distrib/` après `/login/` sans `next`. Le lien « Espace grossiste » est visible sur `/login/` (`{% url %}`, pas en dur).
-- Point (b) de F-170 (accès par URL en dur) : **non précisé** ; décision D4 avant de le tester.
+- Point (b) de F-172(accès par URL en dur) : **non précisé** ; décision D4 avant de le tester.
 
 ---
 
@@ -274,14 +274,14 @@ Ce qui doit être vrai pour autoriser **(a)** la fusion de la PR #111 (`integrat
 - [ ] Recette 4.1, 4.3, 4.4, 4.5, 4.6 : résultat attendu, preuves notées.
 - [ ] Recette 4.2 : faite **ou** non réalisée avec décision explicite du fondateur sur D1.
 - [ ] Recette 4.7 : faite avec `MARKET_REQUIRE_VERIFIED=true` puis remise à `false`, ou décision D3 prise.
-- [ ] Recette 4.8 : lien Grossistes et accès grossiste vérifiés ; F-170 mis à jour (ou accepté tel quel par le fondateur).
+- [ ] Recette 4.8 : lien Grossistes et accès grossiste vérifiés ; F-172mis à jour (ou accepté tel quel par le fondateur).
 - [ ] Toutes les CI de #111 vertes (`ci.yml`, `deps-audit.yml`), y compris le seuil de couverture 88 et le check --deploy (voir `docs/releases/reports/pending/JOURNAL_K.md`).
 - [ ] Aucune erreur 500 nouvelle dans les logs de staging pendant la recette.
 
 ### 5.2 Avant le déploiement de prod
 - [ ] Tout ce qui précède, plus les mêmes migrations vérifiées sur prod (stock négatif = 0, sauvegarde de prod faite avec `backup.sh`).
 - [ ] `PARTNER_REGISTRATIONS_OPEN=false` et `MARKET_REQUIRE_VERIFIED` (D3) fixés explicitement dans `/srv/hayaflash-prod/.env`.
-- [ ] `DISTRIB_ENABLED` de prod **relevé** (section 1.2/1.3) : la valeur attendue dépend de F-170, et `CLAUDE.md` affirme `true` alors que le fondateur ne voit pas le lien sur prod.
+- [ ] `DISTRIB_ENABLED` de prod **relevé** (section 1.2/1.3) : la valeur attendue dépend de F-172, et `CLAUDE.md` affirme `true` alors que le fondateur ne voit pas le lien sur prod.
 - [ ] Commande de retour arrière relevée (section 2.2) et testée sur staging.
 - [ ] Autorisation explicite du fondateur pour la commande `deploy_vps.sh` sur **prod**, sans `--yes`, avec `--ref` exact.
 
@@ -292,6 +292,6 @@ Ce qui doit être vrai pour autoriser **(a)** la fusion de la PR #111 (`integrat
 1. **D1** : recette Orange à 100 FCFA avec argent réel sur le compte marchand partagé (F-165) — oui / non.
 2. **D2** : `PARTNER_REGISTRATIONS_OPEN` en staging (et valeur de prod, fermée jusqu'à D11).
 3. **D3** : `MARKET_REQUIRE_VERIFIED` en prod (défaut faux recommandé).
-4. **D4** : description du point (b) de F-170 (accès grossiste par URL en dur).
+4. **D4** : description du point (b) de F-172(accès grossiste par URL en dur).
 5. **D5** : fenêtre de déploiement staging.
 6. Validation explicite de chaque commande marquée **MODIFIE LE SERVEUR** et de toute lecture sur **prod** (1.2 et 1.3).
