@@ -21,6 +21,7 @@ from analytics.services.view_tracking import (
     record_page_view,
     resolve_share_link_by_token,
 )
+from flash_sales.services.ordering import MSG_SHOP_UNAVAILABLE
 
 
 def _apply_public_cache_headers(
@@ -63,6 +64,8 @@ def flash_sale_public_page(request, slug: str):
     context = resolve_flash_sale_public_page(request, slug)
     if context.get("not_found"):
         raise Http404("Vente flash introuvable.")
+    if context.get("shop_unavailable"):
+        return render(request, "analytics/shop_unavailable.html", status=200)
 
     source = normalize_tracking_source(request.GET.get("src"))
     share_link = context.get("share_link")
@@ -97,6 +100,8 @@ def flash_sale_pulse(request, slug: str):
             "id", "public_slug", "status", "start_time", "end_time", "owner_id"
         ),
         public_slug=(slug or "").strip().lower(),
+        # Boutique suspendue : 404 avant le cache, aucun chiffre de la vente ne sort.
+        owner__is_active=True,
     )
     response = JsonResponse(get_live_pulse(flash_sale))
     response["Cache-Control"] = "no-store"
@@ -141,7 +146,12 @@ def flash_sale_interest(request, slug: str):
             {"error": "Trop de requêtes. Réessayez plus tard."}, status=429
         )
 
-    flash_sale = get_object_or_404(FlashSale, public_slug=slug)
+    flash_sale = get_object_or_404(
+        FlashSale.objects.select_related("owner"), public_slug=slug
+    )
+    if not flash_sale.owner.is_active:
+        # Le tiroir « M'alerter » affiche ce message (page ouverte avant la suspension).
+        return JsonResponse({"error": MSG_SHOP_UNAVAILABLE}, status=404)
 
     try:
         data = json.loads(request.body)

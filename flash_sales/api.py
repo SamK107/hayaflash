@@ -24,7 +24,9 @@ def flash_sale_list_api(request: Request) -> Response:
     corrige separement dans config/api_urls.py).
     """
     sales = (
-        FlashSale.objects.filter(live_now_q() | upcoming_q())
+        # Boutique suspendue : ses ventes sortent de l'API publique. Pas de
+        # marche_shop_q : le niveau de confiance ne concerne que le Marche.
+        FlashSale.objects.filter(live_now_q() | upcoming_q(), owner__is_active=True)
         .select_related("owner")
         .order_by("start_time")
     )
@@ -39,7 +41,7 @@ def flash_sale_list_api(request: Request) -> Response:
 def flash_sale_detail_api(request: Request, slug: str) -> Response:
     """GET /api/v1/flash-sales/<slug>/ — detail + produits. Public, voir ci-dessus."""
     try:
-        sale = FlashSale.objects.get(public_slug=slug)
+        sale = FlashSale.objects.get(public_slug=slug, owner__is_active=True)
     except FlashSale.DoesNotExist:
         return Response(
             {"error": "not_found", "detail": "Vente introuvable."}, status=404

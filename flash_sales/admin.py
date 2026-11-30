@@ -5,7 +5,11 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 
 from flash_sales.models import FlashSale, FlashSaleStatus
-from flash_sales.services.rules import SaleRuleError, enforce_creation_rules
+from flash_sales.services.rules import (
+    SaleRuleError,
+    check_shop_can_open,
+    enforce_creation_rules,
+)
 from products.models import FlashSaleProduct
 
 
@@ -53,6 +57,8 @@ class FlashSaleAdminForm(forms.ModelForm):
             # de vendeur ; a LIVE, memes regles qu'a l'ouverture (open_sale).
             quota = owner_changed or went_live
         try:
+            if pk is not None and "status" in self.changed_data and cleaned.get("status") == FlashSaleStatus.LIVE:
+                check_shop_can_open(owner)
             enforce_creation_rules(owner, start, end, exclude_pk=pk, quota=quota)
         except SaleRuleError as exc:
             raise ValidationError(exc.messages) from exc
