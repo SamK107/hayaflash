@@ -84,3 +84,29 @@ Distrib non bloqué ; achat d'abonnement bloqué ; expiration 48 h suspendue.
 ## Questions ouvertes
 
 Q1 à Q10 : `docs/specs/B_SPEC.md` § 10.
+
+## Rapport final
+
+| Critère | Test | Résultat |
+|---|---|---|
+| A1 | `accounts/tests_suspension_readonly.py` (un sous-test par écriture, base inchangée ; consultation par route) ; `orders/tests_expiration_suspension.py` | Vert |
+| A2 | `accounts/tests_suspension_banner.py::SuspensionAdminTextTests` | Vert |
+| A3 | `subscriptions/tests_business_locked.py` ; `tests_plan_features.py` inchangé | Vert |
+| A4 | `grep -n APDP docs/releases/PREREQUIS_PROD.md` (section 8) | Présente |
+| A5 | `analytics/tests_sale_source.py` (F12, collecte) ; liste d'attente, bilan, ligne de valeur, boutique personnalisée, F12 lecture : Q1 à Q5 | Vert / en questions ouvertes |
+| A6 | ruff 0.16.9 (commande CI) ; `check` ; `makemigrations --check` ; suite complète SQLite | « All checks passed! » ; aucun problème ; aucun changement ; 2506 réussis, 7 ignorés (concurrence PostgreSQL), 1 xfail, 0 échec ; couverture globale 96,58 % (seuil 60), modules critiques 92 % (seuil 88) |
+
+Couverture : pas de mesure de référence prise avant les changements ; la non-baisse est prouvée par les seuils de la CI seulement.
+PostgreSQL local (`hf-pg-test`) : 129 tests ciblés réussis (expiration dont concurrence, suspension, F12, BUSINESS, migration 0012).
+La suite complète sur PostgreSQL n'a pas été lancée.
+
+Migrations : `subscriptions/0011_plan_business_choices` (choix seuls), `subscriptions/0012_seed_plan_business` (RunPython, une ligne, réversible), `analytics/0003_ordersource` (CreateModel).
+
+Non vérifié : navigateur réel, suite complète PostgreSQL, staging, version en production.
+
+Validation par le fondateur :
+
+```
+cd C:\projets\hf-phase-b
+C:\projets\hayaflash\.venv\Scripts\python.exe -m pytest --ds=config.settings.test accounts orders/tests_expiration_suspension.py subscriptions/tests_business_locked.py analytics/tests_sale_source.py -q
+```
