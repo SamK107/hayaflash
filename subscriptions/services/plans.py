@@ -24,8 +24,8 @@ from subscriptions.models import Plan
 logger = logging.getLogger(__name__)
 
 # ── Valeurs de secours (= valeurs d'origine, reprises par la migration 0008) ──
-DEFAULT_PRICES = {Plan.FREE: 0, Plan.MEDIUM: 2000, Plan.PRO: 5000}
-DEFAULT_MONTHLY_LIMITS = {Plan.FREE: 3, Plan.MEDIUM: 10, Plan.PRO: None}
+DEFAULT_PRICES = {Plan.FREE: 0, Plan.MEDIUM: 2000, Plan.PRO: 5000, Plan.BUSINESS: 10000}
+DEFAULT_MONTHLY_LIMITS = {Plan.FREE: 3, Plan.MEDIUM: 10, Plan.PRO: None, Plan.BUSINESS: None}
 DEFAULT_DURATION_DAYS = 31
 # Sans la ligne du quota : elle est generee par quota_label() pour rester
 # toujours coherente avec la limite configuree.
@@ -48,18 +48,39 @@ DEFAULT_FEATURES = {
         "Support prioritaire WhatsApp",
         "Accès aux nouvelles fonctionnalités en avant-première",
     ],
+    # Aucune fonction Business n'est livrée : rien n'est annoncé (D6).
+    Plan.BUSINESS: [],
 }
 
 PAID_PLANS = (Plan.MEDIUM, Plan.PRO)
 
+# ── Verrou BUSINESS (D6) ──────────────────────────────────────────────────────
+# NE PAS passer a True sans les trois conditions de SPEC_05 § 2.3 : D6 remplie,
+# 14 jours de production sans incident, accord explicite du fondateur.
+# subscriptions/tests_business_locked.py echoue si le verrou saute. Ni la base
+# (PlanConfig.is_active) ni l'environnement ne peuvent le lever.
+BUSINESS_OPEN: bool = False
+BUSINESS_LOCKED_MESSAGE = (
+    "Le plan Business n'est pas ouvert : décision D6 non levée (SPEC_05 § 2.3)."
+)
+
+
+def is_plan_locked(plan: str) -> bool:
+    return plan == Plan.BUSINESS and not BUSINESS_OPEN
+
+
+
 # Matrice des droits (contrôle central, EXECUTION_V2 § 3). Un plan absent d'une
-# fonctionnalité n'y a pas accès. Ne pas y ajouter BUSINESS avant son ouverture
-# (SPEC_05 § 2.3) : un plan inconnu de la matrice est refusé (fail-closed).
+# fonctionnalité n'y a pas accès (fail-closed). BUSINESS n'y figure pas : il
+# hérite des droits d'un autre plan (PLAN_INHERITS), une fois ouvert seulement.
 PLAN_FEATURES: dict[str, frozenset[str]] = {
     "stats": frozenset({Plan.MEDIUM, Plan.PRO}),  # statistiques de ventes (30 jours)
     "advanced_stats": frozenset({Plan.PRO}),  # analyses avancées, historique complet
     "paid_subscription": frozenset(PAID_PLANS),  # plan payant : achetable, compté comme payé
 }
+
+
+PLAN_INHERITS: dict[str, str] = {Plan.BUSINESS: Plan.PRO}
 
 
 def plan_has_feature(plan: str, feature: str) -> bool:
@@ -70,7 +91,9 @@ def plan_has_feature(plan: str, feature: str) -> bool:
     """
     if feature not in PLAN_FEATURES:
         raise ValueError(f"Fonctionnalité de plan inconnue : {feature!r}")
-    return plan in PLAN_FEATURES[feature]
+    if is_plan_locked(plan):
+        return False
+    return PLAN_INHERITS.get(plan, plan) in PLAN_FEATURES[feature]
 
 
 CACHE_KEY = "subscriptions:plan_config:v1"
@@ -95,7 +118,7 @@ def _default(plan: str) -> PlanValues:
         monthly_sales_limit=DEFAULT_MONTHLY_LIMITS[plan],
         duration_days=DEFAULT_DURATION_DAYS,
         features=tuple(DEFAULT_FEATURES[plan]),
-        is_active=True,
+        is_active=plan != Plan.BUSINESS,
         from_db=False,
     )
 
@@ -180,7 +203,7 @@ def get_duration_days(plan: str) -> int:
 
 
 def is_plan_active(plan: str) -> bool:
-    return get_plan_config(plan).is_active
+    return not is_plan_locked(plan) and get_plan_config(plan).is_active
 
 
 def quota_label(plan: str) -> str:

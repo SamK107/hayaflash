@@ -44,7 +44,7 @@
               <i data-lucide="crown" class="w-5 h-5 text-amber-600"></i>
             </div>
             <div>
-              <p class="font-bold text-gray-900">Plan Pro <i data-lucide="sparkles" class="hf-icon-inline" aria-hidden="true"></i></p>
+              <p class="font-bold text-gray-900">Plan {{ sub.plan_label }} <i data-lucide="sparkles" class="hf-icon-inline" aria-hidden="true"></i></p>
               <p class="text-xs text-amber-600">
                 {% if sub.expires_at %}Expire le {{ sub.expires_at|date:"d/m/Y" }}{% else %}Actif sans expiration{% endif %}
               </p>

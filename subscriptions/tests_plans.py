@@ -124,7 +124,9 @@ def _webhook(payment, *, status="SUCCESS", **extra):
 class PlanConfigSeedAndFallbackTests(PlanCacheIsolation):
     def test_data_migration_seeds_three_rows(self):
         rows = {r.plan: r for r in PlanConfig.objects.all()}
-        self.assertEqual(set(rows), {Plan.FREE, Plan.MEDIUM, Plan.PRO})
+        self.assertEqual(set(rows), {Plan.FREE, Plan.MEDIUM, Plan.PRO, Plan.BUSINESS})
+        # 4e ligne (migration 0012) : inactive. Les trois lignes historiques restent identiques.
+        self.assertFalse(rows.pop(Plan.BUSINESS).is_active)
         self.assertEqual((rows[Plan.FREE].price, rows[Plan.FREE].monthly_sales_limit), (0, 3))
         self.assertEqual((rows[Plan.MEDIUM].price, rows[Plan.MEDIUM].monthly_sales_limit), (2000, 10))
         self.assertEqual((rows[Plan.PRO].price, rows[Plan.PRO].monthly_sales_limit), (5000, None))
