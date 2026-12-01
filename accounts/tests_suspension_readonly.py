@@ -174,3 +174,87 @@ class MiddlewareInstalledTests(SimpleTestCase):
         mine = names.index("accounts.middleware.SuspendedShopReadOnlyMiddleware")
         self.assertGreater(mine, names.index("django.contrib.auth.middleware.AuthenticationMiddleware"))
         self.assertGreater(mine, names.index("django.contrib.messages.middleware.MessageMiddleware"))
+
+
+class SuspendedReadAccessTests(SuspendedFixture):
+    """Consultation : memes donnees, aucun bouton d'action."""
+
+    FORBIDDEN_MARKUP = (
+        "advance-status/", "/cancel/", "unblock-phone/", 'name="action"', '"action": "mark_', "Fermer la vente",
+    )
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Une commande confirmee AVANT suspension : une boutique active a des boutons de livraison.
+        reactivate_shop(self.seller, actor=None, reason="Preparation")
+        self.confirmed = self._place("Client Y", "+15559990003")
+        url = reverse("orders:seller_order_advance_status", args=[self.confirmed.pk])
+        self.assertEqual(self.client.post(url).status_code, 200)
+        suspend_shop(self.seller, actor=None, reason="Test lecture")
+
+    def _screens(self) -> dict[str, str]:
+        q = f"?flash_sale_id={self.sale.pk}"
+        return {
+            "commandes": reverse("orders:seller_dashboard"),
+            "commandes : indicateurs": reverse("orders:seller_dashboard_kpi"),
+            "commandes : liste": reverse("orders:seller_dashboard_orders"),
+            "livraisons": reverse("orders:seller_deliveries_dashboard") + q,
+            "livraisons : résumé": reverse("orders:seller_deliveries_summary") + q,
+            "livraisons : liste": reverse("orders:seller_deliveries_list") + q,
+            "export CSV": reverse("orders:export_orders_csv", args=[self.sale.pk]),
+        }
+
+    def _get(self, url):
+        cache.clear()
+        return self.client.get(url)
+
+    def test_pages_and_partials_are_readable(self) -> None:
+        # La page « livraisons » ne contient pas les lignes : HTMX charge le fragment.
+        with_customer = {"commandes", "commandes : liste", "livraisons : liste", "export CSV"}
+        for label, url in self._screens().items():
+            with self.subTest(screen=label):
+                resp = self._get(url)
+                self.assertEqual(resp.status_code, 200)
+                if label in with_customer:
+                    self.assertContains(resp, "Client X")
+
+    def test_no_action_button_in_read_only(self) -> None:
+        for label, url in self._screens().items():
+            resp = self._get(url)
+            html = resp.content.decode()
+            for markup in self.FORBIDDEN_MARKUP:
+                with self.subTest(screen=label, markup=markup):
+                    self.assertEqual(resp.status_code, 200)
+                    self.assertNotIn(markup, html)
+
+    def test_unblock_button_hidden_but_warning_kept(self) -> None:
+        from django.template.loader import render_to_string
+
+        from orders.services.dashboard import as_read_only_order_row, get_order_row_context
+
+        row = {**get_order_row_context(self.seller_user, self.order.pk), "phone_blocked": True}
+        html = render_to_string("orders/partials/order_row.html", {"row": as_read_only_order_row(row)})
+        self.assertIn("Numéro bloqué", html)
+        self.assertNotIn("Débloquer ce numéro", html)
+
+    def test_active_shop_still_has_buttons(self) -> None:
+        reactivate_shop(self.seller, actor=None, reason="Fin")
+        self.assertContains(self._get(self._screens()["commandes : liste"]), "advance-status/")
+        self.assertContains(self._get(self._screens()["livraisons : liste"]), 'value="start_delivery"')
+
+    def test_delivery_api_list_still_readable(self) -> None:
+        resp = self._get(reverse("api-v1-delivery-list") + f"?flash_sale_id={self.sale.pk}")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_foreign_data_stays_hidden(self) -> None:
+        other = self.other_user.seller_profile
+        sale = FlashSale.objects.create(
+            title="Etrangere", owner=other, status=FlashSaleStatus.LIVE,
+            start_time=timezone.now() - timedelta(hours=1), end_time=timezone.now() + timedelta(hours=1),
+        )
+        Order.service_objects.create(flash_sale=sale, customer_name="Intrus", customer_phone="+22370000999")
+        export = self._get(reverse("orders:export_orders_csv", args=[sale.pk]))
+        self.assertEqual(export.status_code, 404)
+        listing = self._get(reverse("orders:seller_deliveries_list") + f"?flash_sale_id={sale.pk}")
+        self.assertEqual(listing.status_code, 403)
+        self.assertNotContains(self._get(reverse("orders:seller_dashboard")), "Intrus")

@@ -29,6 +29,7 @@ from accounts.models import SellerProfile
 from delivery.models import Delivery
 from delivery.services.seller_dashboard import (
     apply_delivery_action_from_form,
+    as_read_only_delivery_row,
     get_delivery_row_context,
     get_delivery_summary,
     list_delivery_rows,
@@ -51,6 +52,11 @@ def _require_seller(user) -> bool:
     if not user.is_authenticated:
         return False
     return SellerProfile.objects.filter(user=user, is_active=True).exists()
+
+
+def _has_shop(user) -> bool:
+    """Boutique active ou suspendue : consultation de ses livraisons."""
+    return user.is_authenticated and SellerProfile.objects.filter(user=user).exists()
 
 
 def _parse_flash_sale_id(request) -> int | None:
@@ -94,7 +100,7 @@ def _rate_limited_partial_html(
 @login_required
 @require_GET
 def seller_deliveries_dashboard(request):
-    if not _require_seller(request.user):
+    if not _has_shop(request.user):
         return redirect_without_seller_profile(request)
 
     flash_sale_id = _parse_flash_sale_id(request)
@@ -140,7 +146,7 @@ def seller_deliveries_dashboard(request):
 @login_required
 @require_GET
 def seller_deliveries_summary_partial(request):
-    if not _require_seller(request.user):
+    if not _has_shop(request.user):
         return HttpResponseForbidden("Profil vendeur requis.")
 
     flash_sale_id = _require_flash_sale_id(request)
@@ -168,7 +174,7 @@ def seller_deliveries_summary_partial(request):
 @login_required
 @require_GET
 def seller_deliveries_list_partial(request):
-    if not _require_seller(request.user):
+    if not _has_shop(request.user):
         return HttpResponseForbidden("Profil vendeur requis.")
 
     flash_sale_id = _require_flash_sale_id(request)
@@ -183,6 +189,8 @@ def seller_deliveries_list_partial(request):
             flash_sale_id=flash_sale_id,
             status_filter=status_filter,
         )
+        if not request.user.seller_profile.is_active:
+            rows = [as_read_only_delivery_row(row) for row in rows]
         return render_to_string(
             "delivery/partials/delivery_list.html",
             {"delivery_rows": rows},
