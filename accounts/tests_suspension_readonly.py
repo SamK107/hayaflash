@@ -258,3 +258,10 @@ class SuspendedReadAccessTests(SuspendedFixture):
         listing = self._get(reverse("orders:seller_deliveries_list") + f"?flash_sale_id={sale.pk}")
         self.assertEqual(listing.status_code, 403)
         self.assertNotContains(self._get(reverse("orders:seller_dashboard")), "Intrus")
+
+    def test_banner_context_processor_in_base_settings(self) -> None:
+        from config.settings import base
+
+        processors = base.TEMPLATES[0]["OPTIONS"]["context_processors"]
+        self.assertIn("core.context_processors.shop_suspension", processors)
+

@@ -289,6 +289,7 @@ TEMPLATES = [
                 "core.context_processors.seller_interests_count",
                 "core.context_processors.active_live_sale",
                 "core.context_processors.pwa_install",
+                "core.context_processors.shop_suspension",
             ],
         },
     },

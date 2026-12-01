@@ -1,8 +1,9 @@
 """Suspension et reactivation d'une boutique par l'equipe (admin).
 
 Une suspension bascule ``SellerProfile.is_active`` : la boutique disparait du
-Marche et ne peut plus creer de vente (flash_sales/services/crud.py). Rien n'est
-supprime. Chaque action laisse une entree ``AuditLog`` (qui, quand, motif).
+Marche et ne peut plus creer de vente (flash_sales/services/crud.py). La vendeuse
+passe en lecture seule (accounts/middleware.py) et ses commandes en attente
+n'expirent plus (orders/services/expiration.py). Rien n'est supprime. Chaque action laisse une entree ``AuditLog`` (qui, quand, motif).
 
 Ce service ne touche ni le compte utilisateur (connexion), ni l'abonnement, ni
 les ventes deja ouvertes : ce sont des decisions distinctes.
