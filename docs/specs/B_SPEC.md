@@ -104,11 +104,12 @@ Forme de la réponse : JSON `{"detail": message}` sous `/api/` ; texte pour une 
 | `seller_settings` | Mot de passe (la vue ne traite rien d'autre) |
 | `api-v1-orders`, `flash_sale_interest`, `shop_report`, `payments-initiate` | Actions en tant que cliente |
 | `billing_callback_orange`, `subscriptions:payment_callback` | Webhooks Orange |
-| tout l'espace de noms `distrib:` | Rôle grossiste / Distrib **non bloqué** (question Q9) |
+| tout l'espace de noms `distrib:`, **sauf `distrib:reseller_import`** | Réponse à un versement comprise ; l'**import** d'un produit crée un produit dans la boutique : refusé pour une boutique suspendue (`WRITE_BLOCKED_VIEWS`, décision du 01/12/2026) |
+| `partner_doc_accept` | Acceptation d'un document du programme partenaires (décision du 01/12/2026) |
 
 **Données personnelles** : les demandes d'accès ou de suppression sont exemptées, mais l'application n'a **aucune vue** pour elles. Elles se font par e-mail à contact@hayaflash.com (politique de confidentialité), adresse affichée dans le bandeau. Toute vue de ce type ajoutée plus tard doit entrer dans la liste des exemptions.
 
-Les comptes `is_staff` ne sont jamais filtrés (équipe, pas vendeuse). Le webhook `payments-webhook` (fournisseur fictif, appel serveur sans session) n'est pas exempté : le middleware ne le voit jamais comme connecté. `partner_doc_accept` n'est pas exempté (question Q10).
+Les comptes `is_staff` ne sont jamais filtrés (équipe, pas vendeuse). Le webhook `payments-webhook` (fournisseur fictif, appel serveur sans session) n'est pas exempté : le middleware ne le voit jamais comme connecté.
 
 ### 4.2 bis Expiration des commandes en attente
 
@@ -254,10 +255,10 @@ Non marqués : `rel=canonical`, `og:url`, sitemap, `flash_sale_url`, et les lien
 | Q4 | **Boutique personnalisée** : quels champs (bannière, logo, adresse lisible, badge), quelles limites de taille, que devient la page après rétrogradation ? |
 | Q5 | **F12, lecture** : liée à Q2. Compte-t-on toutes les commandes, les non annulées ou les encaissées ? Des montants en plus des nombres ? |
 | Q6 | **F12, liens ambigus** : bouton « Partager » du téléphone, « Copier le lien » côté vendeuse, lien envoyé à la vendeuse par la saisie assistée, passage par la page boutique `/s/`. Aujourd'hui comptés `direct`. |
-| Q7 | **Suspendue et livraisons prises** : elle ne peut ni confirmer ni livrer ; commandes en attente et livraisons confirmées restent en l'état sans limite de durée, stock réservé. Faut-il permettre de les terminer, ou une sortie au bout d'un certain temps ? |
-| Q8 | **Abonnement** : l'achat est bloqué. L'abonnement continue de courir pendant la suspension : faut-il le prolonger à la réactivation ? |
-| Q9 | **Rôle grossiste / Distrib** : non bloqué, y compris les actions **revendeur** sous `/distrib/` d'une boutique suspendue (importer un produit crée un produit dans sa boutique, répondre à un versement). Faut-il en bloquer une partie ? |
-| Q10 | **Compte partenaire et boutique suspendue** : connectée, elle ne peut pas accepter un document partenaire par son lien. À exempter ? |
+| Q7 | **Tranchée le 01/12/2026 : gardée telle quelle** (lecture seule ; commandes en attente et livraisons confirmées restent en l'état, stock réservé). |
+| Q8 | **Abonnement** : l'achat est bloqué. Prolonger l'abonnement à la réactivation : **reporté en phase C** (décision du 01/12/2026), rien n'est fait. |
+| Q9 | **Tranchée le 01/12/2026** : l'import de produit Distrib est bloqué pour une boutique suspendue ; la réponse à un versement et le reste de `/distrib/` restent ouverts. Les actions du grossiste ne sont pas concernées. |
+| Q10 | **Tranchée le 01/12/2026** : l'acceptation d'un document partenaire est exemptée. |
 
 Non rouvertes (brief) : renouvellement du contrat partenaire, « Questions de la vente ».
 

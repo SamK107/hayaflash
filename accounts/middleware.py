@@ -35,10 +35,17 @@ WRITE_ALLOWED_VIEWS = frozenset(
         # Webhooks Orange.
         "billing_callback_orange",
         "subscriptions:payment_callback",
+        # Acceptation d'un document du programme partenaires : rôle partenaire, par jeton.
+        "partner_doc_accept",
     }
 )
-# Role grossiste / Distrib : non bloque (decision du 01/12/2026, question ouverte Q9).
+# Espace Distrib (grossiste et revendeuse) : exempté pour tout ce qui n'écrit pas dans la
+# boutique, y compris la réponse d'une revendeuse à un versement (décision du 01/12/2026).
 WRITE_ALLOWED_NAMESPACES = frozenset({"distrib"})
+# Exception à l'exemption de /distrib/ : l'IMPORT d'un produit du grossiste crée un produit
+# dans la boutique de la revendeuse, donc reste refusé tant qu'elle est suspendue.
+# Ces vues sont refusées même si leur espace de noms est exempté.
+WRITE_BLOCKED_VIEWS = frozenset({"distrib:reseller_import"})
 
 
 class SuspendedShopReadOnlyMiddleware:
@@ -55,7 +62,9 @@ class SuspendedShopReadOnlyMiddleware:
         if user is None or not user.is_authenticated or user.is_staff:
             return None
         match = request.resolver_match
-        if match.view_name in WRITE_ALLOWED_VIEWS or match.namespace in WRITE_ALLOWED_NAMESPACES:
+        blocked = match.view_name in WRITE_BLOCKED_VIEWS
+        exempt = match.view_name in WRITE_ALLOWED_VIEWS or match.namespace in WRITE_ALLOWED_NAMESPACES
+        if exempt and not blocked:
             return None
         seller = get_seller_or_none(user)
         if seller is None or seller.is_active:

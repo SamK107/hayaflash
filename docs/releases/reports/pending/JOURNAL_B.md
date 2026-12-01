@@ -110,3 +110,18 @@ Validation par le fondateur :
 cd C:\projets\hf-phase-b
 C:\projets\hayaflash\.venv\Scripts\python.exe -m pytest --ds=config.settings.test accounts orders/tests_expiration_suspension.py subscriptions/tests_business_locked.py analytics/tests_sale_source.py -q
 ```
+
+## Ajustements finaux (01/12/2026)
+
+Décisions du fondateur : Q7 gardée telle quelle ; Q9 : l'import de produit Distrib est bloqué pour une boutique suspendue, la réponse à un versement reste permise ; Q10 : acceptation d'un document partenaire exemptée ; Q8 reportée en phase C (rien fait).
+
+| Décision | Raison | Coût si faux |
+|---|---|---|
+| `WRITE_BLOCKED_VIEWS = {"distrib:reseller_import"}`, testé avant l'exemption de l'espace `distrib:`. | Seule vue Distrib qui crée un produit dans la boutique de la revendeuse (`distrib/views_stock.py`). | Une autre action Distrib qui écrit dans la boutique resterait permise. |
+| `partner_doc_accept` ajoutée aux exemptions (elle ne l'était pas). | Décision Q10. | — |
+| Contrôle des réglages par test : seuls `base.py` et `test.py` définissent `MIDDLEWARE` ; `prod`, `staging`, `dev` héritent de `base`, `test_pg` de `test`. | Demande 2a. | Un futur fichier qui redéfinit `MIDDLEWARE` fera échouer le test. |
+| Authentification de l'API : session seule (`SessionAuthentication`), aucune application jeton ou JWT ; aucun contournement du middleware. Testé. | Demande 2b. | — |
+| Message de suspension : déjà correct en UTF-8, test ajouté. | Demande 3. | — |
+
+Réponse à la question 4 (Q7), sans rien construire : voir le rapport de la session. Tests : `accounts/tests_suspension_exemptions.py`.
+

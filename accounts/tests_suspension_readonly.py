@@ -62,6 +62,7 @@ class SuspendedFixture(DeliveryTestFixture):
             yield f"API produits {name}", "post", reverse(f"flashsaleproduct-{name}", kwargs=api), {}
         yield "profil", "post", reverse("seller_profile"), {"business_name": "Autre nom"}
         yield "paiement abonnement", "post", reverse("subscriptions:checkout", args=["pro"]), {"phone": "70000000"}
+        yield "import distrib", "post", reverse("distrib:reseller_import", args=[1, 1]), {}
 
     def _send(self, method, url, data, **extra):
         if method == "patch":
@@ -138,8 +139,9 @@ class SuspendedExemptionsTests(SuspendedFixture):
                 resp = self.client.post(reverse(name), {"notif_token": "inconnu"}, content_type="application/json")
                 self.assertEqual(resp.status_code, 200)
 
-    def test_distrib_role_not_blocked(self) -> None:
-        resp = self.client.post(reverse("distrib:reseller_import", args=[1, 1]))
+    def test_distrib_is_exempt_except_product_import(self) -> None:
+        # Le détail (import refusé, réponse à un versement acceptée) : tests_suspension_exemptions.py.
+        resp = self.client.post(reverse("distrib:statement_pay", args=[1]), {"om_reference": "OM1"})
         self.assertNotIn("consultation seule", resp.content.decode())
 
     def test_active_shop_and_staff_untouched(self) -> None:
@@ -155,7 +157,7 @@ class SuspendedExemptionsTests(SuspendedFixture):
     def test_allowlist_names_exist_and_exclude_seller_writes(self) -> None:
         from accounts.middleware import WRITE_ALLOWED_NAMESPACES, WRITE_ALLOWED_VIEWS
 
-        args = {"flash_sale_interest": ["x"], "shop_report": ["x"]}
+        args = {"flash_sale_interest": ["x"], "shop_report": ["x"], "partner_doc_accept": ["x"]}
         for name in WRITE_ALLOWED_VIEWS:
             with self.subTest(name=name):
                 reverse(name, args=args.get(name, []))
