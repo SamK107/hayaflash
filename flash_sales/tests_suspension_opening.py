@@ -43,6 +43,13 @@ class SuspendedShopCannotOpenTests(TestCase):
         self._assert_still_scheduled()
 
     def test_seller_open_view_is_refused(self) -> None:
+        # Seconde barriere : sans le middleware de lecture seule (qui repond 403
+        # avant la vue, voir accounts/tests_suspension_readonly.py), la vue refuse aussi.
+        without_guard = self.modify_settings(
+            MIDDLEWARE={"remove": "accounts.middleware.SuspendedShopReadOnlyMiddleware"}
+        )
+        without_guard.enable()
+        self.addCleanup(without_guard.disable)
         self.client.force_login(self.user)
         response = self.client.post(reverse("flash_sales:open", args=[self.sale.pk]), follow=True)
         self.assertIn(SHOP_SUSPENDED_OPENING_MESSAGE, [str(m) for m in response.context["messages"]])
