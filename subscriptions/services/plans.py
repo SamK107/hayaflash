@@ -69,7 +69,6 @@ def is_plan_locked(plan: str) -> bool:
     return plan == Plan.BUSINESS and not BUSINESS_OPEN
 
 
-
 # Matrice des droits (contrôle central, EXECUTION_V2 § 3). Un plan absent d'une
 # fonctionnalité n'y a pas accès (fail-closed). BUSINESS n'y figure pas : il
 # hérite des droits d'un autre plan (PLAN_INHERITS), une fois ouvert seulement.

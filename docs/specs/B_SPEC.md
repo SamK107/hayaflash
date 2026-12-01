@@ -2,7 +2,7 @@
 
 Date : 2026-12-01. Brief : `docs/specs/B_BRIEF.md`. Règles : `CLAUDE.md` (Règles SDD) et `docs/EXECUTION_V2.md`, qui priment sur tout skill.
 Branche : `task/b-socle-commercial` (worktree `C:\projets\hf-phase-b`). Plan : `docs/specs/B_PLAN.md`.
-Statut : **feu vert donné le 2026-12-01**, avec les conditions du § 9.
+Statut : **implémenté le 2026-12-01** (feu vert avec les conditions du § 9) ; non fusionné, non déployé.
 
 ---
 

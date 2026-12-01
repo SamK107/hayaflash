@@ -1,7 +1,8 @@
 # SPEC_05 — Plans, BUSINESS, confiance et avertissement de paiement
 
 Statut : **spécification**, aucun code écrit par cette spec. Source de vérité des décisions : `docs/EXECUTION_V2.md` (§ 3, qui prévaut sur le « Brief de gouvernance v2 »). Phasage : `docs/ROADMAP_V2_V3.md` § 4.
-Dernière mise à jour : 2026-11-21.
+Dernière mise à jour : 2026-12-01.
+État du code (phase B, branche `task/b-socle-commercial`, non fusionnée) : BUSINESS défini et verrouillé (`BUSINESS_OPEN = False`, § 2 et § 5), `is_pro` suit le niveau Pro (§ 4), collecte de F12 sans lecture (§ 8). Détail : `docs/specs/B_SPEC.md`.
 
 ---
 
