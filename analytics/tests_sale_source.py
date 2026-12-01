@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from unittest.mock import patch
+from urllib.parse import unquote
 from uuid import uuid4
 
 from django.core.cache import cache
 from django.db import DatabaseError
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
+from django.urls import reverse
 
+from analytics.tests import ViralGrowthFixture
 from delivery.models import Delivery
 from delivery.tests import DeliveryTestFixture
 from orders.models import Order
@@ -91,3 +94,82 @@ class OrderSourceRecordingTests(DeliveryTestFixture):
         from analytics.models import OrderSource
 
         self.assertEqual({f.name for f in OrderSource._meta.get_fields()}, {"id", "order", "source", "created_at"})
+
+
+class SaleLinkTaggingTests(ViralGrowthFixture):
+    """Liens marques : WhatsApp (wa), QR (qr), Marche (marche). Jamais canonical ni boutique."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.path = f"/f/{self.sale.public_slug}/"
+
+    def test_qr_code_url(self) -> None:
+        from analytics.services.qrcode import generate_flash_sale_qr_b64
+
+        with patch("qrcode.QRCode.add_data", autospec=True) as add_data:
+            with patch("qrcode.QRCode.make"), patch("qrcode.QRCode.make_image"):
+                generate_flash_sale_qr_b64(self.sale, RequestFactory().get("/"))
+        self.assertTrue(add_data.call_args.args[1].endswith(self.path + "?s=qr"))
+
+    def test_order_share_urls_tag_only_the_whatsapp_message(self) -> None:
+        from analytics.services.share_links import build_order_share_urls
+
+        urls = build_order_share_urls(RequestFactory().get("/"), flash_sale=self.sale, product=self.product)
+        self.assertIn("&s=wa", urls["whatsapp_message"])
+        self.assertIn("&s=wa", unquote(urls["whatsapp_url"]))
+        for key in ("order_url", "flash_sale_url", "seller_url"):
+            with self.subTest(key=key):
+                self.assertNotIn("s=wa", urls[key])
+
+    def test_sale_page_whatsapp_tagged_but_not_canonical(self) -> None:
+        from analytics.services.public_pages import resolve_flash_sale_public_page
+
+        context = resolve_flash_sale_public_page(RequestFactory().get(self.path), self.sale.public_slug)
+        for key in ("whatsapp_mobile_url", "whatsapp_desktop_url"):
+            with self.subTest(key=key):
+                self.assertIn(self.path + "?s=wa", unquote(context[key]))
+        self.assertIn("s%253Dwa", context["whatsapp_url"])  # redirection tracee : message encode deux fois
+        self.assertNotIn("s=wa", context["flash_sale_url"])
+        html = self.client.get(self.path).content.decode()
+        for marker in ('rel="canonical"', 'property="og:url"'):
+            start = html.index(marker)
+            self.assertNotIn("s=wa", html[start : html.index(">", start)])
+
+    def test_after_order_share_links(self) -> None:
+        from analytics.services.public_pages import build_referral_loop_context
+
+        loop = build_referral_loop_context(
+            RequestFactory().get("/"), flash_sale_id=self.sale.pk, product_id=self.product.pk
+        )
+        for key in ("whatsapp_url", "whatsapp_invite_url"):
+            with self.subTest(key=key):
+                self.assertIn("&s=wa", unquote(loop[key]))
+
+    def test_notify_message(self) -> None:
+        from flash_sales.views import _public_sale_url_builder
+
+        build = _public_sale_url_builder(RequestFactory().get("/"))
+        self.assertEqual(build(self.sale), f"http://testserver{self.path}?s=wa")
+
+    def test_market_links(self) -> None:
+        import re
+
+        cache.clear()
+        html = self.client.get(reverse("flash_sale_calendar")).content.decode()
+        links = re.findall(r'href="(/f/[^"]*)"', html)
+        self.assertTrue(links)
+        for link in links:
+            with self.subTest(link=link):
+                self.assertRegex(link, r"^/f/[^?#]+/\?s=marche(#p-\d+)?$")
+
+    def test_seller_shop_page_not_tagged(self) -> None:
+        html = self.client.get(reverse("public_seller", args=[self.seller.public_slug])).content.decode()
+        self.assertIn(f'href="{self.path}"', html)
+
+    def test_browser_scripts_send_the_source(self) -> None:
+        from django.conf import settings
+
+        for name in ("hf-public.js", "hf-components.js"):
+            with self.subTest(script=name):
+                text = (settings.BASE_DIR / "static" / "js" / name).read_text(encoding="utf-8")
+                self.assertIn("URLSearchParams(window.location.search).get('s')", text)

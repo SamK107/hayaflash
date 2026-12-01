@@ -264,6 +264,7 @@ function orderDrawer(saleId) {
             phone: this.customerPhone.trim(),
             quantity: this.qty,
             client_request_id: reqId,
+            s: new URLSearchParams(window.location.search).get('s') || '',
             delivery: {
               address_text: this.address.trim(),
               delivery_notes: this.note.trim(),

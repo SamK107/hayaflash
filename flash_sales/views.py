@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.access import seller_required
+from analytics.services.sale_source import with_sale_source
 from core.context_processors import request_pwa_install_invite
 
 from .forms import FlashSaleForm
@@ -332,8 +333,10 @@ def sale_interests_view(request):
 
 
 def _public_sale_url_builder(request):
-    return lambda sale: request.build_absolute_uri(
-        reverse("public_flash_sale", kwargs={"slug": sale.public_slug})
+    # Liens des messages WhatsApp « Prévenir mes inscrites » (F12).
+    return lambda sale: with_sale_source(
+        request.build_absolute_uri(reverse("public_flash_sale", kwargs={"slug": sale.public_slug})),
+        "wa",
     )
 
 
