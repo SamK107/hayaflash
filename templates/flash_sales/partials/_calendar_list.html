@@ -7,7 +7,7 @@
     <ul class="hfc-ticker-set"{% if copy == "b" %} aria-hidden="true"{% endif %}>
       {% for item in ticker %}{% with sale=item.sale %}
       <li class="hfc-tk">
-        <a href="{% url 'public_flash_sale' slug=sale.public_slug %}"{% if copy == "b" %} tabindex="-1"{% endif %}>
+        <a href="{% url 'public_flash_sale' slug=sale.public_slug %}?s=marche"{% if copy == "b" %} tabindex="-1"{% endif %}>
           {% if item.live %}
           <span class="hfc-tk-tag hfc-tk-tag--live">En direct</span> <b>{{ sale.owner.business_name|default:"Boutique" }}</b> · {{ sale.effective_category_label }} — se termine dans <span data-tk-end="{{ sale.end_time.isoformat }}">{{ sale.end_time|time:"H:i" }}</span>
           {% else %}
@@ -33,7 +33,7 @@
     <ul class="hfc-track">
       {% for m in moment %}
       <li class="hfc-mi" x-show="cat === 'all' || cat === '{{ m.category }}'">
-        <a href="{% url 'public_flash_sale' slug=m.slug %}#p-{{ m.id }}">
+        <a href="{% url 'public_flash_sale' slug=m.slug %}?s=marche#p-{{ m.id }}">
           <span class="hfc-mi-img">
             {% if m.image %}<img src="{{ m.image.url }}" width="{{ m.image.width }}" height="{{ m.image.height }}" alt="" loading="lazy" decoding="async">{% else %}<span class="hfc-ph hfc-ph-{{ m.ph }}" aria-hidden="true">{{ m.initials }}</span>{% endif %}
             {% if m.discount %}<span class="hfc-off">&minus;{{ m.discount }} %</span>{% endif %}
@@ -79,7 +79,7 @@
   <p class="hfc-hero-when">Démarre à {{ hero.start_time|time:"H:i" }}</p>
   <div class="hfc-hero-actions">
     <button type="button" class="hfc-btn hfc-btn--primary" data-hf-alert="{{ hero.public_slug }}" data-hf-alert-shop="{{ hero.owner.business_name|default:'la boutique' }}">M'alerter</button>
-    <a class="hfc-btn" href="{% url 'public_flash_sale' slug=hero.public_slug %}">Voir la vente</a>
+    <a class="hfc-btn" href="{% url 'public_flash_sale' slug=hero.public_slug %}?s=marche">Voir la vente</a>
   </div>
 </section>
 {% endif %}
@@ -99,7 +99,7 @@
       {% with sc=sale.showcase %}{% with main=sc.main %}
       <article class="hfc-card hfc-vcard" data-slug="{{ sale.public_slug }}" data-end="{{ sale.end_time.isoformat }}"
                data-pct="{{ sale.market.percent_sold|default_if_none:'' }}">
-        <a class="hfc-media" href="{% url 'public_flash_sale' slug=sale.public_slug %}">
+        <a class="hfc-media" href="{% url 'public_flash_sale' slug=sale.public_slug %}?s=marche">
           {% if main.image %}<img src="{{ main.image.url }}" width="{{ main.image.width }}" height="{{ main.image.height }}" alt="{{ main.name }}" loading="lazy" decoding="async">{% else %}<span class="hfc-ph hfc-ph-{{ main.ph|default:0 }}" aria-hidden="true">{% if main %}{{ main.initials }}{% else %}{{ sale.title|slice:":1"|upper }}{% endif %}</span>{% endif %}
           <span class="hfc-live-badge"><span class="hfc-dot" aria-hidden="true"></span>En direct <span data-clock>--:--:--</span></span>
           {% if main %}
@@ -107,7 +107,7 @@
           {% endif %}
         </a>
         {% if sc.thumbs %}{% include "flash_sales/partials/_calendar_thumbs.html" with sc=sc slug=sale.public_slug show_price=True linked=True %}{% endif %}
-        <a class="hfc-vbody" href="{% url 'public_flash_sale' slug=sale.public_slug %}">
+        <a class="hfc-vbody" href="{% url 'public_flash_sale' slug=sale.public_slug %}?s=marche">
           <span class="hfc-card-top">
             {% if sale.owner.avatar %}
             <img class="hfc-av" src="{{ sale.owner.avatar.url }}" alt="" width="40" height="40" loading="lazy" decoding="async">
@@ -135,7 +135,7 @@
       {% else %}
       <div class="hfc-row hfc-card hfc-card--calm" data-slug="{{ sale.public_slug }}"
            data-start="{{ sale.start_time.isoformat }}"{% if group.key != 'soon' %} data-later="1"{% endif %}>
-        <a class="hfc-card-link" href="{% url 'public_flash_sale' slug=sale.public_slug %}">
+        <a class="hfc-card-link" href="{% url 'public_flash_sale' slug=sale.public_slug %}?s=marche">
           {% if sale.owner.avatar %}
           <img class="hfc-av" src="{{ sale.owner.avatar.url }}" alt="" width="40" height="40" loading="lazy" decoding="async">
           {% else %}

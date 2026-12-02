@@ -5,6 +5,7 @@ from io import BytesIO
 
 import qrcode
 
+from analytics.services.sale_source import with_sale_source
 from analytics.services.share_links import flash_sale_public_path, get_public_base_url
 
 
@@ -16,7 +17,7 @@ def generate_flash_sale_qr_b64(flash_sale, request=None) -> str:
     """
     path = flash_sale_public_path(flash_sale.public_slug)
     base_url = get_public_base_url(request)
-    url = f"{base_url}{path}"
+    url = with_sale_source(f"{base_url}{path}", "qr")  # F12
 
     qr = qrcode.QRCode(version=1, box_size=8, border=4)
     qr.add_data(url)

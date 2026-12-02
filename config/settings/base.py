@@ -267,6 +267,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
+    # Boutique suspendue : ecritures refusees (liste d exemptions dans le module).
+    "accounts.middleware.SuspendedShopReadOnlyMiddleware",
     # Dernier de la liste (recommandation django-axes) : remplace la reponse par
     # la page de verrouillage quand axes a bloque la tentative.
     "axes.middleware.AxesMiddleware",
@@ -287,6 +289,7 @@ TEMPLATES = [
                 "core.context_processors.seller_interests_count",
                 "core.context_processors.active_live_sale",
                 "core.context_processors.pwa_install",
+                "core.context_processors.shop_suspension",
             ],
         },
     },

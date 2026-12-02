@@ -197,6 +197,7 @@ function clientOrderForm(config) {
         address_text: address,
         delivery_notes: notes,
         client_request_id: clientRequestId,
+        s: new URLSearchParams(window.location.search).get('s') || '',
       };
       if (this.lat) payload.latitude = this.lat;
       if (this.lng) payload.longitude = this.lng;

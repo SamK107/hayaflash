@@ -72,3 +72,8 @@
 - [ ] `ALLOWED_HOSTS` de prod contient `hayaflash.com`, `www.hayaflash.com` **et `localhost`** (healthcheck du conteneur) ;
   `CSRF_TRUSTED_ORIGINS=https://hayaflash.com` ; **aucune** variable `HAYAFLASH_ALLOW_DEMO_SEED`.
 - [ ] Domaine Hestia sans `access_log`, certificat Let's Encrypt, vhost non régénéré (`RUNBOOK_JOUR_J.md`, F-65/F-145).
+
+## 8. Programme partenaires — avant le premier versement
+
+- [ ] **(bloquant avant le premier versement à un partenaire)** APDP : question de la déclaration et de la régularisation
+  traitée auprès de l'APDP (F-106, F-110, F-143).

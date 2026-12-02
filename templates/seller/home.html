@@ -21,11 +21,13 @@
         </p>
       </div>
     </div>
+    {% if not shop_suspended %}
     <a href="{% url 'flash_sales:create' %}"
        class="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-primary-dark transition-colors shadow-sm shrink-0">
       <i data-lucide="plus" class="w-5 h-5"></i>
       Créer une vente flash
     </a>
+    {% endif %}
   </div>
 
   <!-- KPI cards -->
@@ -110,7 +112,7 @@
   {% endif %}
 
   <!-- Empty state -->
-  {% if not active_sales and not recent_sales %}
+  {% if not active_sales and not recent_sales and not shop_suspended %}
   <div class="text-center py-20">
     <span class="hf-icon-badge hf-icon-badge--lg hf-icon-badge--violet mx-auto mb-5"><i data-lucide="zap"></i></span>
     <h2 class="text-xl font-bold text-gray-900 mb-2">Lancez votre première vente flash !</h2>

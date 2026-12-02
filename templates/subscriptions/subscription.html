@@ -120,12 +120,12 @@
   <!-- Deja Pro -->
   <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-center">
     <i data-lucide="crown" class="w-10 h-10 text-amber-500 mx-auto mb-3"></i>
-    <p class="font-black text-amber-900 text-lg">Vous êtes sur le plan Pro</p>
-    <p class="text-sm text-amber-700 mt-1">{% plan_quota_label "pro" %}, toutes les fonctionnalités activées.</p>
+    <p class="font-black text-amber-900 text-lg">Vous êtes sur le plan {{ sub.plan_label }}</p>
+    <p class="text-sm text-amber-700 mt-1">{% plan_quota_label sub.plan %}, toutes les fonctionnalités activées.</p>
     {% if sub.expires_at %}
     <p class="text-xs text-amber-600 mt-3">
       Expire le {{ sub.expires_at|date:"d/m/Y" }} —
-      <a href="{% url 'subscriptions:checkout' 'pro' %}" class="font-bold underline">Renouveler</a>
+      <a href="{% url 'subscriptions:checkout' sub.plan %}" class="font-bold underline">Renouveler</a>
     </p>
     {% endif %}
   </div>

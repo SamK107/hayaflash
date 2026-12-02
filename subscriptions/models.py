@@ -10,6 +10,7 @@ class Plan(models.TextChoices):
     FREE = "free", "Gratuit"
     MEDIUM = "medium", "Medium"
     PRO = "pro", "Pro"
+    BUSINESS = "business", "Business"  # non souscriptible (D6)
 
 
 # Tarifs, quotas, durees et fonctionnalites : en base (PlanConfig), lus
@@ -58,7 +59,8 @@ class Subscription(models.Model):
 
     @property
     def is_pro(self) -> bool:
-        return self.plan == Plan.PRO and not self.is_expired
+        """Niveau Pro ou plus (BUSINESS ouvert compris, SPEC_05 § 4)."""
+        return self.has_advanced_stats
 
     @property
     def current_plan(self) -> str:
@@ -66,7 +68,7 @@ class Subscription(models.Model):
         return Plan.FREE if self.is_expired else self.plan
 
     # Droits : toujours via le contrôle central (matrice dans services/plans.py).
-    # is_medium / is_pro restent des identités de palier pour l'affichage uniquement.
+    # is_medium reste une identité de palier pour l'affichage ; is_pro suit le niveau Pro.
 
     @property
     def is_paid(self) -> bool:
@@ -107,6 +109,15 @@ class Subscription(models.Model):
         from subscriptions.services.plans import get_features
 
         return get_features(self.plan)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        from subscriptions.services.plans import BUSINESS_LOCKED_MESSAGE, is_plan_locked
+
+        super().clean()
+        if is_plan_locked(self.plan):
+            raise ValidationError({"plan": BUSINESS_LOCKED_MESSAGE})
 
     def __str__(self) -> str:
         status = self.plan_label
@@ -335,7 +346,11 @@ class PlanConfig(models.Model):
     def clean(self):
         from django.core.exceptions import ValidationError
 
+        from subscriptions.services.plans import BUSINESS_LOCKED_MESSAGE, is_plan_locked
+
         errors = {}
+        if self.is_active and is_plan_locked(self.plan):
+            errors["is_active"] = BUSINESS_LOCKED_MESSAGE
         if self.plan == Plan.FREE:
             if self.price != 0:
                 errors["price"] = "Le plan Gratuit doit rester à 0 FCFA."
