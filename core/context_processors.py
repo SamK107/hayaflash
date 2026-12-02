@@ -157,3 +157,15 @@ def pwa_install(request):
         return request.session.pop(PWA_INSTALL_INVITE_SESSION_KEY, None)
 
     return {"pwa_app": app, "pwa_install_invite": pwa_install_invite}
+
+
+def shop_suspension(request):
+    """`shop_suspended` : bandeau « lecture seule » des pages vendeur (jamais côté cliente).
+
+    Les fragments HTMX ne rendent pas le bandeau : pas de requête pour eux.
+    """
+    off = {"shop_suspended": False}
+    if request.path.startswith(BUYER_PWA_PATH_PREFIXES) or request.headers.get("HX-Request"):
+        return off
+    seller = getattr(getattr(request, "user", None), "seller_profile", None)
+    return {"shop_suspended": seller is not None and not seller.is_active}

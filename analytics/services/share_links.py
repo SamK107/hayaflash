@@ -7,6 +7,7 @@ from django.http import HttpRequest
 from django.urls import reverse
 
 from analytics.models import ShareLink, ShareLinkType
+from analytics.services.sale_source import with_sale_source
 
 
 def get_public_base_url(request: HttpRequest | None = None) -> str:
@@ -159,7 +160,7 @@ def build_order_share_urls(
     seller_url = absolute_url(request, seller_path)
     message = build_whatsapp_message(
         headline=f"{flash_sale.title} — {product.name}",
-        url=order_url,
+        url=with_sale_source(order_url, "wa"),  # F12 : seul le message est marqué
     )
     return {
         "share_token": share_link.token,

@@ -240,6 +240,11 @@ def _row_dict_for_order(order: Order, blocked_keys: frozenset[str] = frozenset()
     }
 
 
+def as_read_only_order_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Boutique suspendue : memes informations, aucune action proposee."""
+    return {**row, "can_confirm": False, "can_cancel": False, "read_only": True}
+
+
 def list_dashboard_order_rows(
     user, *, limit: int = DASHBOARD_PAGE_SIZE, flash_sale_id=None
 ) -> list[dict[str, Any]]:

@@ -217,6 +217,19 @@ def _row_dict_from_delivery(delivery: Delivery) -> dict[str, Any]:
     }
 
 
+def as_read_only_delivery_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Boutique suspendue : memes informations, aucune action proposee."""
+    flags = (
+        "can_confirm",
+        "can_start_delivery",
+        "can_mark_delivered",
+        "can_mark_failed",
+        "can_cancel_order",
+        "awaiting_confirmation",
+    )
+    return {**row, **dict.fromkeys(flags, False)}
+
+
 def _apply_status_filter(qs, status_filter: str | None):
     if not status_filter or status_filter == "all":
         return qs

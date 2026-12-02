@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Boutique suspendue — HayaFlash{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-10">
+  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+    <h1 class="text-xl font-bold text-gray-900 mb-2">Action impossible</h1>
+    <p class="text-gray-600 text-sm">{{ message }}</p>
+    <p class="mt-4"><a href="{% url 'orders:seller_dashboard' %}" class="font-semibold text-primary underline">Voir mes commandes</a></p>
+  </div>
+</div>
+{% endblock %}

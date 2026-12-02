@@ -13,6 +13,7 @@ from analytics.services.cache import (
     seller_page_version_key,
 )
 from analytics.services.seo import compute_page_etag
+from analytics.services.sale_source import with_sale_source
 from analytics.services.share_links import (
     absolute_url,
     build_order_share_urls,
@@ -202,7 +203,9 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
     flash_path = flash_sale_public_path(flash_sale.public_slug)
     flash_url = absolute_url(request, flash_path)
     wa = build_whatsapp_urls(
-        message=build_whatsapp_message(headline=flash_sale.title, url=flash_url)
+        message=build_whatsapp_message(
+            headline=flash_sale.title, url=with_sale_source(flash_url, "wa")  # F12
+        )
     )
     whatsapp_tracked = build_tracked_whatsapp_url(
         request,
@@ -336,7 +339,7 @@ def build_referral_loop_context(
     invite_wa = build_whatsapp_urls(
         message=build_whatsapp_message(
             headline=f"Je viens de commander sur HayaFlash — {product.name} !",
-            url=share["order_url"],
+            url=with_sale_source(share["order_url"], "wa"),  # F12
         )
     )
     product_wa = build_whatsapp_urls(message=share["whatsapp_message"])

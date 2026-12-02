@@ -17,6 +17,7 @@ from accounts.models import SellerProfile
 from orders.services.client_order import resolve_client_order_page
 from orders.services.dashboard import (
     advance_order_status,
+    as_read_only_order_row,
     cancel_order_by_seller,
     count_dashboard_orders,
     get_dashboard_kpis_cached,
@@ -43,6 +44,15 @@ def _require_seller(user):
     return SellerProfile.objects.filter(user=user, is_active=True).exists()
 
 
+def _has_shop(user) -> bool:
+    """Boutique active ou suspendue : consultation de ses commandes."""
+    return user.is_authenticated and SellerProfile.objects.filter(user=user).exists()
+
+
+def _is_read_only(user) -> bool:
+    return not user.seller_profile.is_active
+
+
 def _rate_limited_partial_html(
     request,
     *,
@@ -64,9 +74,16 @@ def _rate_limited_partial_html(
     return HttpResponse(html, content_type="text/html; charset=utf-8")
 
 
+def _dashboard_rows(user, scope_id):
+    rows = list_dashboard_order_rows(user, flash_sale_id=scope_id)
+    if _is_read_only(user):
+        return [as_read_only_order_row(row) for row in rows]
+    return rows
+
+
 @login_required
 def seller_dashboard(request):
-    if not _require_seller(request.user):
+    if not _has_shop(request.user):
         return redirect_without_seller_profile(request)
     from flash_sales.models import FlashSale
     from flash_sales.services.ordering import live_now_q, seller_upcoming_q
@@ -93,6 +110,8 @@ def seller_dashboard(request):
             .first()
         )
     scope_id = current_sale.pk if current_sale else None
+    if _is_read_only(request.user):
+        actions_sale = None
     return render(
         request,
         "orders/dashboard.html",
@@ -104,9 +123,7 @@ def seller_dashboard(request):
             "current_flash_sale_id": scope_id,
             "flash_sale_choices": list_owned_flash_sales(request.user),
             "kpis": get_dashboard_kpis_cached(request.user, scope_id),
-            "order_rows": list_dashboard_order_rows(
-                request.user, flash_sale_id=scope_id
-            ),
+            "order_rows": _dashboard_rows(request.user, scope_id),
             "orders_total": count_dashboard_orders(request.user, scope_id),
             "filter_query": f"?flash_sale_id={scope_id}" if scope_id else "",
         },
@@ -115,7 +132,7 @@ def seller_dashboard(request):
 
 @login_required
 def seller_dashboard_kpi_partial(request):
-    if not _require_seller(request.user):
+    if not _has_shop(request.user):
         return HttpResponseForbidden("Profil vendeur requis.")
     sale = resolve_owned_flash_sale(request.user, request.GET.get("flash_sale_id"))
     scope_id = sale.pk if sale else None
@@ -134,7 +151,7 @@ def seller_dashboard_kpi_partial(request):
 
 @login_required
 def seller_dashboard_orders_partial(request):
-    if not _require_seller(request.user):
+    if not _has_shop(request.user):
         return HttpResponseForbidden("Profil vendeur requis.")
     sale = resolve_owned_flash_sale(request.user, request.GET.get("flash_sale_id"))
     scope_id = sale.pk if sale else None
@@ -143,9 +160,7 @@ def seller_dashboard_orders_partial(request):
         return render_to_string(
             "orders/partials/orders_list.html",
             {
-                "order_rows": list_dashboard_order_rows(
-                    request.user, flash_sale_id=scope_id
-                ),
+                "order_rows": _dashboard_rows(request.user, scope_id),
                 "orders_total": count_dashboard_orders(request.user, scope_id),
                 "current_flash_sale_id": scope_id,
             },
@@ -161,7 +176,7 @@ def seller_dashboard_orders_partial(request):
 @require_GET
 def export_orders_csv(request, pk: int):
     """GET /seller/flash-sales/<pk>/export.csv — téléchargement CSV commandes."""
-    if not _require_seller(request.user):
+    if not _has_shop(request.user):
         return redirect_without_seller_profile(request)
 
     from flash_sales.models import FlashSale

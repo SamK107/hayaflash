@@ -54,6 +54,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
+    "accounts.middleware.SuspendedShopReadOnlyMiddleware",
     "axes.middleware.AxesMiddleware",
 ]
 
@@ -82,6 +83,7 @@ TEMPLATES = [
                 "core.context_processors.seller_interests_count",
                 "core.context_processors.active_live_sale",
                 "core.context_processors.pwa_install",
+                "core.context_processors.shop_suspension",
             ],
         },
     },

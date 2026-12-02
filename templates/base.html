@@ -231,6 +231,8 @@
     {% include "partials/_nav_seller.html" %}
   {% endif %}
 
+  {% if shop_suspended %}{% include "partials/_shop_suspended_banner.html" %}{% endif %}
+
   <!-- Contenu principal -->
   <main>
     {% block content %}{% endblock %}

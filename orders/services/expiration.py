@@ -10,6 +10,10 @@ La quantité à rendre se déduit des mouvements de stock de la commande
 (réservations moins libérations déjà faites), pas des lignes : c'est ce qui rend
 la tâche rejouable sans double retour, et sans effet sur une commande ancienne
 qui n'aurait jamais réservé de stock.
+
+Boutique suspendue : ses commandes en attente ne sont pas annulées (elle ne peut
+plus les confirmer). À la réactivation, un délai complet repart de l'entrée
+``shop.reactivated`` du journal d'audit.
 """
 
 from __future__ import annotations
@@ -21,7 +25,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import audit
+from accounts.services.suspension import REACTIVATE_ACTION
+from core.models import AuditLog, audit
 from orders.models import Order, OrderStatus
 from orders.services.dashboard import invalidate_seller_kpi_cache
 from orders.services.stock_release import release_order_stock
@@ -31,12 +36,20 @@ logger = logging.getLogger(__name__)
 EXPIRY_NOTE = "Expiration automatique : commande jamais confirmée"
 
 
-def _candidate_ids(cutoff: datetime) -> list[int]:
-    return list(
+def _expirable_orders(cutoff: datetime):
+    """En attente depuis avant ``cutoff``, hors boutiques suspendues ou tout juste réactivées."""
+    recently_reactivated = AuditLog.objects.filter(
+        action=REACTIVATE_ACTION, entity_type="SellerProfile", timestamp__gte=cutoff
+    ).values("entity_id")
+    return (
         Order.service_objects.filter(status=OrderStatus.PENDING, created_at__lt=cutoff)
-        .order_by("created_at")
-        .values_list("pk", flat=True)
+        .exclude(flash_sale__owner__is_active=False)
+        .exclude(flash_sale__owner_id__in=recently_reactivated)
     )
+
+
+def _candidate_ids(cutoff: datetime) -> list[int]:
+    return list(_expirable_orders(cutoff).order_by("created_at").values_list("pk", flat=True))
 
 
 def _expire_one(order_id: int, cutoff: datetime) -> Order | None:
@@ -44,10 +57,12 @@ def _expire_one(order_id: int, cutoff: datetime) -> Order | None:
     with transaction.atomic():
         # Relecture sous verrou : une commande confirmée (ou déjà expirée) entre la
         # sélection et ici n'est plus PENDING et n'est pas touchée.
+        # La suspension est revérifiée ici aussi.
         order = (
-            Order.service_objects.select_for_update(of=("self",))
+            _expirable_orders(cutoff)
+            .select_for_update(of=("self",))
             .select_related("flash_sale__owner__user")
-            .filter(pk=order_id, status=OrderStatus.PENDING, created_at__lt=cutoff)
+            .filter(pk=order_id)
             .first()
         )
         if order is None:

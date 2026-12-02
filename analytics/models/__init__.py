@@ -1,3 +1,4 @@
+from analytics.models.order_source import OrderSource, SaleSource
 from analytics.models.share import (
     ShareEvent,
     ShareEventType,
@@ -7,6 +8,8 @@ from analytics.models.share import (
 )
 
 __all__ = [
+    "OrderSource",
+    "SaleSource",
     "ShareEvent",
     "ShareEventType",
     "ShareLink",

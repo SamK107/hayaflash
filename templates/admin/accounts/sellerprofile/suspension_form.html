@@ -16,8 +16,11 @@
     {% if active %}
       Réactiver {{ shops|length }} boutique(s). Elles réapparaissent sur le Marché et peuvent de nouveau créer des ventes.
     {% else %}
-      Suspendre {{ shops|length }} boutique(s). Elles disparaissent du Marché et ne peuvent plus créer de vente.
-      Rien n'est supprimé ; les ventes et commandes existantes restent consultables.
+      Suspendre {{ shops|length }} boutique(s). Elles disparaissent du Marché, leur page boutique n'est plus visible, leurs pages de vente affichent « Boutique indisponible » et n'acceptent plus de commande.
+      La vendeuse peut encore se connecter. Elle consulte en lecture seule ses commandes et ses livraisons (listes, indicateurs, export CSV, notes vocales) et ses autres pages vendeur.
+      Toute modification est refusée : ventes, produits, commandes, livraisons, profil, abonnement. Seul le changement de mot de passe reste possible.
+      Les commandes jamais confirmées restent en attente pendant la suspension (pas d'annulation automatique) ; à la réactivation, le délai de 48 h repart de zéro.
+      Les accès grossiste (Distrib) ne sont pas bloqués. Rien n'est supprimé.
     {% endif %}
     Le motif est enregistré dans le journal d'audit (qui, quand, pourquoi).
   </p>

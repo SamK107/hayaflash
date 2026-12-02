@@ -143,7 +143,7 @@ class FeaturedAndThumbsTests(VitrineBase):
         self.product(sale, "Vedette", order=0, image=True)
         other = self.product(sale, "Autre", order=1)
         html = self.client.get(reverse("flash_sale_calendar")).content.decode()
-        self.assertIn(f"/f/{sale.public_slug}/#p-{other.pk}", html)
+        self.assertIn(f"/f/{sale.public_slug}/?s=marche#p-{other.pk}", html)
 
     def test_public_sale_page_has_product_anchor(self) -> None:
         sale = self.live_sale(self.shop())
@@ -205,7 +205,7 @@ class MomentTests(VitrineBase):
         sales = self._fill(shops=3, per_shop=3)
         html = self.client.get(reverse("flash_sale_calendar")).content.decode()
         p = FlashSaleProduct.objects.filter(flash_sale=sales[0]).first().product
-        self.assertIn(f"/f/{sales[0].public_slug}/#p-{p.pk}", html)
+        self.assertIn(f"/f/{sales[0].public_slug}/?s=marche#p-{p.pk}", html)
         # La vente se termine alors que le snapshot est en cache : le bandeau l'ignore.
         FlashSale.objects.filter(pk=sales[0].pk).update(end_time=self.now - timedelta(minutes=1))
         resp = self.client.get(reverse("flash_sale_calendar"))

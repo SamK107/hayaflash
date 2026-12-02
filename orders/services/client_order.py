@@ -8,6 +8,7 @@ from django.http import HttpRequest
 from django.urls import reverse
 
 from accounts.services.users import normalize_phone
+from analytics.services.sale_source import record_order_source
 from analytics.services.share_links import build_order_share_urls
 from analytics.services.tracking import (
     normalize_tracking_source,
@@ -346,4 +347,6 @@ def submit_public_order_api(
             order=order,
             source=source,
         )
+        # F12 : source declaree dans le lien (best-effort, ne bloque jamais).
+        record_order_source(order, data.get("s"))
     return order, created_new
