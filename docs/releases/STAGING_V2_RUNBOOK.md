@@ -295,3 +295,35 @@ Ce qui doit être vrai pour autoriser **(a)** la fusion de la PR #111 (`integrat
 4. **D4** : description du point (b) de F-172(accès grossiste par URL en dur).
 5. **D5** : fenêtre de déploiement staging.
 6. Validation explicite de chaque commande marquée **MODIFIE LE SERVEUR** et de toute lecture sur **prod** (1.2 et 1.3).
+
+---
+
+## 7. Staging : toutes les images répondent 404 (`/media/`)
+
+**Statut : documentation seulement (phase C, 03/12/2026). Aucun serveur touché, rien de vérifié par l'assistant sur le VPS.**
+
+### 7.1 Constat (rapporté par le fondateur, déjà cité dans F-169)
+
+- Sur `staging.hayaflash.com`, toutes les images répondent 404. La production n'est pas concernée.
+- Le Nginx de l'hôte (HestiaCP) du vhost staging contient une règle `location /media/ { alias /home/admin/web/staging.hayaflash.com/private/django_app/media/; }` (`nginx.conf` et `nginx.ssl.conf` du vhost, relevé du 17/11/2026).
+- Ce dossier local est vide : les fichiers téléversés vivent dans le volume Docker des médias, servi par le Nginx **du conteneur** (`infra/nginx/prod.conf`, `location /media/ { alias /srv/media/; }`). La règle de l'hôte intercepte la requête avant qu'elle atteigne la pile.
+
+### 7.2 Correction proposée (à appliquer par le mainteneur, après accord explicite)
+
+**MODIFIE LE SERVEUR.** Ne concerne que le vhost `staging.hayaflash.com` ; ne toucher ni au vhost prod, ni à `symain.africa`, ni à `services.symain.africa`.
+
+1. Sauvegarder les deux fichiers du vhost staging (copie datée sous `/root/`).
+2. Supprimer le bloc `location /media/ { … }` dans `/home/admin/conf/web/staging.hayaflash.com/nginx.conf` **et** `nginx.ssl.conf`. `/media/` suit alors le `location /` qui relaie vers `127.0.0.1:8020`.
+3. `nginx -t` ; recharger Nginx seulement si le test passe.
+
+Hestia a déjà réintroduit ce bloc (`docs/RUNBOOK_JOUR_J.md:303`) : une correction manuelle est effacée par toute modification du domaine dans le panneau. Correction durable proposée : un modèle de vhost HestiaCP personnalisé sans ce bloc, appliqué au domaine staging, puis les points 3 et 4 de la section du runbook jour J.
+
+### 7.3 Vérification
+
+- L'adresse d'une image affichée sur une page de vente de staging répond 200 avec un type `image/…`.
+- `https://staging.hayaflash.com/health/`, `https://hayaflash.com/health/`, `https://symain.africa` et `https://services.symain.africa` répondent 200.
+- Si l'image répond encore 404 alors que le bloc est supprimé : le fichier manque dans le volume des médias de staging (autre sujet).
+
+### 7.4 Retour arrière
+
+Remettre les deux copies sauvegardées, `nginx -t`, recharger.

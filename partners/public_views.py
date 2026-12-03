@@ -15,12 +15,12 @@ from django.views.defaults import page_not_found
 from core.services import rate_limit
 from partners import legal_docs
 from partners.models import (
-    AccessLinkPurpose,
     AcceptanceDocType,
-    PartnerAccessLink,
+    AccessLinkPurpose,
     PartnerAcceptance,
+    PartnerAccessLink,
 )
-from partners.services.access_links import resolve_token
+from partners.services import verification
 from partners.services.acceptance import (
     CHECKBOX_MESSAGE,
     REGISTRATIONS_CLOSED_MESSAGE,
@@ -28,7 +28,7 @@ from partners.services.acceptance import (
     pending_document,
     self_service_closed_for,
 )
-from partners.services import verification
+from partners.services.access_links import resolve_token
 from partners.services.attribution import request_ip_hash
 
 RATE_MESSAGE = "Trop de demandes. Réessayez dans quelques minutes."

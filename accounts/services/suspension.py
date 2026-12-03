@@ -6,8 +6,9 @@ passe en lecture seule (accounts/middleware.py) et ses commandes en attente
 n'expirent plus (orders/services/expiration.py). Rien n'est supprime. Chaque
 action laisse une entree ``AuditLog`` (qui, quand, motif).
 
-Ce service ne touche ni le compte utilisateur (connexion), ni l'abonnement, ni
-les ventes deja ouvertes : ce sont des decisions distinctes.
+Ce service ne touche ni le compte utilisateur (connexion), ni les ventes deja
+ouvertes : ce sont des decisions distinctes. A la reactivation, l'abonnement actif
+est prolonge de la duree de la suspension (subscriptions/services/suspension_extension.py).
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ def _set_active(shop: SellerProfile, *, active: bool, actor, reason: str, ip: st
             raise SuspensionError(f"La boutique est déjà {state}.")
         locked.is_active = active
         locked.save(update_fields=["is_active", "updated_at"])
-        AuditLog.objects.create(
+        entry = AuditLog.objects.create(
             actor=actor if getattr(actor, "pk", None) else None,
             action=REACTIVATE_ACTION if active else SUSPEND_ACTION,
             entity_type="SellerProfile",
@@ -48,6 +49,11 @@ def _set_active(shop: SellerProfile, *, active: bool, actor, reason: str, ip: st
             metadata={"reason": reason, "seller_code": locked.seller_code},
             ip_address=ip,
         )
+        if active:
+            # Q8 : l'abonnement actif regagne la duree de la suspension, dans la meme transaction.
+            from subscriptions.services.suspension_extension import extend_after_suspension
+
+            extend_after_suspension(locked, reactivation_log=entry)
     shop.is_active = active
 
 

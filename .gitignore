@@ -15,8 +15,15 @@ media/
 media_test/
 staticfiles/
 
-# Environment variables
+# Environment variables : jamais de copie de secrets (.env.bak, .env.prod...)
 .env
+.env.*
+!.env.example
+
+# Dossiers parasites vus sur le staging (commande de copie mal ecrite)
+app:
+results:
+transport:
 
 # IDE
 .vscode/

@@ -35,6 +35,11 @@ from partners.services import attribution as partner_attribution
 
 logger = logging.getLogger(__name__)
 
+# Affiche seulement quand le mot de passe saisi est correct (accounts/backends.py).
+INACTIVE_ACCOUNT_MESSAGE = (
+    "Votre compte n'est pas encore actif. Contactez le support HayaFlash "
+    "sur WhatsApp depuis votre numéro inscrit."
+)
 # F-16 : message unique pour « numero deja pris » et « numero invalide » ; le
 # gabarit en fait un lien vers /login/ (accounts/register.html).
 REGISTER_NEUTRAL_MESSAGE = (
@@ -189,6 +194,8 @@ def login_view(request):
             if user is not None:
                 login(request, user)
                 return redirect(_safe_next_url(request) or _post_login_redirect_target(user))
+            elif getattr(request, "hf_inactive_login", False):
+                error = INACTIVE_ACCOUNT_MESSAGE
             else:
                 error = "Numéro de téléphone ou mot de passe incorrect."
 
