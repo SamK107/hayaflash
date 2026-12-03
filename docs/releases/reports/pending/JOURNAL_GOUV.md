@@ -12,5 +12,7 @@ Branche `task/gouvernance-maj`, base `origin/main` `25ce9c6`. Documents seuls. A
 
 Preuves : `docs/releases/reports/maj-gouvernance-20261203.md`.
 
-Tests : seuls les modules qui lisent des documents ou des fichiers d'infrastructure ont été relancés (voir le rapport de
-session) ; pas de suite complète pour un changement sans code.
+Vérifications : `core/tests_dockerignore.py`, `core/tests_ui_icons.py`, `assist/tests.py`, `orders/tests_prix_barre.py`,
+`products/tests_adjust_stock_concurrency.py` (modules qui citent des documents) : 53 réussis, 2 ignorés ; ruff (commande
+CI) « All checks passed! » ; `git diff --check` OK ; aucune ligne de tableau n'a changé de nombre de colonnes, aucun
+identifiant en double. Pas de suite complète pour un changement sans code.
