@@ -5,6 +5,10 @@
 > concernée (`/srv/hayaflash-prod/.env`, droits 600) ou dans le gestionnaire de mots de passe.
 > Contrôle automatique côté serveur (lecture seule) : `bash infra/scripts/check_prod_prereqs.sh`.
 
+> **Relevé du 03/12/2026** : la production est en service, mais les cases ci-dessous n'ont pas été revérifiées une à une
+> et restent donc non cochées. Un écart est constaté au § 5 : les copies présentes sur `D:` ne sont **pas chiffrées**
+> (F-174, `docs/releases/reports/maj-gouvernance-20261203.md`). Le RCCM (§ 7) est clos par F-156.
+
 ## 1. DNS chez LWS — `hayaflash.com` et `www.hayaflash.com`
 
 - [ ] Où : espace client LWS → noms de domaine → `hayaflash.com` → zone DNS.

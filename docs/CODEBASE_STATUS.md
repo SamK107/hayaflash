@@ -1,6 +1,6 @@
 # HayaFlash — État du Codebase
 
-> Mis à jour le 2026-09-20. Basé sur audit direct du code source (pas sur les docs).
+> Mis à jour le 2026-09-20 (section « État au 03/12/2026 » ajoutée ensuite). Basé sur audit direct du code source (pas sur les docs).
 > **Ce fichier est la source de vérité sur ce qui EXISTE et ce qui RESTE À FAIRE.**
 > Mettre à jour après chaque chantier significatif.
 >
@@ -12,6 +12,25 @@
 > listé en lacune alors qu'il est implémenté depuis PR #10 (13/09). Cette révision
 > corrige ces trois écarts et ajoute Phase 8.1 (Orange Money) + les chantiers
 > gouvernance/sauvegardes, absents du fichier jusqu'ici.
+
+---
+
+## État au 03/12/2026 (mise à jour de gouvernance)
+
+Production à `25ce9c6` (#113), phases A, B et C déployées. Les sections plus bas datent pour la plupart de septembre et
+n'ont **pas** été réauditées ; en cas d'écart, le code et `docs/releases/v1.0.0-rc1.md` priment.
+
+| Ajouté depuis | État |
+|---|---|
+| Saisie assistée (`assist/`), prix barré, partenaires (`partners/`), Distrib V1 (`distrib/`, actif en prod et staging) | En production |
+| Marché (`/ventes/`), bilans admin, circuit unique commandes / livraison, expiration des commandes | En production |
+| Vague 1 : niveaux de confiance, signalement, suspension en lecture seule, avertissement de paiement, collecte de la source de vente, BUSINESS verrouillé | En production |
+| Phase C : annulation admin avec retour de stock, prolongation à la réactivation, fermeture libérant le créneau, message de compte inactif | En production (migration `flash_sales/0016`) |
+
+Dernière CI sur `main` : 2 576 réussis, 2 ignorés, 1 xfail ; couverture 97,30 % (`docs/releases/reports/maj-gouvernance-20261203.md`).
+
+Restent ouverts en priorité : F-174 (sauvegardes hors VPS en clair), F-168 et F-167 (juridique Distrib), F-62, F-97,
+F-71, F-175 (décision Go / No-Go).
 
 ---
 

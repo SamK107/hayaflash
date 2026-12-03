@@ -45,10 +45,10 @@ non-régression dédiés.
 
 | Rang | Fonctionnalité | Déclencheur |
 |---|---|---|
-| 0 | **Saisie assistée** : l'équipe crée vente et produits pour un vendeur — spec : `docs/specs/SPEC_00_SAISIE_ASSISTEE.md` | **Implémenté le 22/10** (non commité) — valider sur le staging puis déployer en prod |
-| 1 | Prix barré + mention « Prix promo » sur `orders/client_order.html` (interrupteur global) — spec : `docs/specs/SPEC_01_PRIX_BARRE.md` | **Implémenté le 23/10**, déployé avec la saisie assistée |
+| 0 | **Saisie assistée** : l'équipe crée vente et produits pour un vendeur — spec : `docs/specs/SPEC_00_SAISIE_ASSISTEE.md` | **Livré** : en production (constaté sur `main` `25ce9c6`, 03/12) |
+| 1 | Prix barré + mention « Prix promo » sur `orders/client_order.html` (interrupteur global) — spec : `docs/specs/SPEC_01_PRIX_BARRE.md` | **Livré** : en production |
 | 2 | Studio photo (détourage `rembg`, worker Celery dédié, file `studio`, mémoire limitée) — spec : `docs/specs/SPEC_02_STUDIO_PHOTO.md` | Mesure RAM faite le 22/10 : feu vert |
-| 3 | Module Distrib / Grossistes (V1, voir §3) — spec : `docs/specs/SPEC_03_DISTRIB_V1.md` | Cadrage terminé le 22/10 |
+| 3 | Module Distrib / Grossistes (V1, voir §3) — spec : `docs/specs/SPEC_03_DISTRIB_V1.md` | **V1 livrée** : en production, active depuis le 31/10 |
 | 4 | Stock étapes A (« Mon stock ») et B (quantité mise en vente, affichage) | Demande des pilotes |
 | 5 | Recherche sur le Marché + journal des recherches sans résultat | ≥ 30 boutiques actives |
 | 6 | Stock étape C (blocage strict par vente, touche `create_order`) | Ventes simultanées constatées |
@@ -221,6 +221,16 @@ Ce phasage remplace le phasage P0 à P5 du « Brief de gouvernance v2 ».
 | **Vague 1 : fondations et confiance** | Plan BUSINESS en liste d'attente (`is_active = False`) ; `plan_has_feature` ; `is_pro` accepte BUSINESS ; niveaux de confiance (migration sans `RunPython`, drapeau `MARKET_REQUIRE_VERIFIED` faux) ; signalement par une cliente ; suspension et réactivation par l'admin (journal d'audit) ; avertissement de paiement sur la page de vente, le formulaire et la confirmation ; F12 (paramètre `s`) ; tarif fondateur (champ dédié) ; lien personnel qui garde le premier cookie (tâche B) ; drapeau `PARTNER_REGISTRATIONS_OPEN` (D11) | Lancement des pilotes validé (§ 0) |
 | **Vague 2 : fonctions Business** | Bilan vendeuse complet et export ; ligne « HayaFlash t'a fait gérer X FCFA » ; Mon stock étapes A et B ; boutique personnalisée et badge ; mise en avant bornée sur le Marché ; Studio photo (après Mon stock, D7) ; **ouverture de Business** dès que les conditions de SPEC_05 § 2.3 sont réunies | Vague 1 en production |
 | **Vague 3 : plus tard** | Fichier clientes ; ventes privées ; équipe sur la boutique ; plan annuel (D5) ; « Questions de la vente » si le fondateur la retient (SPEC_05 § 9) ; commission générique sur Distrib (affectation paiement / ligne) ; renouvellement des contrats partenaires (décision du fondateur, rien à coder) | Retours des premiers comptes Business, ou 15 partenaires actifs |
+
+**Avancement au 03/12/2026** (relevé sur `main` `25ce9c6`) :
+
+| Vague | Livré | Reste |
+|---|---|---|
+| 1 | BUSINESS verrouillé, contrôle central, niveaux de confiance, signalement, suspension (lecture seule), avertissement de paiement, collecte de la source de vente, lien personnel premier cookie, `PARTNER_REGISTRATIONS_OPEN` | Liste d'attente BUSINESS (`B_SPEC` Q1), lecture des sources (Q5, Q6), relecture juridique de l'avertissement (O3) ; tarif fondateur : prévu en P3 |
+| 2 | Rien de livré | Bilan vendeuse et export (`B_SPEC` Q2), ligne de valeur (Q3), boutique personnalisée (Q4), « Mon stock » A et B (`C_SPEC` Q2), Studio photo après (D7) |
+| 3 | Rien de livré | Voir le tableau |
+
+Hors vagues : la phase C (nettoyage et retours de recette) est en production depuis le 03/12.
 
 **Règles de vague.** Aucune fonction n'est annoncée publiquement avant sa mise en production (D6). Chaque vague passe par staging 48 h, tag git et sauvegarde avant production. Une fonction qui change le comportement de FREE, MEDIUM ou PRO, des abonnés existants, du Marché pour une boutique existante ou un montant d'argent demande l'accord du fondateur (EXECUTION_V2 § 1, c).
 
