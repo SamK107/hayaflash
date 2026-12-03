@@ -431,6 +431,9 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
 # ── Celery ────────────────────────────────────────────────────────────────────
 CELERY_BROKER_URL = REDIS_URL or "redis://localhost:6379/0"
+# Comportement actuel rendu explicite (nouvel essai au demarrage) : supprime les deux
+# avertissements « broker_connection_retry » du worker (Celery 6 changera le defaut).
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_RESULT_BACKEND = REDIS_URL or "redis://localhost:6379/0"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
