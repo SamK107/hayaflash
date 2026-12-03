@@ -91,6 +91,13 @@ class FlashSale(models.Model):
         verbose_name="Teasers page d'attente",
         help_text="Un teaser par ligne. Ex: 8 sacs de luxe · 15 montres · 5 parfums",
     )
+    closed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name="Fermée le",
+        help_text="Heure de fermeture : le créneau est libre à partir de là. La fin prévue est conservée.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -211,7 +218,8 @@ class FlashSale(models.Model):
 
     def close_sale(self):
         self.status = FlashSaleStatus.CLOSED
-        self.save(update_fields=["status", "updated_at"])
+        self.closed_at = timezone.now()
+        self.save(update_fields=["status", "closed_at", "updated_at"])
 
     def complete_sale(self):
         self.status = FlashSaleStatus.COMPLETED
