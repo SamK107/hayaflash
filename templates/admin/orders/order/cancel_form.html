@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p>
+    Annuler {{ orders|length }} commande(s). Seules les commandes « En attente » sont annulées ; leur stock réservé est
+    rendu une seule fois. Les autres sont laissées en l'état. Aucun message n'est envoyé à la cliente.
+    Le motif est enregistré dans le journal d'audit (qui, quand, pourquoi).
+  </p>
+
+  <ul>
+    {% for order in orders %}
+      <li>Commande n° {{ order.pk }} · {{ order.customer_name }} · {{ order.get_status_display }}</li>
+    {% endfor %}
+  </ul>
+
+  <form method="post" action="{{ request.get_full_path }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="cancel_and_release_stock">
+    <input type="hidden" name="select_across" value="0">
+    <input type="hidden" name="apply" value="1">
+    {% for order in orders %}
+      <input type="hidden" name="_selected_action" value="{{ order.pk }}">
+    {% endfor %}
+    <p>
+      <label for="id_reason"><strong>Motif (obligatoire)</strong></label><br>
+      <textarea id="id_reason" name="reason" rows="3" cols="80" maxlength="300" required></textarea>
+    </p>
+    <div class="submit-row">
+      <input type="submit" class="default" value="Annuler et libérer le stock">
+      <a href="{% url opts|admin_urlname:'changelist' %}">Retour sans annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

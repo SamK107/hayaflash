@@ -32,6 +32,9 @@ class AuditLogAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return False  # un journal d'audit ne s'efface pas depuis l'admin
+
 
 @admin.register(LegalAcceptance)
 class LegalAcceptanceAdmin(admin.ModelAdmin):

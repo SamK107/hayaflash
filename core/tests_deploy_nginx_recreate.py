@@ -18,10 +18,13 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
+from core.tests_smoke_script import find_usable_bash
+
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOY = ROOT / "infra" / "scripts" / "deploy_vps.sh"
 LIB = ROOT / "infra" / "scripts" / "lib_stack.sh"
-BASH = shutil.which("bash")
+BASH = find_usable_bash()
+NO_BASH = "aucun bash utilisable (Git Bash ou HF_TEST_BASH) ; le lanceur WSL ne convient pas"
 
 
 def _code(path: Path) -> list[str]:
@@ -68,7 +71,7 @@ class DeployScriptShapeTests(SimpleTestCase):
 
     def test_syntaxe_bash(self):
         if BASH is None:
-            self.skipTest("bash absent")
+            self.skipTest(NO_BASH)
         for path in (DEPLOY, LIB):
             res = subprocess.run([BASH, "-n", str(path)], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, res.stderr)
@@ -97,7 +100,7 @@ class FingerprintTests(SimpleTestCase):
 
     def setUp(self):
         if BASH is None:
-            self.skipTest("bash absent")
+            self.skipTest(NO_BASH)
         import tempfile
 
         self.tmp = Path(tempfile.mkdtemp(prefix="hf-fp-"))

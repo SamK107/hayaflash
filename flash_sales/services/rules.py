@@ -19,6 +19,7 @@ import logging
 from datetime import datetime, timedelta
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils import timezone
 
 # Nom de logger historique : le fail-closed du quota etait logue par crud.py
@@ -96,12 +97,20 @@ def find_overlapping_sale(seller, start_time: datetime, end_time: datetime, excl
     Chevauchement strict : A.start < B.end ET B.start < A.end (creneaux
     consecutifs, fin A = debut B, autorises). Quel que soit le statut sauf
     CANCELLED : COMPLETED / CLOSED ne comptent que si le creneau se recoupe.
+
+    Une vente fermee n'occupe son creneau que jusqu'a ``closed_at``, a la minute
+    pres (le formulaire saisit des minutes). Une vente redevenue commandable
+    reprend son creneau entier.
     """
     from flash_sales.models import FlashSale, FlashSaleStatus
+    from flash_sales.services.ordering import ORDERABLE_STATUSES
 
-    qs = FlashSale.objects.filter(
-        owner=seller, start_time__lt=end_time, end_time__gt=start_time
-    ).exclude(status=FlashSaleStatus.CANCELLED)
+    next_minute = start_time.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    qs = (
+        FlashSale.objects.filter(owner=seller, start_time__lt=end_time, end_time__gt=start_time)
+        .exclude(status=FlashSaleStatus.CANCELLED)
+        .exclude(Q(closed_at__lt=next_minute) & ~Q(status__in=ORDERABLE_STATUSES))
+    )
     if exclude_pk is not None:
         qs = qs.exclude(pk=exclude_pk)
     return qs.order_by("start_time").first()

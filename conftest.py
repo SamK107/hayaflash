@@ -17,3 +17,15 @@ def _clear_cache():
     """
     cache.clear()
     yield
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup, django_db_blocker):
+    """PostgreSQL : statistiques du planificateur stables pendant toute la suite (core/testing_pg.py)."""
+    from django.db import connections
+
+    from core.testing_pg import stabilize_planner_stats
+
+    with django_db_blocker.unblock():
+        for alias in connections:
+            stabilize_planner_stats(connections[alias])
