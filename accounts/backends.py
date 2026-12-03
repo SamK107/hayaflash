@@ -42,6 +42,10 @@ class PhoneAuthBackend(BaseBackend):
             return None
 
         if not self.user_can_authenticate(user):
+            # Mot de passe correct, compte inactif : l'ecran de connexion peut le dire sans rien
+            # reveler a qui ne connait pas le mot de passe (aucun calcul de hachage en plus).
+            if request is not None:
+                request.hf_inactive_login = True
             return None
 
         return user
