@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+import os
 import tempfile
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -38,6 +40,11 @@ from products.services.crud import create_product
 
 User = get_user_model()
 
+# Le jeu de demo depend de la date du jour : deux executions de part et d'autre de minuit ne donnaient
+# pas le meme nombre de commandes (564 contre 576 en CI le 30/11/2026). L'horloge est figee pour tout
+# le module ; HF_SEED_TEST_NOW (ISO 8601, avec fuseau) permet de rejouer a un autre instant.
+FROZEN_NOW = datetime.fromisoformat(os.environ.get("HF_SEED_TEST_NOW", "2026-11-04T12:00:00+00:00"))
+
 
 def _fake_images(root: Path) -> None:
     """Images factices nommees comme les vraies (le nom du fichier fait le nom du produit)."""
@@ -63,6 +70,9 @@ def _fake_images(root: Path) -> None:
 class SeedDemoDistribTests(TestCase):
     @classmethod
     def setUpClass(cls):
+        cls._clock = mock.patch("django.utils.timezone.now", return_value=FROZEN_NOW)
+        cls._clock.start()
+        cls.addClassCleanup(cls._clock.stop)
         super().setUpClass()
         logging.disable(logging.INFO)  # delivery_advance journalise chaque etape : bruit, pas un signal
         cls._tmp = tempfile.TemporaryDirectory()
@@ -96,6 +106,9 @@ class SeedDemoDistribTests(TestCase):
         return user, seller, product, sale
 
     # ── Garde-fous ────────────────────────────────────────────────────────
+
+    def test_clock_is_frozen(self):
+        self.assertEqual(timezone.now(), FROZEN_NOW)
 
     def test_refuses_when_debug_is_false(self):
         with override_settings(DEBUG=False):
