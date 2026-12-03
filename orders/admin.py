@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.template.response import TemplateResponse
 
+from core.services.client_ip import get_client_ip_or_none
 from orders.models import Order, OrderItem, PhoneUnblock, UnhonoredOrder
+from orders.services.admin_cancel import AdminCancelError, cancel_pending_order
 
 
 class OrderItemInline(admin.TabularInline):
@@ -44,6 +47,34 @@ class OrderAdmin(admin.ModelAdmin):
     autocomplete_fields = ("flash_sale", "product", "buyer")
     readonly_fields = ("created_at", "updated_at", "product", "buyer")
     inlines = [OrderItemInline]
+    actions = ["cancel_and_release_stock"]
+
+    @admin.action(description="Annuler et libérer le stock (motif obligatoire)", permissions=["change"])
+    def cancel_and_release_stock(self, request, queryset):
+        """Commandes « En attente » seulement ; page de motif, puis application."""
+        if request.POST.get("apply"):
+            reason = request.POST.get("reason", "")
+            if not reason.strip():
+                messages.error(request, "Le motif est obligatoire : aucune commande modifiée.")
+                return None
+            done = 0
+            ip = get_client_ip_or_none(request)
+            for order in queryset:
+                try:
+                    cancel_pending_order(order.pk, actor=request.user, reason=reason, ip=ip)
+                    done += 1
+                except AdminCancelError as exc:
+                    messages.error(request, f"Commande n° {order.pk} : {exc}")
+            if done:
+                messages.success(request, f"[OK] {done} commande(s) annulée(s), stock rendu.")
+            return None
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": "Annuler et libérer le stock",
+            "orders": list(queryset),
+        }
+        return TemplateResponse(request, "admin/orders/order/cancel_form.html", context)
 
 
 @admin.register(OrderItem)
