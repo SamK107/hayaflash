@@ -58,9 +58,9 @@ def _server(overrides: dict[str, int], bodies: dict[str, bytes] | None = None):
     return httpd
 
 
-def _find_bash() -> str:
-    """bash utilisable : evite le lanceur WSL de System32 (il ne joint pas le
-    127.0.0.1 de Windows)."""
+def find_usable_bash() -> str | None:
+    """bash utilisable, ou None. Evite le lanceur WSL de System32 : il ne joint pas le
+    127.0.0.1 de Windows et ne lit pas les chemins « C:/... »."""
     found = shutil.which("bash")
     if found and "system32" not in found.lower():
         return found
@@ -71,9 +71,16 @@ def _find_bash() -> str:
     ):
         if candidate and Path(candidate).exists():
             return candidate
-    raise AssertionError(
-        "Aucun bash utilisable : definir HF_TEST_BASH (Git Bash) pour tester smoke_test.sh"
-    )
+    return None
+
+
+def _find_bash() -> str:
+    found = find_usable_bash()
+    if found is None:
+        raise AssertionError(
+            "Aucun bash utilisable : definir HF_TEST_BASH (Git Bash) pour tester smoke_test.sh"
+        )
+    return found
 
 
 def _run(base_url: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
