@@ -13,7 +13,7 @@ alerte, chiffres) appelé par l'inscription, l'admin et le pilotage ; une tâche
 
 ## État actuel
 
-Tâches 1 à 5 terminées. Prochaine : tâche 6 (documentation, F-179).
+Tâches 1 à 6 terminées. Prochaine : tâche 7 (vérifications finales).
 
 ## Global Constraints
 
@@ -106,7 +106,7 @@ ajouts dans `core/tests_seed_marche_demo.py`, `distrib/tests_seed_demo.py`, `par
 
 ### Tâche 6 : documentation et registre (P7 ; A12)
 
-- [ ] Fait
+- [x] Fait (92b973c)
 
 **Files:** `.env.example` ; `docs/RUNBOOK_JOUR_J.md` ; `docs/releases/v1.0.0-rc1.md` (F-179) ; `docs/CODEBASE_STATUS.md` ;
 `CLAUDE.md` ; `docs/releases/reports/pending/JOURNAL_ALERTES.md` ; brief et spec.
