@@ -13,7 +13,7 @@ alerte, chiffres) appelé par l'inscription, l'admin et le pilotage ; une tâche
 
 ## État actuel
 
-Spec et plan écrits ; aucune tâche d'implémentation terminée.
+Tâche 1 terminée (champs, migrations 0010/0011). Prochaine : tâche 2 (chemins de création et audit).
 
 ## Global Constraints
 
@@ -35,7 +35,7 @@ Spec et plan écrits ; aucune tâche d'implémentation terminée.
 
 ### Tâche 1 : origine et prise en charge (modèle, migrations)
 
-- [ ] Fait
+- [x] Fait (141bfdd)
 
 **Files:** `accounts/models.py` ; `accounts/migrations/0010_sellerprofile_signup_origin.py`,
 `0011_backfill_signup_origin.py` ; Test `accounts/tests_signup_origin_migration.py`.
