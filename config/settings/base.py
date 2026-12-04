@@ -16,6 +16,8 @@ import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from ._team_alerts import parse_email_list
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env", override=False)
@@ -374,7 +376,11 @@ PROTECTED_MEDIA_URL_PREFIX = "/_protected_media/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
-# Public base URL f
+# URL publique de base (liens partages, QR codes, e-mails internes). Vide : l'hote de la
+# requete est utilise.
+HAYAFLASH_PUBLIC_BASE_URL = os.environ.get("HAYAFLASH_PUBLIC_BASE_URL", "").strip()
+
+# E-mail (SMTP)
 # ---------------------------------------------------------------------------
 # Console par defaut (dev, tests) ; en staging/prod, EMAIL_BACKEND=
 # django.core.mail.backends.smtp.EmailBackend + les variables EMAIL_* (SMTP LWS
@@ -398,6 +404,9 @@ if os.environ.get("DEFAULT_FROM_EMAIL"):
 SERVER_EMAIL = os.environ.get("SERVER_EMAIL") or globals().get(
     "DEFAULT_FROM_EMAIL", "root@localhost"
 )
+# Alerte a l'equipe a chaque inscription publique : adresses separees par des virgules.
+# Vide (defaut) = desactive. A renseigner dans le .env du serveur.
+TEAM_ALERT_EMAILS = parse_email_list(os.environ.get("TEAM_ALERT_EMAILS", ""))
 
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True

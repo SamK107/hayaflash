@@ -370,6 +370,10 @@ Ajoute:
 
 ---
 
+22. **Alertes d'inscription (04/12 ; branche `task/d-alertes-inscription`, F-179)** : `accounts/services/signup.py` (origine, audit `seller.registered`, alerte, chiffres, prise en charge). **Tout nouveau chemin qui crée un `SellerProfile` doit renseigner `signup_origin`** (`team` pour admin et seeds ; défaut `unknown`). Rien de ce service ne doit faire échouer une inscription (points de sauvegarde + `try/except`, e-mail après commit). Journaux et e-mail sans téléphone ni mot de passe. `TEAM_ALERT_EMAILS` vide = désactivé ; `HAYAFLASH_PUBLIC_BASE_URL` (désormais lu par `base.py`) prime sur l'hôte de la requête. Procédure quotidienne : `docs/RUNBOOK_JOUR_J.md`.
+
+---
+
 ## Règles SDD (priment sur tout skill Superpowers)
 
 - Jamais de push, merge vers main/integration/v2, force push ni déploiement sans ordre explicite d'Alex.

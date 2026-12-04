@@ -32,6 +32,13 @@ Dernière CI sur `main` : 2 576 réussis, 2 ignorés, 1 xfail ; couverture 97,30
 Restent ouverts en priorité : F-174 (sauvegardes hors VPS en clair), F-168 et F-167 (juridique Distrib), F-62, F-97,
 F-71, F-175 (décision Go / No-Go).
 
+## Alertes d'inscription (04/12/2026, branche `task/d-alertes-inscription`, non fusionnée)
+
+Origine de boutique (`SellerProfile.signup_origin`), prise en charge (`handled_at`, action d'admin),
+audit `seller.registered` / `seller.handled`, tuile et filtre d'origine sur `/platform-admin/`, e-mail
+à l'équipe (`TEAM_ALERT_EMAILS`, vide par défaut), alerte partenaire « essai échu ».
+Spec : `docs/specs/ALERTES_SPEC.md`.
+
 ---
 
 ## Structure actuelle

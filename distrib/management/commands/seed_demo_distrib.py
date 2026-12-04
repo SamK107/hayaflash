@@ -31,7 +31,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
 
-from accounts.models import SellerProfile
+from accounts.models import SellerProfile, SignupOrigin
 from core.choices import SaleCategory
 from delivery.models import Delivery
 from delivery.services.delivery import advance_delivery, apply_order_action
@@ -487,6 +487,7 @@ class Command(BaseCommand):
             user = User.objects.create_user(phone=spec["phone"], password=DEMO_PASSWORD, display_name=spec["person"])
             seller = SellerProfile.objects.create(
                 user=user, business_name=spec["shop"], bio=spec["bio"], delivery_zones=spec["zone"], category=spec["category"],
+                signup_origin=SignupOrigin.TEAM,
             )
             Subscription.objects.update_or_create(seller=seller, defaults={"plan": Plan.PRO, "expires_at": self.now + timedelta(days=90)})
             invite = invites.invite_reseller(distributor=self.distributor, display_name=spec["person"], phone=spec["phone"])
@@ -821,6 +822,7 @@ class Command(BaseCommand):
             user = User.objects.create_user(phone=spec["phone"], password=DEMO_PASSWORD, display_name=spec["person"])
             seller = SellerProfile.objects.create(
                 user=user, business_name=spec["shop"], bio="Vente en ligne et livraison rapide.", delivery_zones=spec["zone"], category=spec["category"],
+                signup_origin=SignupOrigin.TEAM,
             )
             Subscription.objects.update_or_create(seller=seller, defaults={"plan": Plan.PRO, "expires_at": self.now + timedelta(days=90)})
             products, promo = [], {}
