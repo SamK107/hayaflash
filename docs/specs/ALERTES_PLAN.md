@@ -13,7 +13,7 @@ alerte, chiffres) appelé par l'inscription, l'admin et le pilotage ; une tâche
 
 ## État actuel
 
-Tâches 1 et 2 terminées (205 tests ciblés et de non-régression verts). Prochaine : tâche 3 (alerte e-mail).
+Tâches 1 à 3 terminées. Prochaine : tâche 4 (admin, tuile, liste des boutiques).
 
 ## Global Constraints
 
@@ -66,7 +66,7 @@ ajouts dans `core/tests_seed_marche_demo.py`, `distrib/tests_seed_demo.py`, `par
 
 ### Tâche 3 : alerte e-mail (P5 ; A2, A8)
 
-- [ ] Fait
+- [x] Fait (8df8b4c)
 
 **Files:** `config/settings/_team_alerts.py` (créé) ; `config/settings/base.py`, `test.py` ; `accounts/tasks.py` (créé) ;
 `accounts/services/signup.py` ; `core/views.py` ; Test `accounts/tests_signup_alert.py`.
