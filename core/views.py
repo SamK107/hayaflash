@@ -15,7 +15,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.models import SellerProfile, SignupOrigin
-from accounts.services.signup import record_signup, schedule_team_alert
+from accounts.services.signup import record_signup, schedule_team_alert, signup_summary
 from accounts.services.users import get_user_by_phone
 from core.legal import (
     LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
@@ -448,6 +448,7 @@ def platform_admin_dashboard(request):
     month_start = now - timedelta(days=30)
 
     context = {
+        "signups": signup_summary(now=now),
         "total_sellers": SellerProfile.objects.filter(is_active=True).count(),
         "subs_by_plan": (
             Subscription.objects.values("plan")
@@ -492,13 +493,18 @@ def platform_admin_shops(request):
 
     search = (request.GET.get("q") or "").strip()[:80]
     newest_first = request.GET.get("ordre") == "recent"
+    origin = request.GET.get("origine", "")
+    if origin not in SignupOrigin.values:
+        origin = ""
     return render(
         request,
         "core/platform_admin_shops.html",
         {
             "shops": monthly_report.list_shops(
-                search=search, newest_first=newest_first
+                search=search, newest_first=newest_first, origin=origin
             ),
+            "origin": origin,
+            "origin_choices": SignupOrigin.choices,
             "q": search,
             "newest_first": newest_first,
         },

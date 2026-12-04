@@ -8,10 +8,13 @@ et les journaux ne portent ni numéro de téléphone ni mot de passe.
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Count, Q
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import SellerProfile, SignupOrigin
 from analytics.services.share_links import absolute_url
@@ -20,6 +23,14 @@ from core.models import audit
 logger = logging.getLogger(__name__)
 
 ORIGIN_BY_REFERRAL_SOURCE = {"code": SignupOrigin.PARTNER_CODE, "link": SignupOrigin.PARTNER_LINK}
+# Vraies inscriptions, a prendre en charge. « team » et « unknown » sont exclues.
+PROSPECT_ORIGINS = (
+    SignupOrigin.DIRECT,
+    SignupOrigin.PARTNER_LINK,
+    SignupOrigin.PARTNER_CODE,
+    SignupOrigin.RESELLER_INVITE,
+)
+SIGNUP_WINDOW_DAYS = 7
 
 
 def _has_pending_invite(phone: str) -> bool:
@@ -97,3 +108,47 @@ def schedule_team_alert(seller: SellerProfile, *, request) -> None:
         transaction.on_commit(lambda: _send_team_alert(seller.pk, shop_url))
     except Exception as exc:
         logger.error("Alerte inscription non programmee (%s) boutique=%s", type(exc).__name__, seller.pk)
+
+
+def to_handle_q() -> Q:
+    """Boutiques à prendre en charge, sans limite d'ancienneté."""
+    return Q(signup_origin__in=PROSPECT_ORIGINS, handled_at__isnull=True)
+
+
+def signup_summary(*, now=None) -> dict:
+    """Chiffres de la tuile « Nouvelles inscriptions » du pilotage."""
+    since = (now or timezone.now()) - timedelta(days=SIGNUP_WINDOW_DAYS)
+    counts = dict(
+        SellerProfile.objects.filter(created_at__gte=since, signup_origin__in=PROSPECT_ORIGINS)
+        .values_list("signup_origin")
+        .annotate(n=Count("pk"))
+        .order_by()
+    )
+    return {
+        "total": sum(counts.values()),
+        "by_origin": [{"key": o.value, "label": o.label, "count": counts.get(o.value, 0)} for o in PROSPECT_ORIGINS],
+        "to_handle": SellerProfile.objects.filter(to_handle_q()).count(),
+    }
+
+
+def mark_handled(sellers, *, actor, request=None) -> int:
+    """Date la prise en charge des boutiques non encore traitées ; rejouable sans effet."""
+    done = 0
+    for seller in sellers:
+        with transaction.atomic():
+            updated = SellerProfile.objects.filter(pk=seller.pk, handled_at__isnull=True).update(
+                handled_at=timezone.now()
+            )
+            if not updated:
+                continue
+            audit(
+                "seller.handled",
+                entity_type="SellerProfile",
+                entity_id=seller.pk,
+                actor=actor,
+                request=request,
+                seller_code=seller.seller_code,
+                origin=seller.signup_origin,
+            )
+        done += 1
+    return done
