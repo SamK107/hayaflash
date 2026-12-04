@@ -15,6 +15,15 @@
 
 ---
 
+## Alertes d'inscription (04/12/2026, branche `task/d-alertes-inscription`, non fusionnée)
+
+Origine de boutique (`SellerProfile.signup_origin`), prise en charge (`handled_at`, action d'admin),
+audit `seller.registered` / `seller.handled`, tuile et filtre d'origine sur `/platform-admin/`, e-mail
+à l'équipe (`TEAM_ALERT_EMAILS`, vide par défaut), alerte partenaire « essai échu ».
+Spec : `docs/specs/ALERTES_SPEC.md`.
+
+---
+
 ## Structure actuelle
 
 ```
