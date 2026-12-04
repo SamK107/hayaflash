@@ -13,7 +13,7 @@ alerte, chiffres) appelé par l'inscription, l'admin et le pilotage ; une tâche
 
 ## État actuel
 
-Tâches 1 à 3 terminées. Prochaine : tâche 4 (admin, tuile, liste des boutiques).
+Tâches 1 à 4 terminées (315 tests accounts/analytics/core verts). Prochaine : tâche 5 (essai échu).
 
 ## Global Constraints
 
@@ -81,7 +81,7 @@ ajouts dans `core/tests_seed_marche_demo.py`, `distrib/tests_seed_demo.py`, `par
 
 ### Tâche 4 : admin, tuile, liste (P3, P4 ; A5, A6, A7)
 
-- [ ] Fait
+- [x] Fait (5aafd3d)
 
 **Files:** `accounts/admin.py` ; `accounts/services/signup.py` ; `analytics/services/monthly_report.py` ; `core/views.py` ;
 `templates/core/platform_admin.html`, `platform_admin_shops.html` ; Test `accounts/tests_signup_pilotage.py`.
