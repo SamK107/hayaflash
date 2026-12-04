@@ -13,7 +13,7 @@ alerte, chiffres) appelé par l'inscription, l'admin et le pilotage ; une tâche
 
 ## État actuel
 
-Tâches 1 à 4 terminées (315 tests accounts/analytics/core verts). Prochaine : tâche 5 (essai échu).
+Tâches 1 à 5 terminées. Prochaine : tâche 6 (documentation, F-179).
 
 ## Global Constraints
 
@@ -97,7 +97,7 @@ ajouts dans `core/tests_seed_marche_demo.py`, `distrib/tests_seed_demo.py`, `par
 
 ### Tâche 5 : alerte « essai échu » (P6 ; A9)
 
-- [ ] Fait
+- [x] Fait (636b44b)
 
 **Files:** `partners/services/reporting.py` ; `templates/partners/dashboard.html` ; Test `partners/tests_alert_trial_expired.py`.
 
