@@ -28,9 +28,14 @@ heartbeat des sauvegardes manquant, monitoring externe `/health/`.
 
 ## Journal
 
+Tableau complété le 03/12/2026 d'après le registre de release ; il ne couvre pas forcément tous les événements depuis
+la mise en production. Voir aussi les sections détaillées ci-dessous.
+
 | Date | Env | Type | Gravité | Résumé | Impact | Cause | Correctif |
 |---|---|---|---|---|---|---|---|
-| — | — | — | — | Aucun incident enregistré (projet pas encore en production au 2026-09-24) | — | — | — |
+| 2026-11-09 | prod / staging | CVE | majeure | Audit des dépendances en échec : 49 vulnérabilités dans 4 paquets (runs des 09/11 et 16/11) | Pillow traite les images envoyées par les vendeuses ; aucune exploitation constatée | Dépendances en retard | #108 (`b9e8964`), F-170 |
+| 2026-11-17 | staging | panne | majeure | Staging répondait 400 sur toutes les pages, `/health/` compris | Staging indisponible ; durée non relevée ; production non touchée | Vhost HestiaCP pointé sur `127.0.0.1:8002` au lieu de 8020 | Correction manuelle par le mainteneur ; bloc `/media/` restant, F-169 |
+| 2026-11-17 | staging | panne | majeure | Worker Celery en redémarrage en boucle après le déploiement de #108 | Tâches de fond de staging arrêtées (17-18/11) | `kombu` non figé, version 5.7.0 tirée à la reconstruction | `kombu==5.6.2` (`requirements.txt`), F-171 (revalidation à confirmer) |
 
 ## À évaluer — hors Distrib
 

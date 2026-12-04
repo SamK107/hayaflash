@@ -8,14 +8,12 @@
 
 ## État actuel
 
-- 03/12/2026 : T1 à T12 terminées (dernier commit de tâche `5bf8593`). Aucun push, merge ni déploiement.
-- Preuves (`JOURNAL_C.md`) : suite 2 569 réussis, 0 échec ; PostgreSQL ciblés 66 ; ruff, check, migrations OK.
-- Cases cochées après coup d'après commits et journal ; les étapes « Rouge » n'ont pas été rejouées.
-- Rejoué à cette mise à jour : tests bash (26 réussis, PowerShell et Git Bash), I001, lignes F-170 à F-172.
+- 03/12/2026 : T1 à T12 terminées ; fusionné par #113 (`25ce9c6`) et déployé en production le 03/12.
+- CI `main` : 2 576 réussis, 2 ignorés, 1 xfail ; couverture 97,30 % ; durée des tests 8 à 13 min sur 3 runs.
+- Aucune mention de Node 20 dans ces runs (C8 confirmé).
+- Non vérifié : worker après quelques heures et staging (F-171) ; essais dans un navigateur.
 - Non codé : point 1 du brief (« Mon stock » non défini, Studio après).
-- Non vérifié : effet sur la durée de la CI (prochain run) ; F-171 laissé à 🔄.
-- Mineurs non traités : voir « Relecture finale » du journal. Questions ouvertes : `C_SPEC.md`.
-- Suite : intégration de la branche, sur ordre explicite d'Alex seulement.
+- Suite : registre `docs/releases/v1.0.0-rc1.md` ; questions ouvertes dans `C_SPEC.md`.
 
 ## Contraintes globales
 
