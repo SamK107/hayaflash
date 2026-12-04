@@ -13,7 +13,7 @@ alerte, chiffres) appelé par l'inscription, l'admin et le pilotage ; une tâche
 
 ## État actuel
 
-Tâches 1 à 6 terminées. Prochaine : tâche 7 (vérifications finales).
+Les 7 tâches sont terminées. Branche prête pour relecture ; aucun push, merge ni déploiement.
 
 ## Global Constraints
 
@@ -115,7 +115,7 @@ ajouts dans `core/tests_seed_marche_demo.py`, `distrib/tests_seed_demo.py`, `par
 
 ### Tâche 7 : vérifications finales (A10, A11)
 
-- [ ] Fait
+- [x] Fait (7c4a756)
 
 - [ ] Suite complète avec couverture, ruff exact, bandit, pip-audit, gitleaks, `check --deploy` : commandes reprises des workflows ; ce qui n'est pas exécutable ici (PostgreSQL, gitleaks absent) est déclaré non vérifié.
 - [ ] Relecture du diff, journal complété, commit.
