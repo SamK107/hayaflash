@@ -13,7 +13,7 @@ alerte, chiffres) appelé par l'inscription, l'admin et le pilotage ; une tâche
 
 ## État actuel
 
-Tâche 1 terminée (champs, migrations 0010/0011). Prochaine : tâche 2 (chemins de création et audit).
+Tâches 1 et 2 terminées (205 tests ciblés et de non-régression verts). Prochaine : tâche 3 (alerte e-mail).
 
 ## Global Constraints
 
@@ -50,7 +50,7 @@ Tâche 1 terminée (champs, migrations 0010/0011). Prochaine : tâche 2 (chemins
 
 ### Tâche 2 : origine sur chaque chemin et audit à l'inscription (P1, P2 ; A1, A2, A3)
 
-- [ ] Fait
+- [x] Fait (fd5c723)
 
 **Files:** `accounts/services/signup.py` (créé) ; `core/views.py` (`register_view`) ; `accounts/services/auth.py` ;
 `accounts/admin.py` ; les trois commandes de seed ; Tests `accounts/tests_signup_registration.py`,
