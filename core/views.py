@@ -15,7 +15,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.models import SellerProfile, SignupOrigin
-from accounts.services.signup import record_signup
+from accounts.services.signup import record_signup, schedule_team_alert
 from accounts.services.users import get_user_by_phone
 from core.legal import (
     LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
@@ -307,6 +307,7 @@ def register_view(request):
                     )
                     # Origine et audit, meme transaction ; ne leve jamais.
                     record_signup(user.seller_profile, referral=referral, request=request)
+                    schedule_team_alert(user.seller_profile, request=request)
                 login(request, user, backend="accounts.backends.PhoneAuthBackend")
                 messages.success(
                     request, f"Bienvenue ! Votre boutique '{business_name}' est prete."

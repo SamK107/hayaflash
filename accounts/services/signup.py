@@ -1,4 +1,4 @@
-"""Nouvelles inscriptions de boutiques : origine et journal d'audit.
+"""Nouvelles inscriptions de boutiques : origine, journal d'audit et alerte à l'équipe.
 
 Rien ici ne doit faire échouer une inscription : chaque accès à la base est sous point
 de sauvegarde (indispensable sous PostgreSQL, la transaction du compte reste utilisable)
@@ -11,8 +11,10 @@ import logging
 
 from django.conf import settings
 from django.db import transaction
+from django.urls import reverse
 
 from accounts.models import SellerProfile, SignupOrigin
+from analytics.services.share_links import absolute_url
 from core.models import audit
 
 logger = logging.getLogger(__name__)
@@ -73,3 +75,25 @@ def record_signup(seller: SellerProfile, *, referral, request) -> None:
             )
     except Exception as exc:
         logger.error("Audit d'inscription non ecrit (%s) boutique=%s", type(exc).__name__, seller.pk)
+
+
+def _send_team_alert(seller_id: int, shop_url: str) -> None:
+    from accounts.tasks import notify_team_new_signup
+
+    try:
+        # retry=False : un Redis arrete ne doit pas faire attendre la vendeuse.
+        notify_team_new_signup.apply_async(args=[seller_id, shop_url], retry=False)
+    except Exception as exc:
+        logger.error("Alerte inscription non mise en file (%s) boutique=%s", type(exc).__name__, seller_id)
+
+
+def schedule_team_alert(seller: SellerProfile, *, request) -> None:
+    """Programme l'e-mail à l'équipe après le commit du compte. Ne lève jamais."""
+    if not getattr(settings, "TEAM_ALERT_EMAILS", []):
+        return
+    try:
+        # HAYAFLASH_PUBLIC_BASE_URL s'il est renseigne, sinon l'hote de l'inscription.
+        shop_url = absolute_url(request, reverse("platform_admin_shop_report", args=[seller.pk]))
+        transaction.on_commit(lambda: _send_team_alert(seller.pk, shop_url))
+    except Exception as exc:
+        logger.error("Alerte inscription non programmee (%s) boutique=%s", type(exc).__name__, seller.pk)
