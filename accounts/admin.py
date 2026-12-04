@@ -13,7 +13,7 @@ from django.utils.html import format_html
 from accounts.services.suspension import SuspensionError, reactivate_shop, suspend_shop
 from core.services.client_ip import get_client_ip
 
-from .models import SellerProfile, ShopReport, User
+from .models import SellerProfile, ShopReport, SignupOrigin, User
 
 
 # « Is active » d'une boutique ne se modifie que par les actions de suspension :
@@ -30,7 +30,7 @@ class SellerProfileInline(admin.StackedInline):
     extra = 0
     can_delete = False
     max_num = 1
-    readonly_fields = ("is_active",)
+    readonly_fields = ("is_active", "signup_origin", "handled_at")
 
     def get_formset(self, request, obj=None, **kwargs):
         kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}
@@ -100,6 +100,14 @@ class UserAdmin(DjangoUserAdmin):
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs.select_related("seller_profile")
+
+    def save_formset(self, request, form, formset, change):
+        # Boutique ajoutee depuis la fiche utilisateur : creee par l'equipe.
+        if formset.model is SellerProfile:
+            for inline_form in formset.forms:
+                if inline_form.instance._state.adding:
+                    inline_form.instance.signup_origin = SignupOrigin.TEAM
+        super().save_formset(request, form, formset, change)
 
 
 # ── Actions simulation abonnement (depuis la liste vendeurs) ──────────────────
@@ -188,7 +196,12 @@ class SellerProfileAdmin(admin.ModelAdmin):
     list_filter   = ("is_active", "trust_level")
     search_fields = ("seller_code", "business_name", "user__phone", "user__display_name")
     actions = [_action_free, _action_medium, _action_pro, _action_suspend, _action_reactivate]
-    readonly_fields = ("is_active",)
+    readonly_fields = ("is_active", "signup_origin", "handled_at")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.signup_origin = SignupOrigin.TEAM
+        super().save_model(request, obj, form, change)
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}

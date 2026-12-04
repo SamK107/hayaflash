@@ -14,7 +14,8 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from accounts.models import SellerProfile
+from accounts.models import SellerProfile, SignupOrigin
+from accounts.services.signup import record_signup
 from accounts.services.users import get_user_by_phone
 from core.legal import (
     LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
@@ -292,17 +293,20 @@ def register_view(request):
                     SellerProfile.objects.create(
                         user=user,
                         business_name=business_name,
+                        signup_origin=SignupOrigin.DIRECT,
                     )
                     record_legal_acceptances(user, request)
                     # Meme transaction que le compte ; ne leve jamais, ne change
                     # rien a la reponse (code valide ou non).
-                    partner_attribution.attribute_registration(
+                    referral = partner_attribution.attribute_registration(
                         seller=user.seller_profile,
                         typed_code=typed_code,
                         cookie_code=cookie_referral_code,
                         signup_phone=phone,
                         ip_hash=partner_attribution.request_ip_hash(request),
                     )
+                    # Origine et audit, meme transaction ; ne leve jamais.
+                    record_signup(user.seller_profile, referral=referral, request=request)
                 login(request, user, backend="accounts.backends.PhoneAuthBackend")
                 messages.success(
                     request, f"Bienvenue ! Votre boutique '{business_name}' est prete."
