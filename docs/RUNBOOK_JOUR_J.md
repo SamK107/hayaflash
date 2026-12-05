@@ -97,7 +97,8 @@ L'ancien `infra/scripts/deploy.sh` (images GHCR) ne sert plus tant que les jobs
   ```
   Minimum requis : `ENVIRONMENT=prod` (ou `staging`), `SECRET_KEY`,
   `ALLOWED_HOSTS`, `DATABASE_URL` ou `DB_*`, `REDIS_URL`, `PROD_DOMAIN`, les
-  clés Orange Money, variables e-mail `EMAIL_*` (`.env.example`).
+  clés Orange Money, variables e-mail `EMAIL_*` (`.env.example`) ; facultatif :
+  `TEAM_ALERT_EMAILS` (voir « Alertes d'inscription » en fin de runbook).
   **Ne pas** définir `CSP_REPORT_ONLY` (défaut `true`, voir étape 6).
   Attendu : `stat -c '%a %U' /srv/hayaflash/.env` → `600 sam`.
   Retour arrière : éditer le fichier. Il n'est jamais commité.
@@ -398,3 +399,33 @@ programme partenaires. Chaque étape est une décision explicite du mainteneur.
   Publication rapide, abonnement, installation PWA. Console sans « Refused to… ».
   Retour arrière (immédiat, sans redéploiement) : retirer
   `CSP_REPORT_ONLY=false` du `.env`, puis redémarrer `web`.
+
+---
+
+## Alertes d'inscription et prise en charge des nouvelles boutiques
+
+### Réglage (dans le `.env` **du serveur**, jamais dans le dépôt)
+
+- `TEAM_ALERT_EMAILS=adresse1,adresse2` : un e-mail à ces adresses à chaque inscription publique.
+  Vide ou absent = désactivé. Le fichier compose n'est pas modifié.
+- L'envoi passe par le worker Celery et exige les variables `EMAIL_*` en SMTP (étape 2.1) ; avec le
+  backend console, l'e-mail s'écrit seulement dans les journaux du worker.
+- `HAYAFLASH_PUBLIC_BASE_URL` (facultatif) : s'il est renseigné, il prime pour le lien de l'e-mail
+  **et** pour les liens de partage et QR codes. ⚠️ Avant ce changement la variable n'était pas lue :
+  vérifier sa valeur dans le `.env` de chaque pile avant de déployer.
+- Après modification du `.env`, recréer `web` et `worker` (un simple `restart` ne relit pas le `.env`).
+- Le déploiement applique les migrations `accounts 0010` et `0011` (ajout de champs et reprise
+  depuis les parrainages).
+
+### Procédure « chaque matin »
+
+1. Ouvrir `/platform-admin/` : tuile « Nouvelles inscriptions (7 jours) », répartition par origine.
+2. Cliquer sur « À prendre en charge : N » (liste d'admin filtrée, toutes anciennetés).
+3. Pour chaque boutique : ouvrir sa fiche (`/platform-admin/boutiques/`, tri « Plus récentes
+   d'abord », colonne Origine) et contacter la vendeuse sur WhatsApp.
+4. Revenir à la liste d'admin, cocher les boutiques contactées, action « Marquer comme prise en
+   charge ». La date est enregistrée, le journal d'audit reçoit `seller.handled`, le compteur baisse.
+5. Ouvrir le tableau de bord partenaires : panneau Alertes (dont « essai échu »).
+
+L'e-mail n'est pas réessayé en cas de panne : la tuile reste la référence.
+

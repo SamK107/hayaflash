@@ -10,10 +10,11 @@ from django.utils import timezone
 from django.template.response import TemplateResponse
 from django.utils.html import format_html
 
+from accounts.services.signup import mark_handled, to_handle_q
 from accounts.services.suspension import SuspensionError, reactivate_shop, suspend_shop
 from core.services.client_ip import get_client_ip
 
-from .models import SellerProfile, ShopReport, User
+from .models import SellerProfile, ShopReport, SignupOrigin, User
 
 
 # « Is active » d'une boutique ne se modifie que par les actions de suspension :
@@ -30,7 +31,7 @@ class SellerProfileInline(admin.StackedInline):
     extra = 0
     can_delete = False
     max_num = 1
-    readonly_fields = ("is_active",)
+    readonly_fields = ("is_active", "signup_origin", "handled_at")
 
     def get_formset(self, request, obj=None, **kwargs):
         kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}
@@ -100,6 +101,14 @@ class UserAdmin(DjangoUserAdmin):
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs.select_related("seller_profile")
+
+    def save_formset(self, request, form, formset, change):
+        # Boutique ajoutee depuis la fiche utilisateur : creee par l'equipe.
+        if formset.model is SellerProfile:
+            for inline_form in formset.forms:
+                if inline_form.instance._state.adding:
+                    inline_form.instance.signup_origin = SignupOrigin.TEAM
+        super().save_formset(request, form, formset, change)
 
 
 # ── Actions simulation abonnement (depuis la liste vendeurs) ──────────────────
@@ -182,13 +191,35 @@ _action_suspend   = _suspension_action(active=False)
 _action_reactivate = _suspension_action(active=True)
 
 
+class ToHandleFilter(admin.SimpleListFilter):
+    title = "prise en charge"
+    parameter_name = "a_traiter"
+
+    def lookups(self, request, model_admin):
+        return (("1", "À prendre en charge"),)
+
+    def queryset(self, request, queryset):
+        return queryset.filter(to_handle_q()) if self.value() == "1" else queryset
+
+
+@admin.action(description="Marquer comme prise en charge", permissions=["change"])
+def mark_shops_handled(modeladmin, request, queryset):
+    done = mark_handled(queryset, actor=request.user, request=request)
+    messages.success(request, f"[OK] {done} boutique(s) marquée(s) comme prise(s) en charge.")
+
+
 @admin.register(SellerProfile)
 class SellerProfileAdmin(admin.ModelAdmin):
-    list_display  = ("seller_code", "user", "business_name", "current_plan", "is_active", "trust_level", "reports_count", "assisted_entry")
-    list_filter   = ("is_active", "trust_level")
+    list_display  = ("seller_code", "user", "business_name", "signup_origin", "handled_at", "current_plan", "is_active", "trust_level", "reports_count", "assisted_entry")
+    list_filter   = (ToHandleFilter, "signup_origin", "is_active", "trust_level")
     search_fields = ("seller_code", "business_name", "user__phone", "user__display_name")
-    actions = [_action_free, _action_medium, _action_pro, _action_suspend, _action_reactivate]
-    readonly_fields = ("is_active",)
+    actions = [mark_shops_handled, _action_free, _action_medium, _action_pro, _action_suspend, _action_reactivate]
+    readonly_fields = ("is_active", "signup_origin", "handled_at")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.signup_origin = SignupOrigin.TEAM
+        super().save_model(request, obj, form, change)
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}

@@ -56,6 +56,12 @@
         <a href="{% url 'partners_detail' p.pk %}">Ouvrir la fiche</a>
       </div>
     {% endfor %}
+    {% for p in alerts.trial_expired %}
+      <div class="hf-p-alert">
+        <strong>{{ p.name }}</strong> : essai échu depuis le {{ p.trial_end|date:"d/m/Y" }}, toujours actif.
+        <a href="{% url 'partners_detail' p.pk %}">Ouvrir la fiche</a>
+      </div>
+    {% endfor %}
     {% for r in alerts.flagged %}
       <div class="hf-p-alert">
         Inscription signalée pour <strong>{{ r.partner.name }}</strong> : {{ r.seller.business_name|default:r.seller.user.display_name }}

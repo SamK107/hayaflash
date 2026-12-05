@@ -14,7 +14,8 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from accounts.models import SellerProfile
+from accounts.models import SellerProfile, SignupOrigin
+from accounts.services.signup import record_signup, schedule_team_alert, signup_summary
 from accounts.services.users import get_user_by_phone
 from core.legal import (
     LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
@@ -292,17 +293,21 @@ def register_view(request):
                     SellerProfile.objects.create(
                         user=user,
                         business_name=business_name,
+                        signup_origin=SignupOrigin.DIRECT,
                     )
                     record_legal_acceptances(user, request)
                     # Meme transaction que le compte ; ne leve jamais, ne change
                     # rien a la reponse (code valide ou non).
-                    partner_attribution.attribute_registration(
+                    referral = partner_attribution.attribute_registration(
                         seller=user.seller_profile,
                         typed_code=typed_code,
                         cookie_code=cookie_referral_code,
                         signup_phone=phone,
                         ip_hash=partner_attribution.request_ip_hash(request),
                     )
+                    # Origine et audit, meme transaction ; ne leve jamais.
+                    record_signup(user.seller_profile, referral=referral, request=request)
+                    schedule_team_alert(user.seller_profile, request=request)
                 login(request, user, backend="accounts.backends.PhoneAuthBackend")
                 messages.success(
                     request, f"Bienvenue ! Votre boutique '{business_name}' est prete."
@@ -443,6 +448,7 @@ def platform_admin_dashboard(request):
     month_start = now - timedelta(days=30)
 
     context = {
+        "signups": signup_summary(now=now),
         "total_sellers": SellerProfile.objects.filter(is_active=True).count(),
         "subs_by_plan": (
             Subscription.objects.values("plan")
@@ -487,13 +493,18 @@ def platform_admin_shops(request):
 
     search = (request.GET.get("q") or "").strip()[:80]
     newest_first = request.GET.get("ordre") == "recent"
+    origin = request.GET.get("origine", "")
+    if origin not in SignupOrigin.values:
+        origin = ""
     return render(
         request,
         "core/platform_admin_shops.html",
         {
             "shops": monthly_report.list_shops(
-                search=search, newest_first=newest_first
+                search=search, newest_first=newest_first, origin=origin
             ),
+            "origin": origin,
+            "origin_choices": SignupOrigin.choices,
             "q": search,
             "newest_first": newest_first,
         },

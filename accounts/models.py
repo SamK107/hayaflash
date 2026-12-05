@@ -86,6 +86,17 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.display_name or self.phone
 
 
+class SignupOrigin(models.TextChoices):
+    """D'où vient la boutique. Posée à la création, jamais devinée après coup."""
+
+    DIRECT = "direct", "Inscription directe"
+    PARTNER_LINK = "partner_link", "Lien partenaire"
+    PARTNER_CODE = "partner_code", "Code partenaire"
+    RESELLER_INVITE = "reseller_invite", "Invitation grossiste"
+    TEAM = "team", "Créée par l'équipe"
+    UNKNOWN = "unknown", "Inconnue"
+
+
 class SellerProfile(models.Model):
     user = models.OneToOneField(
         "accounts.User",
@@ -129,6 +140,17 @@ class SellerProfile(models.Model):
         BASIC = 1, "Vérifiée (basique)"
         REINFORCED = 2, "Vérifiée (renforcée)"
 
+    # db_default : un retour arriere du code (sans retour des migrations) ne doit
+    # pas casser les inscriptions.
+    signup_origin = models.CharField(
+        max_length=20,
+        choices=SignupOrigin.choices,
+        default=SignupOrigin.UNKNOWN,
+        db_default=SignupOrigin.UNKNOWN.value,
+        db_index=True,
+        verbose_name="Origine",
+    )
+    handled_at = models.DateTimeField(null=True, blank=True, verbose_name="Prise en charge le")
     is_active = models.BooleanField(default=True)
     # Niveau de confiance : equipe seulement (aucun badge public). Migration 0009 :
     # les boutiques existantes passent au niveau 1, les nouvelles au niveau 0.
