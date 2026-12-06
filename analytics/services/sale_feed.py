@@ -1,0 +1,162 @@
+"""Fil de vente : messages courts et 100 % reels pour une vente en cours.
+
+Interroge par ``static/js/hf-sale-feed.js`` (GET /f/<slug>/feed/) toutes les
+20 s. Regles :
+- rien d'invente : chaque message vient du catalogue, du stock, du prix de la
+  vente ou du total des commandes non annulees ;
+- aucune donnee d'acheteuse (seul un total agrege, a partir de ``MIN_ORDERS``) ;
+- aucun numero de telephone, y compris saisi par la vendeuse dans un nom.
+
+Seuls les messages sont mis en cache (``FEED_CACHE_SECONDS``) ; l'etat de la
+vente et le temps restant sont recalcules a chaque requete.
+"""
+
+from __future__ import annotations
+
+import re
+from itertools import zip_longest
+from typing import Any
+
+from django.core.cache import cache
+from django.db.models import Q
+from django.utils import timezone
+
+from core.countries import COUNTRIES
+from core.templatetags.hf_filters import thousands
+from flash_sales.services.ordering import is_orderable_now
+
+FEED_CACHE_SECONDS = 12
+LOW_STOCK_MAX = 3
+MIN_ORDERS = 3
+MAX_COLORS = 4
+MAX_MESSAGES = 30
+NAME_MAX_LENGTH = 60
+COLOR_TYPES = ("couleur", "couleurs", "coloris", "color")
+TIME_TEMPLATE = "Il te reste {min} min pour commander"
+
+# Huit chiffres ou plus, meme separes par des espaces ou de la ponctuation : un
+# numero tape dans un nom de produit ou de boutique. Volontairement large (mieux
+# vaut perdre un long nombre qu'afficher un numero).
+_PHONE_RE = re.compile(r"(?:\+|\()?\d(?:[\s.\-_/()·*,]*\d){7,}")
+
+
+def strip_phone_numbers(text: str) -> str:
+    return " ".join(_PHONE_RE.sub(" ", text or "").split())
+
+
+def _clean_name(text: str, fallback: str) -> str:
+    cleaned = strip_phone_numbers(text)
+    if len(cleaned) > NAME_MAX_LENGTH:
+        cleaned = cleaned[: NAME_MAX_LENGTH - 1].rstrip() + "…"
+    return cleaned or fallback
+
+
+def _message(kind: str, key: Any, text: str) -> dict[str, str]:
+    return {"id": f"{kind}-{key}", "kind": kind, "text": text}
+
+
+def _colors_by_product(product_ids: list[int]) -> dict[int, list[str]]:
+    """Couleurs reellement en stock (variantes de type couleur, stock > 0)."""
+    from products.models import ProductVariant
+
+    is_color = Q()
+    for name in COLOR_TYPES:
+        is_color |= Q(type__iexact=name)
+    colors: dict[int, list[str]] = {}
+    rows = (
+        ProductVariant.objects.filter(is_color, product_id__in=product_ids, stock__gt=0)
+        .order_by("pk")
+        .values_list("product_id", "value")
+    )
+    for product_id, value in rows:
+        cleaned = strip_phone_numbers(value)[:30]
+        if cleaned and cleaned not in colors.setdefault(product_id, []):
+            colors[product_id].append(cleaned)
+    return colors
+
+
+def _build_messages(flash_sale) -> tuple[list[dict[str, str]], bool]:
+    """Retourne ``(messages, au_moins_un_produit_disponible)``."""
+    from orders.models import Order, OrderStatus
+    from products.services.crud import products_for_sale
+
+    available = [
+        p for p in products_for_sale(flash_sale, only_active=True) if p.stock_available > 0
+    ]
+    colors = _colors_by_product([p.pk for p in available])
+
+    stock, promo, product = [], [], []
+    for item in available:
+        name = _clean_name(item.name, "un article")
+        if item.stock_available <= LOW_STOCK_MAX:
+            stock.append(
+                _message("stock", item.pk, f"Plus que {item.stock_available} en stock : {name}")
+            )
+        # promo_discount : None sans vraie promo ou si HAYAFLASH_PROMO_DISPLAY est coupe.
+        if item.promo_discount:
+            promo.append(
+                _message(
+                    "promo",
+                    item.pk,
+                    f"Prix promo : {name} à {thousands(item.price)} FCFA "
+                    f"au lieu de {thousands(item.catalog_price)} FCFA",
+                )
+            )
+        values = colors.get(item.pk)
+        if values:
+            listed = ", ".join(values[:MAX_COLORS])
+            more = " et plus" if len(values) > MAX_COLORS else ""
+            text = f"{name} disponible en {listed}{more}"
+        else:
+            text = f"Disponible : {name}"
+        product.append(_message("product", item.pk, text))
+
+    orders = []
+    total = (
+        Order.objects.filter(flash_sale=flash_sale)
+        .exclude(status=OrderStatus.CANCELLED)
+        .count()
+    )
+    if total >= MIN_ORDERS:
+        orders.append(_message("orders", "total", f"{total} commandes déjà passées sur cette vente"))
+
+    # Alternance des genres : deux messages voisins ne disent pas la meme chose.
+    mixed = [m for row in zip_longest(orders, stock, promo, product) for m in row if m]
+    return mixed[:MAX_MESSAGES], bool(available)
+
+
+def _cached_content(flash_sale) -> dict[str, Any]:
+    key = f"hf:salefeed:{flash_sale.pk}"
+    content = cache.get(key)
+    if content is None:
+        messages, has_stock = _build_messages(flash_sale)
+        owner = flash_sale.owner
+        content = {
+            "messages": messages,
+            "has_stock": has_stock,
+            "shop_name": _clean_name(
+                owner.business_name or owner.user.display_name, "cette boutique"
+            ),
+        }
+        cache.set(key, content, timeout=FEED_CACHE_SECONDS)
+    return content
+
+
+def get_sale_feed(flash_sale) -> dict[str, Any]:
+    """``flash_sale`` : instance FlashSale avec ``owner__user`` deja charge."""
+    # Meme regle que la prise de commande : statut commandable ET fenetre horaire.
+    if not is_orderable_now(flash_sale):
+        return {"state": "closed", "seconds_left": 0, "messages": []}
+    content = _cached_content(flash_sale)
+    return {
+        "state": "live",
+        "seconds_left": max(0, int((flash_sale.end_time - timezone.now()).total_seconds())),
+        "time_template": TIME_TEMPLATE if content["has_stock"] else "",
+        "messages": content["messages"],
+        "shop_name": content["shop_name"],
+        "shop_key": flash_sale.owner.public_slug,
+        # Pour masquer cote navigateur un numero saisi avec indicatif (+223...).
+        "countries": [
+            {"code": c.calling_code, "length": c.national_length} for c in COUNTRIES
+        ],
+    }
