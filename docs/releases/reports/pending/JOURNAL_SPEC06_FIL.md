@@ -112,3 +112,21 @@ Corrigé le 07/12 (voir « reste à faire », ligne 1) : le numéro de connexion
 | Suite complète (branche `task/numero-connexion`, arbre identique à `main` après avance rapide) | **2701 réussis, 9 ignorés, 1 xfail, 0 échec ; couverture 97 % (37941 instructions, 1222 manquantes)** |
 
 Effet sur la recette staging : une boutique indépendante sans numéro de paiement affiche « La boutique te contactera pour le paiement. » sur `/c/<jeton>/` et dans le message ; avec un numéro de paiement, seul ce numéro apparaît.
+
+## Intégration avec les alertes d'inscription (07/12)
+
+Branche `integration/spec06-fil`, créée depuis `main` local (`2526ef0`), fusion de `origin/integration/alertes` (`21a4010`, déjà déployée sur le staging, absente de `main`). Commit de fusion : `9c78a36`.
+
+| Sujet | Décision | Preuve |
+|---|---|---|
+| Alerte d'inscription (SPEC_06 F2.2) | **Une seule implémentation : celle des alertes** (`accounts/services/signup.py` : origine, prise en charge, tuile « Nouvelles inscriptions (7 jours) », e-mail à l'équipe). Retrait de la liste « Nouvelles inscriptions à prendre en charge » de SPEC_06 (`core/services/shop_stats.py::new_signups`, bloc de `templates/core/platform_admin.html`, clés de contexte `new_signups` et `new_signups_count`, test `test_new_signups_to_take_care_of`). Le reste de F2.2 est conservé (répartition par type, boutiques maison et leurs compteurs) | `accounts/tests_house_shops.py::StatisticsTests::test_platform_dashboard_shows_the_breakdown_and_the_single_signup_alert` (la tuile des alertes apparaît une fois, l'ancienne liste jamais) |
+| Collision de migrations | `accounts/0010_boutique_maison_numero_paiement` renumérotée en **`0012_boutique_maison_numero_paiement`**, dépendance sur `0011_backfill_signup_origin`. Les migrations des alertes (0010, 0011) sont déjà appliquées sur le staging ; celle de SPEC_06 n'était déployée nulle part | `git mv` + dépendance ; aucune autre référence au nom |
+| Contrôle de toutes les apps | `makemigrations --check --dry-run` : « No changes detected ». Graphe des migrations : 18 apps, **aucune n'a deux feuilles**, `detect_conflicts()` vide ; feuille de `accounts` : `0012_boutique_maison_numero_paiement` | commandes lancées dans `C:\projets\hf-integration-spec06` |
+| Conflits de texte (2) | `accounts/admin.py` : imports, `readonly_fields` et colonnes/filtres des deux branches réunis ; `save_model` pose `signup_origin = TEAM` à la création **et** date/trace le numéro de paiement. `core/views.py` : imports réunis, contexte du tableau de bord = `signups` (alertes) + répartition par type (SPEC_06) | tests ciblés `accounts core orders analytics partners` : 1692 réussis, 5 ignorés, 1 xfail ; ruff vert |
+| `CLAUDE.md` mis à jour par la fusion (règle 22 des alertes) | Règle appliquée : **tout nouveau chemin qui crée un `SellerProfile` doit renseigner `signup_origin`**. Vérification : le code de SPEC_06 et du fil de vente ne crée aucun `SellerProfile` (les boutiques maison sont créées par l'admin, qui pose `team`) | recherche de `SellerProfile.objects.create` / `SellerProfile(` |
+
+## Rappels de déploiement (information du mainteneur, 07/12)
+
+- `main` a été poussé sur `origin` par le mainteneur (`origin/main` = `2526ef0`). On ne revient pas en arrière.
+- **La production reste sur `25ce9c6`.** Aucun déploiement en production avant validation du staging.
+- Le futur déploiement en production se fera avec **`--ref` sur un tag validé**, jamais avec `origin/main` par défaut (`deploy_vps.sh` utilise `origin/main` sans option : à ne pas utiliser tel quel pour la production).
