@@ -101,6 +101,15 @@
         <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Commandes</h2>
         <span class="text-xs text-gray-400">Actualisation auto</span>
       </div>
+      {% if client_confirmation_enabled %}
+      <div class="mb-3">
+        {% if follow_up %}
+        <a href="?{% if current_flash_sale_id %}flash_sale_id={{ current_flash_sale_id }}{% endif %}" class="text-sm font-semibold text-primary underline">Voir toutes les commandes</a>
+        {% else %}
+        <a href="?{% if current_flash_sale_id %}flash_sale_id={{ current_flash_sale_id }}&amp;{% endif %}relance=1" class="text-sm font-semibold text-primary underline">À relancer ({{ follow_up_count }})</a>
+        {% endif %}
+      </div>
+      {% endif %}
       <div
         hx-get="{% url 'orders:seller_dashboard_orders' %}{{ filter_query }}"
         hx-trigger="load, every 3s"

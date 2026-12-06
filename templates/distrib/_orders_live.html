@@ -10,6 +10,10 @@
   </div>
   <p class="dx-meta">Cliente : {{ line.order.customer_name }} · {{ line.order.customer_phone }}</p>
   {% if row.address %}<p class="dx-meta">Adresse : {{ row.address }}</p>{% endif %}
+  {% if row.confirmation %}
+  <p class="dx-meta">Confirmation cliente : <span class="dx-badge{% if row.confirmation.tone == 'green' %} dx-badge-ok{% elif row.confirmation.tone == 'red' %} dx-badge-bad{% endif %}">{{ row.confirmation.label }}</span></p>
+  {% if row.confirmation.send_url %}<a href="{{ row.confirmation.send_url }}" target="_blank" rel="noopener" class="dx-btn dx-btn-block" style="margin-top:.5rem;">Envoyer la demande de confirmation</a>{% endif %}
+  {% endif %}
   {% include "distrib/_countdown.html" with countdown=row.countdown %}
   {% if line.status == 'paid_confirmed' %}
   <p class="dx-meta">Confirmée le {{ line.paid_confirmed_at|date:"d/m/Y H:i" }}{% if line.confirmation_source %} ({{ line.get_confirmation_source_display|lower }}){% endif %}.

@@ -11,6 +11,7 @@
     <select class="hf-input" id="f-statut" name="statut">{% for value, label in status_filters %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
   <div><label class="hf-label" for="f-rev">Revendeur</label>
     <select class="hf-input" id="f-rev" name="revendeur"><option value="">Tous</option>{% for inv in invites %}<option value="{{ inv.pk }}"{% if inv.pk|stringformat:"s" == invite_id %} selected{% endif %}>{{ inv.display_name }}</option>{% endfor %}</select></div>
+  {% if client_confirmation_enabled %}<label class="hf-label"><input type="checkbox" name="relance" value="1"{% if follow_up %} checked{% endif %}> À relancer</label>{% endif %}
   <button class="dx-btn dx-btn-ghost dx-btn-sm" type="submit">Filtrer</button>
 </form>
 

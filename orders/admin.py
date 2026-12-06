@@ -4,7 +4,7 @@ from django.contrib import admin, messages
 from django.template.response import TemplateResponse
 
 from core.services.client_ip import get_client_ip_or_none
-from orders.models import Order, OrderItem, PhoneUnblock, UnhonoredOrder
+from orders.models import ClientConfirmationSettings, Order, OrderItem, PhoneUnblock, UnhonoredOrder
 from orders.services.admin_cancel import AdminCancelError, cancel_pending_order
 
 
@@ -24,6 +24,19 @@ class OrderItemInline(admin.TabularInline):
         return False
 
 
+@admin.register(ClientConfirmationSettings)
+class ClientConfirmationSettingsAdmin(admin.ModelAdmin):
+    """SPEC_06 D2 : délai de confirmation, réglable sans redéploiement (une seule ligne)."""
+
+    list_display = ("__str__", "updated_at")
+
+    def has_add_permission(self, request) -> bool:
+        return super().has_add_permission(request) and not ClientConfirmationSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
+
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = (
@@ -35,9 +48,10 @@ class OrderAdmin(admin.ModelAdmin):
         "flash_sale",
         "product",
         "buyer",
+        "client_confirmation",
         "created_at",
     )
-    list_filter = ("status", "flash_sale")
+    list_filter = ("status", "client_confirmation", "flash_sale")
     search_fields = (
         "client_request_id",
         "customer_name",
@@ -45,7 +59,16 @@ class OrderAdmin(admin.ModelAdmin):
         "flash_sale__title",
     )
     autocomplete_fields = ("flash_sale", "product", "buyer")
-    readonly_fields = ("created_at", "updated_at", "product", "buyer")
+    readonly_fields = (
+        "created_at",
+        "updated_at",
+        "product",
+        "buyer",
+        "client_confirmation",
+        "client_confirmed_at",
+        "client_confirmation_deadline",
+        "payment_phone_snapshot",
+    )
     inlines = [OrderItemInline]
     actions = ["cancel_and_release_stock"]
 

@@ -174,17 +174,57 @@ def get_dashboard_kpis_cached(user, flash_sale_id=None) -> dict[str, Any]:
     return data
 
 
-def get_dashboard_orders(user, *, limit: int = DASHBOARD_PAGE_SIZE, flash_sale_id=None):
+def get_dashboard_orders(user, *, limit: int = DASHBOARD_PAGE_SIZE, flash_sale_id=None, follow_up=False):
     """Latest orders for this seller (optionally one sale), newest first."""
-    return _seller_orders_queryset(user, flash_sale_id).order_by("-created_at")[:limit]
+    qs = _seller_orders_queryset(user, flash_sale_id)
+    if follow_up:
+        qs = qs.filter(_follow_up_q())
+    return qs.order_by("-created_at")[:limit]
 
 
-def count_dashboard_orders(user, flash_sale_id=None) -> int:
+def count_dashboard_orders(user, flash_sale_id=None, *, follow_up=False) -> int:
     """Nombre total de commandes du périmètre (tous statuts), pour « 20 sur N »."""
-    return Order.service_objects.filter(
+    qs = Order.service_objects.filter(
         flash_sale__owner__user=user,
         **({} if flash_sale_id is None else {"flash_sale_id": flash_sale_id}),
-    ).count()
+    )
+    if follow_up:
+        qs = qs.filter(_follow_up_q())
+    return qs.count()
+
+
+def _follow_up_q() -> Q:
+    # Import tardif : client_confirmation importe ce module (invalidation du cache).
+    from orders.services.client_confirmation import follow_up_q
+
+    return follow_up_q()
+
+
+def _add_confirmations(rows: list[dict[str, Any]], absolute_url) -> list[dict[str, Any]]:
+    """SPEC_06 : badge de confirmation et bouton d'envoi. Rien si la fonction est coupee.
+
+    Pour un produit d'un grossiste, la demande part du grossiste : pas de bouton ici.
+    """
+    from distrib.models import ImportedProduct
+    from orders.services import client_confirmation
+
+    if not client_confirmation.confirmation_enabled():
+        return rows
+    product_ids = {item.product_id for row in rows for item in row["order"].items.all()}
+    imported = set(
+        ImportedProduct.objects.filter(product_id__in=product_ids).values_list("product_id", flat=True)
+    )
+    for row in rows:
+        order = row["order"]
+        found = client_confirmation.badge(order)
+        if found is None:
+            continue
+        by_distributor = any(item.product_id in imported for item in order.items.all())
+        send_url = ""
+        if absolute_url and not by_distributor:
+            send_url = client_confirmation.send_request_url(order, absolute_url)
+        row["confirmation"] = {**found, "by_distributor": by_distributor, "send_url": send_url}
+    return rows
 
 
 def _delivery_of(order: Order):
@@ -242,16 +282,21 @@ def _row_dict_for_order(order: Order, blocked_keys: frozenset[str] = frozenset()
 
 def as_read_only_order_row(row: dict[str, Any]) -> dict[str, Any]:
     """Boutique suspendue : memes informations, aucune action proposee."""
-    return {**row, "can_confirm": False, "can_cancel": False, "read_only": True}
+    read_only = {**row, "can_confirm": False, "can_cancel": False, "read_only": True}
+    if row.get("confirmation"):
+        read_only["confirmation"] = {**row["confirmation"], "send_url": ""}
+    return read_only
 
 
 def list_dashboard_order_rows(
-    user, *, limit: int = DASHBOARD_PAGE_SIZE, flash_sale_id=None
+    user, *, limit: int = DASHBOARD_PAGE_SIZE, flash_sale_id=None, follow_up=False, absolute_url=None
 ) -> list[dict[str, Any]]:
     """Pre-built rows for templates (no branching logic in HTML)."""
-    orders = list(get_dashboard_orders(user, limit=limit, flash_sale_id=flash_sale_id))
+    orders = list(
+        get_dashboard_orders(user, limit=limit, flash_sale_id=flash_sale_id, follow_up=follow_up)
+    )
     blocked = _blocked_keys_for(user, orders)
-    return [_row_dict_for_order(o, blocked) for o in orders]
+    return _add_confirmations([_row_dict_for_order(o, blocked) for o in orders], absolute_url)
 
 
 def _blocked_keys_for(user, orders) -> frozenset[str]:
@@ -263,12 +308,13 @@ def _blocked_keys_for(user, orders) -> frozenset[str]:
     return frozenset(blocked_phone_keys(keys, seller.pk if seller else None))
 
 
-def get_order_row_context(user, order_id: int) -> dict[str, Any] | None:
+def get_order_row_context(user, order_id: int, *, absolute_url=None) -> dict[str, Any] | None:
     """Single order row context for HTMX partial swap."""
     order = _seller_orders_queryset(user).filter(pk=order_id).first()
     if order is None:
         return None
-    return _row_dict_for_order(order, _blocked_keys_for(user, [order]))
+    row = _row_dict_for_order(order, _blocked_keys_for(user, [order]))
+    return _add_confirmations([row], absolute_url)[0]
 
 
 def advance_order_status(*, user, order_id: int) -> Order:

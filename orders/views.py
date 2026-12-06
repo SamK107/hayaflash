@@ -76,8 +76,19 @@ def _rate_limited_partial_html(
     return HttpResponse(html, content_type="text/html; charset=utf-8")
 
 
-def _dashboard_rows(user, scope_id):
-    rows = list_dashboard_order_rows(user, flash_sale_id=scope_id)
+def _follow_up_requested(request) -> bool:
+    """Filtre « A relancer » (SPEC_06) ; ignore quand la fonction est coupee."""
+    return confirmation_enabled() and request.GET.get("relance") == "1"
+
+
+def _dashboard_rows(request, scope_id):
+    user = request.user
+    rows = list_dashboard_order_rows(
+        user,
+        flash_sale_id=scope_id,
+        follow_up=_follow_up_requested(request),
+        absolute_url=request.build_absolute_uri,
+    )
     if _is_read_only(user):
         return [as_read_only_order_row(row) for row in rows]
     return rows
@@ -114,6 +125,10 @@ def seller_dashboard(request):
     scope_id = current_sale.pk if current_sale else None
     if _is_read_only(request.user):
         actions_sale = None
+    follow_up = _follow_up_requested(request)
+    query = [f"flash_sale_id={scope_id}"] if scope_id else []
+    if follow_up:
+        query.append("relance=1")
     return render(
         request,
         "orders/dashboard.html",
@@ -125,9 +140,14 @@ def seller_dashboard(request):
             "current_flash_sale_id": scope_id,
             "flash_sale_choices": list_owned_flash_sales(request.user),
             "kpis": get_dashboard_kpis_cached(request.user, scope_id),
-            "order_rows": _dashboard_rows(request.user, scope_id),
-            "orders_total": count_dashboard_orders(request.user, scope_id),
-            "filter_query": f"?flash_sale_id={scope_id}" if scope_id else "",
+            "order_rows": _dashboard_rows(request, scope_id),
+            "orders_total": count_dashboard_orders(request.user, scope_id, follow_up=follow_up),
+            "filter_query": f"?{'&'.join(query)}" if query else "",
+            "client_confirmation_enabled": confirmation_enabled(),
+            "follow_up": follow_up,
+            "follow_up_count": count_dashboard_orders(request.user, scope_id, follow_up=True)
+            if confirmation_enabled()
+            else 0,
         },
     )
 
@@ -157,21 +177,22 @@ def seller_dashboard_orders_partial(request):
         return HttpResponseForbidden("Profil vendeur requis.")
     sale = resolve_owned_flash_sale(request.user, request.GET.get("flash_sale_id"))
     scope_id = sale.pk if sale else None
+    follow_up = _follow_up_requested(request)
 
     def build() -> str:
         return render_to_string(
             "orders/partials/orders_list.html",
             {
-                "order_rows": _dashboard_rows(request.user, scope_id),
-                "orders_total": count_dashboard_orders(request.user, scope_id),
+                "order_rows": _dashboard_rows(request, scope_id),
+                "orders_total": count_dashboard_orders(request.user, scope_id, follow_up=follow_up),
                 "current_flash_sale_id": scope_id,
+                "follow_up": follow_up,
             },
             request=request,
         )
 
-    return _rate_limited_partial_html(
-        request, slot=f"orders:{scope_id or 'all'}", build_html=build
-    )
+    slot = f"orders:{scope_id or 'all'}{':relance' if follow_up else ''}"
+    return _rate_limited_partial_html(request, slot=slot, build_html=build)
 
 
 @login_required
@@ -239,7 +260,7 @@ def seller_order_advance_status(request, order_id: int):
 
 
 def _order_row_response(request, order_id: int):
-    row = get_order_row_context(request.user, order_id)
+    row = get_order_row_context(request.user, order_id, absolute_url=request.build_absolute_uri)
     if row is None:
         return HttpResponseForbidden("Commande introuvable.")
     html = render_to_string(
@@ -354,7 +375,7 @@ def seller_unblock_phone(request, order_id: int):
         entity_id=order.pk,
         request=request,
     )
-    row = get_order_row_context(request.user, order_id)
+    row = get_order_row_context(request.user, order_id, absolute_url=request.build_absolute_uri)
     html = render_to_string(
         "orders/partials/order_row.html", {"row": row}, request=request
     )

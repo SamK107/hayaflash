@@ -9,16 +9,24 @@ from __future__ import annotations
 
 import logging
 import secrets
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.services.payment_number import payment_number_for
 from core.models import audit
+from distrib.services.phones import display_phone
+from notifications.services.whatsapp import (
+    build_confirmation_request_message,
+    build_whatsapp_share_url,
+    international_digits,
+)
 from orders.models import ClientConfirmationSettings, Order, OrderStatus
 from orders.services.dashboard import invalidate_seller_kpi_cache
 
@@ -214,3 +222,47 @@ def expire_client_confirmations(*, now: datetime | None = None) -> int:
         except Exception:
             logger.exception("Echeance de confirmation impossible pour la commande %s", order_id)
     return done
+
+
+# ── Affichage cote gestion (tableau de bord vendeuse, ecran grossiste) ───────
+
+BADGES = {
+    Order.ClientConfirmation.AWAITING: ("En attente", "amber"),
+    Order.ClientConfirmation.CONFIRMED: ("Confirmée par la cliente", "green"),
+    Order.ClientConfirmation.DECLINED: ("Annulée par la cliente", "red"),
+    Order.ClientConfirmation.EXPIRED: ("Délai dépassé", "red"),
+}
+
+
+def badge(order: Order) -> dict | None:
+    """Etat de la confirmation a afficher, ou None (fonction coupee, commande sans demande)."""
+    if not confirmation_enabled():
+        return None
+    found = BADGES.get(effective_state(order))
+    return {"label": found[0], "tone": found[1]} if found else None
+
+
+def follow_up_q() -> Q:
+    """Commandes « A relancer » : encore ouvertes et sans reponse de la cliente."""
+    return Q(client_confirmation__in=OPEN_STATES, status__in=FOLLOW_UP_STATUSES)
+
+
+def send_request_url(order: Order, absolute_url: Callable[[str], str]) -> str:
+    """Lien wa.me vers la cliente, ouvert dans le WhatsApp de la personne qui clique.
+
+    Rien n'est envoye automatiquement. Vide si la demande n'a plus lieu d'etre.
+    """
+    if order.client_confirmation not in OPEN_STATES or order.status not in FOLLOW_UP_STATUSES:
+        return ""
+    recipient = international_digits(order.customer_phone)
+    if not recipient or not order.client_confirmation_token:
+        return ""
+    seller = order.flash_sale.owner
+    number = order.payment_phone_snapshot
+    message = build_confirmation_request_message(
+        order,
+        shop_name=seller.business_name or seller.user.display_name,
+        url=absolute_url(reverse("order_confirmation", args=[order.client_confirmation_token])),
+        payment_phone=display_phone(number) if number else "",
+    )
+    return build_whatsapp_share_url(recipient, message)
