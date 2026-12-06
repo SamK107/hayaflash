@@ -31,6 +31,8 @@ WRITE_ALLOWED_VIEWS = frozenset(
         "api-v1-orders",
         "flash_sale_interest",
         "shop_report",
+        "order_confirmation_confirm",
+        "order_confirmation_decline",
         "payments-initiate",
         # Webhooks Orange.
         "billing_callback_orange",

@@ -150,7 +150,7 @@ def assist_done(request, seller_id: int, sale_pk: int):
     public_url = request.build_absolute_uri(f"/f/{sale.public_slug}/")
     digits = "".join(c for c in (seller.user.phone or "") if c.isdigit())
     wa_url = ""
-    if digits:
+    if digits and not seller.is_house_shop:  # SPEC_06 R-M1
         start = timezone.localtime(sale.start_time)
         text = (
             f"Bonjour, l'équipe HayaFlash a préparé ta vente « {sale.title} » "

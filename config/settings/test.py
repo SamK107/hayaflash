@@ -206,6 +206,8 @@ RATELIMIT_REGISTER_IP = (5, 60 * 60)
 RATELIMIT_REGISTER_PHONE = (5, 30 * 60)
 RATELIMIT_ORDER_PHONE = (10, 10 * 60)
 RATELIMIT_REFERRAL_IP = (60, 60)
+RATELIMIT_CONFIRMATION_IP = (60, 60)
+RATELIMIT_PAYMENT_PHONE = (5, 15 * 60)
 RATELIMIT_PARTNER_LINK_IP = (30, 60)
 RATELIMIT_SHOP_REPORT_IP = (5, 60 * 60)
 # Marche : defaut faux (comme base.py). Les tests dedies surchargent via override_settings.
@@ -228,6 +230,10 @@ HEALTH_CELERY_REQUIRED = False
 
 # Module Distrib : coupe par defaut, les tests dedies l'activent (override_settings).
 DISTRIB_ENABLED = False
+
+# SPEC_06 : coupe par defaut, les tests dedies l'activent (override_settings).
+CLIENT_CONFIRMATION_ENABLED = False
+CLIENT_CONFIRMATION_AUTO_CANCEL = False
 
 # HayaFlash
 HAYAFLASH_PUBLIC_BASE_URL = "http://testserver"

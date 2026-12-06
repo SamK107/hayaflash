@@ -166,7 +166,8 @@ def list_shops(*, search: str = "", newest_first: bool = False) -> list[dict]:
                 "seller": seller,
                 "name": seller.business_name or seller.user.display_name,
                 "phone": seller.user.phone,
-                "wa_url": wa_link(seller.user.phone),
+                # SPEC_06 R-M1 : aucun lien vers le numero d'une boutique maison.
+                "wa_url": "" if seller.is_house_shop else wa_link(seller.user.phone),
                 "registered_at": seller.created_at,
                 "plan": effective_plan(seller),
                 "last_sale": seller.last_sale,

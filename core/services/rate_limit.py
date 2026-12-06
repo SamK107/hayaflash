@@ -139,6 +139,16 @@ def shop_report_ip_limited(request: HttpRequest) -> bool:
     return _limited(f"shopreport:ip:{get_client_ip(request)}", "RATELIMIT_SHOP_REPORT_IP")
 
 
+def confirmation_ip_limited(request: HttpRequest) -> bool:
+    """Limite par IP sur la page et les actions de confirmation /c/<jeton>/ (SPEC_06)."""
+    return _limited(f"confirmation:ip:{get_client_ip(request)}", "RATELIMIT_CONFIRMATION_IP")
+
+
+def payment_phone_limited(user_id: int) -> bool:
+    """Limite par compte sur la ressaisie du mot de passe (numero de paiement, SPEC_06)."""
+    return _limited(f"paymentphone:user:{user_id}", "RATELIMIT_PAYMENT_PHONE")
+
+
 def login_ip_limited(request: HttpRequest) -> bool:
     return _limited(f"login:ip:{get_client_ip(request)}", "RATELIMIT_LOGIN_IP")
 

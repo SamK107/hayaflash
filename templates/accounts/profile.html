@@ -132,6 +132,8 @@
       </div>
     </div>
 
+    {% if payment_phone_ui %}{% include "accounts/_payment_phone_link.html" %}{% endif %}
+
     {# ── Boutique ── #}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
       <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Votre boutique</p>

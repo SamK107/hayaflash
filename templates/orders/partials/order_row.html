@@ -37,6 +37,19 @@
     {% endif %}
   </div>
 
+  {% if row.confirmation %}
+  <div class="flex items-center gap-2 flex-wrap">
+    <span class="text-xs text-gray-500">Confirmation cliente :</span>
+    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold {% if row.confirmation.tone == 'amber' %}bg-amber-100 text-amber-800{% elif row.confirmation.tone == 'green' %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %}">{{ row.confirmation.label }}</span>
+  </div>
+  {% if row.confirmation.send_url %}
+  <a href="{{ row.confirmation.send_url }}" target="_blank" rel="noopener"
+     class="flex items-center justify-center w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-xl text-sm">Envoyer la demande de confirmation</a>
+  {% elif row.confirmation.by_distributor %}
+  <p class="text-xs text-gray-500">La demande de confirmation part du grossiste.</p>
+  {% endif %}
+  {% endif %}
+
   {% if row.phone_blocked %}
   <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
     <p class="font-semibold">Numéro bloqué pour les nouvelles commandes</p>

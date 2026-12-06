@@ -130,6 +130,25 @@ class SellerProfile(models.Model):
         REINFORCED = 2, "Vérifiée (renforcée)"
 
     is_active = models.BooleanField(default=True)
+    # SPEC_06 F2 : boutique creee par l'equipe pour le pilote. Admin seulement.
+    is_house_shop = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name="Boutique maison",
+        help_text="Boutique de l'équipe HayaFlash : aucun message envoyé, aucun paiement d'abonnement.",
+    )
+    # SPEC_06 F3 : numero qui recoit les paiements des clientes (facultatif).
+    payment_phone = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        db_default="",
+        validators=[phone_validator],
+        verbose_name="Numéro qui reçoit les paiements des clientes",
+    )
+    payment_phone_changed_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Numéro de paiement modifié le"
+    )
     # Niveau de confiance : equipe seulement (aucun badge public). Migration 0009 :
     # les boutiques existantes passent au niveau 1, les nouvelles au niveau 0.
     trust_level = models.PositiveSmallIntegerField(

@@ -15,6 +15,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.models import SellerProfile
+from accounts.services.payment_number import set_payment_phone
 from accounts.services.users import get_user_by_phone
 from core.legal import (
     LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
@@ -24,6 +25,7 @@ from core.legal import (
     record_legal_acceptances,
 )
 from core.services import honeypot, rate_limit
+from distrib.services.phones import CALLING_CODE_CHOICES, DEFAULT_CALLING_CODE, build_e164
 from core.services.rate_limit import (
     LOGIN_RATE_LIMIT_MESSAGE,
     REGISTER_PHONE_RATE_LIMIT_MESSAGE,
@@ -31,6 +33,7 @@ from core.services.rate_limit import (
 )
 from core.services.client_ip import get_client_ip
 from flash_sales.market_entry import get_market_entry
+from orders.services.client_confirmation import confirmation_enabled
 from partners.services import attribution as partner_attribution
 
 logger = logging.getLogger(__name__)
@@ -208,11 +211,18 @@ def login_view(request):
     )
 
 
+def _payment_phone_context() -> dict:
+    """Case facultative « autre numéro Orange Money » à l'inscription (SPEC_06 F3.3)."""
+    return {"payment_phone_ui": confirmation_enabled(), "calling_codes": CALLING_CODE_CHOICES}
+
+
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("seller_home")
 
     errors = []
+    payment_phone_ui = confirmation_enabled()  # SPEC_06 F3.3
+    new_payment_phone = ""
     # Pre-remplissage du « Code partenaire » depuis le cookie de recommandation.
     cookie_code = partner_attribution.clean_code(
         request.COOKIES.get(partner_attribution.COOKIE_NAME, "")
@@ -234,6 +244,9 @@ def register_view(request):
             "phone": raw_phone,
             "business_name": business_name,
             "accept_terms": accept_terms,
+            "other_payment_phone": payment_phone_ui and bool(request.POST.get("other_payment_phone")),
+            "payment_calling_code": request.POST.get("payment_calling_code", DEFAULT_CALLING_CODE),
+            "payment_national": request.POST.get("payment_national", "").strip()[:20],
         }
 
         ip = get_client_ip(request)
@@ -241,7 +254,7 @@ def register_view(request):
             return render(
                 request,
                 "accounts/register.html",
-                {"errors": [REGISTER_RATE_LIMIT_MESSAGE], "form_data": form_data},
+                {**_payment_phone_context(), "errors": [REGISTER_RATE_LIMIT_MESSAGE], "form_data": form_data},
                 status=429,
             )
 
@@ -251,7 +264,7 @@ def register_view(request):
             return render(
                 request,
                 "accounts/register.html",
-                {"errors": [honeypot.GENERIC_ERROR], "form_data": form_data},
+                {**_payment_phone_context(), "errors": [honeypot.GENERIC_ERROR], "form_data": form_data},
             )
 
         phone = _normalize(raw_phone)
@@ -262,12 +275,18 @@ def register_view(request):
             return render(
                 request,
                 "accounts/register.html",
-                {"errors": [REGISTER_PHONE_RATE_LIMIT_MESSAGE], "form_data": form_data},
+                {**_payment_phone_context(), "errors": [REGISTER_PHONE_RATE_LIMIT_MESSAGE], "form_data": form_data},
                 status=429,
             )
         errors = _phone_errors(phone, password, password2, business_name)
         if not accept_terms:
             errors.append(LEGAL_ACCEPTANCE_REQUIRED_MESSAGE)
+        if form_data["other_payment_phone"]:
+            new_payment_phone, payment_error = build_e164(
+                form_data["payment_calling_code"], form_data["payment_national"]
+            )
+            if new_payment_phone is None:
+                errors.append(f"Numéro de paiement : {payment_error}")
 
         if not errors:
             # F-16 : numero deja pris ET numero invalide donnent le MEME message,
@@ -294,6 +313,8 @@ def register_view(request):
                         business_name=business_name,
                     )
                     record_legal_acceptances(user, request)
+                    if new_payment_phone:
+                        set_payment_phone(user.seller_profile, new_payment_phone, actor=user, request=request)
                     # Meme transaction que le compte ; ne leve jamais, ne change
                     # rien a la reponse (code valide ou non).
                     partner_attribution.attribute_registration(
@@ -331,6 +352,7 @@ def register_view(request):
         request,
         "accounts/register.html",
         {
+            **_payment_phone_context(),
             "errors": errors,
             "form_data": form_data,
             "show_login_link": REGISTER_NEUTRAL_MESSAGE in errors,
@@ -426,6 +448,7 @@ def platform_admin_dashboard(request):
     from django.db.models import Count, Sum
     from django.utils import timezone
 
+    from core.services import shop_stats
     from flash_sales.models import FlashSale
     from flash_sales.services.ordering import live_now_q
     from orders.models import Order
@@ -441,8 +464,17 @@ def platform_admin_dashboard(request):
 
     now = timezone.now()
     month_start = now - timedelta(days=30)
+    signups = shop_stats.new_signups()
 
     context = {
+        # SPEC_06 F2.2 : boutiques maison distinguees, inscriptions a prendre en charge.
+        "shop_breakdown": shop_stats.shop_breakdown(),
+        "new_signups": signups[:20],
+        "new_signups_count": signups.count(),
+        "house_live_sales": FlashSale.objects.filter(live_now_q(), owner__is_house_shop=True).count(),
+        "house_orders_month": Order.service_objects.filter(
+            created_at__gte=month_start, flash_sale__owner__is_house_shop=True
+        ).count(),
         "total_sellers": SellerProfile.objects.filter(is_active=True).count(),
         "subs_by_plan": (
             Subscription.objects.values("plan")
@@ -530,7 +562,7 @@ def platform_admin_shop_report(request, pk: int):
             "seller": seller,
             "shop_name": seller.business_name or seller.user.display_name,
             "plan": mr.effective_plan(seller),
-            "wa_url": mr.wa_link(seller.user.phone),
+            "wa_url": "" if seller.is_house_shop else mr.wa_link(seller.user.phone),
             "report": bilan["report"],
             "bilan": bilan,
             "selected": f"{year}-{month:02d}",

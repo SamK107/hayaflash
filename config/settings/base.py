@@ -138,6 +138,12 @@ MARKET_REQUIRE_VERIFIED = _env_bool("MARKET_REQUIRE_VERIFIED", default="false")
 # deja importes restent des produits normaux des boutiques.
 DISTRIB_ENABLED = _env_bool("DISTRIB_ENABLED", default="false")
 
+# Confirmation de la commande par la cliente (docs/specs/SPEC_06_CONFIRMATION_CLIENTE_NUMEROS.md).
+# Coupee par defaut : aucun jeton, aucune page /c/, aucun bouton, aucune interface du numero de
+# paiement. AUTO_CANCEL (D4) : a l'echeance, annuler la commande et rendre le stock.
+CLIENT_CONFIRMATION_ENABLED = _env_bool("CLIENT_CONFIRMATION_ENABLED", default="false")
+CLIENT_CONFIRMATION_AUTO_CANCEL = _env_bool("CLIENT_CONFIRMATION_AUTO_CANCEL", default="false")
+
 
 def postgresql_database(*, conn_max_age: int) -> dict[str, dict]:
     """
@@ -506,6 +512,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "orders.expire_pending_orders",
         "schedule": 900.0,
     },
+    # SPEC_06 : echeance de la confirmation cliente (sans effet si la fonction est coupee).
+    "expire-client-confirmations": {
+        "task": "orders.expire_client_confirmations",
+        "schedule": 300.0,
+    },
     # Sonde de /health/ (check "celery") : ecrit un timestamp dans le cache.
     "celery-heartbeat": {
         "task": "core.celery_heartbeat",
@@ -588,6 +599,10 @@ RATELIMIT_REGISTER_IP = (5, 60 * 60)
 RATELIMIT_REGISTER_PHONE = (5, 30 * 60)
 RATELIMIT_ORDER_PHONE = (10, 10 * 60)
 RATELIMIT_REFERRAL_IP = (60, 60)
+# SPEC_06 : page et actions de confirmation par la cliente (par IP, large : CGNAT) ;
+# ressaisie du mot de passe pour changer le numero de paiement (par compte).
+RATELIMIT_CONFIRMATION_IP = (60, 60)
+RATELIMIT_PAYMENT_PHONE = (5, 15 * 60)
 RATELIMIT_PARTNER_LINK_IP = (30, 60)
 # Signalement public d'une boutique : 5 soumissions par heure et par IP (toutes, pas seulement les echecs).
 RATELIMIT_SHOP_REPORT_IP = (5, 60 * 60)

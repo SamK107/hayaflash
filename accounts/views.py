@@ -69,6 +69,13 @@ class MeView(APIView):
 # ── Vues HTML vendeur ────────────────────────────────────────────────────────
 
 
+def _payment_phone_ui() -> bool:
+    """L'interface du numéro de paiement suit la confirmation cliente (SPEC_06)."""
+    from orders.services.client_confirmation import confirmation_enabled
+
+    return confirmation_enabled()
+
+
 @login_required
 def seller_profile_edit(request):
     """GET/POST /seller/profil/ — édition du profil public vendeur."""
@@ -115,6 +122,7 @@ def seller_profile_edit(request):
             "form": form,
             "profile": profile,
             "stats": stats,
+            "payment_phone_ui": _payment_phone_ui(),
         },
     )
 
@@ -142,6 +150,10 @@ def seller_settings(request):
     if request.method == "POST":
         action = request.POST.get("action")
 
+        if action == "change_password" and profile.is_house_shop:  # SPEC_06 R-M4
+            messages.error(request, "Le mot de passe de cette boutique est géré par l'équipe HayaFlash.")
+            return redirect("seller_settings")
+
         if action == "change_password":
             form = ChangePasswordForm(request.POST, user=request.user)
             if form.is_valid():
@@ -157,6 +169,7 @@ def seller_settings(request):
                     "sub": sub,
                     "profile": profile,
                     "quota": quota,
+                    "payment_phone_ui": _payment_phone_ui(),
                 },
             )
 
@@ -169,5 +182,49 @@ def seller_settings(request):
             "sub": sub,
             "profile": profile,
             "quota": quota,
+            "payment_phone_ui": _payment_phone_ui(),
+        },
+    )
+
+
+@login_required
+def seller_payment_phone(request):
+    """GET/POST /seller/numero-paiement/ — numéro qui reçoit les paiements des clientes (SPEC_06 F3.3)."""
+    from django.http import Http404
+
+    from accounts.access import get_seller_or_none, redirect_without_seller_profile
+    from accounts.forms import PaymentPhoneForm
+    from accounts.services.payment_number import set_payment_phone
+    from distrib.services.phones import display_phone
+    from orders.services.client_confirmation import confirmation_enabled
+
+    if not confirmation_enabled():
+        raise Http404
+    profile = get_seller_or_none(request.user)
+    if profile is None:
+        return redirect_without_seller_profile(request)
+
+    form = PaymentPhoneForm(user=request.user)
+    if request.method == "POST":
+        if rate_limit.payment_phone_limited(request.user.pk):
+            return render(
+                request,
+                "accounts/payment_phone.html",
+                {"form": form, "profile": profile, "current": profile.payment_phone},
+                status=429,
+            )
+        form = PaymentPhoneForm(request.POST, user=request.user)
+        if form.is_valid():
+            if set_payment_phone(profile, form.cleaned_data["phone"], actor=request.user, request=request):
+                messages.success(request, "Numéro de paiement enregistré.")
+            return redirect("seller_payment_phone")
+
+    return render(
+        request,
+        "accounts/payment_phone.html",
+        {
+            "form": form,
+            "profile": profile,
+            "current": display_phone(profile.payment_phone) if profile.payment_phone else "",
         },
     )

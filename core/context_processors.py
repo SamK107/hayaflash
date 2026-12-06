@@ -117,7 +117,7 @@ def active_live_sale(request):
 # chaque template : une nouvelle page client sous ces prefixes (ex. futur
 # espace client sous /ventes/) recoit automatiquement le bon manifest, au lieu
 # de proposer par erreur l'installation de l'espace vendeur.
-BUYER_PWA_PATH_PREFIXES = ("/f/", "/s/", "/ventes", "/order/")
+BUYER_PWA_PATH_PREFIXES = ("/f/", "/s/", "/ventes", "/order/", "/c/")
 
 # Espace grossiste : manifest dedie (id/start_url /distrib/). Installee depuis
 # /distrib/connexion/ ou l'Accueil, l'icone ouvre directement l'espace grossiste.

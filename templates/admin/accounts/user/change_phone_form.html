@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p>Compte : <strong>{{ target.display_name }}</strong>, numéro actuel {{ target.phone }}.</p>
+  <p>À faire seulement sur demande de la titulaire, après vérification de son identité hors plateforme. La boutique garde tout son historique. La connexion se fera avec le nouveau numéro. Aucun message n'est envoyé.</p>
+  {% if error %}<p class="errornote">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ request.path }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="change_phone">
+    <input type="hidden" name="select_across" value="0">
+    <input type="hidden" name="apply" value="1">
+    <input type="hidden" name="_selected_action" value="{{ target.pk }}">
+    <p><label for="id_new_phone"><strong>Nouveau numéro (avec indicatif, ex. +223…)</strong></label><br>
+      <input id="id_new_phone" type="text" name="new_phone" value="{{ new_phone }}" maxlength="20" required></p>
+    <p><label for="id_reason"><strong>Motif et vérification faite (obligatoire)</strong></label><br>
+      <textarea id="id_reason" name="reason" rows="3" cols="80" maxlength="300" required>{{ reason }}</textarea></p>
+    <div class="submit-row">
+      <input type="submit" class="default" value="Changer le numéro">
+      <a href="{% url opts|admin_urlname:'changelist' %}">Annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -12,6 +12,7 @@ from django.db.models import F
 from flash_sales.models import FlashSale
 from flash_sales.services.ordering import assert_flash_sale_accepts_orders
 from orders.models import Order, OrderItem, OrderStatus
+from orders.services.client_confirmation import prepare_new_order
 from orders.services.dashboard import invalidate_seller_kpi_cache
 from products.models import FlashSaleProduct, Product
 
@@ -175,6 +176,8 @@ def _create_order_transactional(data: dict[str, Any]) -> Order:
     order.total_amount = total_amount
     order.save(update_fields=["total_amount", "updated_at"])
     _create_delivery_for_order(order=order, delivery_data=data["delivery"])
+    # SPEC_06 : numero de paiement fige et demande de confirmation. Ne leve jamais.
+    prepare_new_order(order, totals_by_product)
 
     return order
 

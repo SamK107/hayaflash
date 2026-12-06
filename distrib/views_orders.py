@@ -13,7 +13,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .access import distributor_required
-from .models import DistribSettlement
+from orders.models import Order
+from orders.services import client_confirmation
+
+from .models import DistribSettlement, ImportedProduct
 from .services import dashboard
 from .services import settlement as settlement_service
 
@@ -54,19 +57,46 @@ def _line(request, pk: int) -> DistribSettlement:
     )
 
 
+def _confirmation(request, line: DistribSettlement, own_products: set[int]) -> dict | None:
+    """SPEC_06 : la demande de confirmation part du grossiste (lecture seule des commandes, R1).
+
+    Pas de lien si la commande contient d'autres produits que les siens (cloisonnement).
+    """
+    found = client_confirmation.badge(line.order)
+    if found is None:
+        return None
+    send_url = ""
+    if all(item.product_id in own_products for item in line.order.items.all()):
+        send_url = client_confirmation.send_request_url(line.order, request.build_absolute_uri)
+    return {**found, "send_url": send_url}
+
+
 def _orders_context(request) -> dict:
     distributor = request.distributor
     status = request.GET.get("statut", "")
     invite_id = request.GET.get("revendeur", "")
     lines = DistribSettlement.objects.filter(distributor=distributor).select_related(
-        "invite", "order", "order__delivery", "imported_product__wholesale_product"
-    )
+        "invite",
+        "order",
+        "order__delivery",
+        "order__flash_sale__owner__user",
+        "imported_product__wholesale_product",
+    ).prefetch_related("order__items")
     if status in {value for value, _ in DistribSettlement.Status.choices}:
         lines = lines.filter(status=status)
     if invite_id.isdigit():
         lines = lines.filter(invite_id=int(invite_id))
+    enabled = client_confirmation.confirmation_enabled()
+    follow_up = enabled and request.GET.get("relance") == "1"
+    if follow_up:  # SPEC_06 : filtre « À relancer »
+        lines = lines.filter(order__in=Order.service_objects.filter(client_confirmation.follow_up_q()))
     now = timezone.now()
     rows = []
+    own_products = set(
+        ImportedProduct.objects.filter(wholesale_product__distributor=distributor).values_list(
+            "product_id", flat=True
+        )
+    )
     for line in lines[:100]:
         delivery = getattr(line.order, "delivery", None)
         rows.append(
@@ -75,10 +105,13 @@ def _orders_context(request) -> dict:
                 "countdown": auto_confirm_info(line, now),
                 "address": delivery.address_text if delivery else "",
                 "can_act": line.status in settlement_service.OPEN_STATUSES,
+                "confirmation": _confirmation(request, line, own_products),
             }
         )
     return {
         "distributor": distributor,
+        "client_confirmation_enabled": enabled,
+        "follow_up": follow_up,
         "rows": rows,
         "status": status,
         "invite_id": invite_id,

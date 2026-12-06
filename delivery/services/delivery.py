@@ -242,6 +242,40 @@ def list_seller_deliveries(
     }
 
 
+CANCEL_TOO_LATE_MESSAGE = "Cette commande ne peut plus être annulée : la livraison a déjà commencé."
+
+
+def is_cancellable(order: Order, delivery: Delivery | None) -> bool:
+    """Annulation possible seulement avant la mise en livraison."""
+    if order.status not in (OrderStatus.PENDING, OrderStatus.CONFIRMED):
+        return False
+    return delivery is None or delivery.status in (Delivery.Status.PENDING, Delivery.Status.ASSIGNED)
+
+
+def cancel_open_order(order: Order, delivery: Delivery | None, *, stock_note: str, audit_action: str, actor=None) -> None:
+    """Annule une commande avant sa mise en livraison et rend son stock.
+
+    Seul chemin d'annulation (vendeuse, cliente, echeance de confirmation).
+    A appeler dans une transaction, livraison puis commande deja verrouillees.
+    """
+    if not is_cancellable(order, delivery):
+        raise ValidationError(CANCEL_TOO_LATE_MESSAGE)
+    from core.models import audit
+    from orders.services.stock_release import release_order_stock
+
+    released = release_order_stock(order, stock_note)
+    order.status = OrderStatus.CANCELLED
+    order.save(update_fields=["status", "updated_at"])
+    audit(
+        audit_action,
+        entity_type="Order",
+        entity_id=order.pk,
+        actor=actor,
+        flash_sale_id=order.flash_sale_id,
+        stock_released={str(pid): qty for pid, qty in released.items()},
+    )
+
+
 def advance_delivery(
     *,
     user,
@@ -293,25 +327,12 @@ def advance_delivery(
 
         elif action == "cancel":
             # Annulation par la vendeuse : seulement avant la mise en livraison.
-            if order.status not in (OrderStatus.PENDING, OrderStatus.CONFIRMED) or (
-                delivery.status not in (Delivery.Status.PENDING, Delivery.Status.ASSIGNED)
-            ):
-                raise ValidationError(
-                    "Cette commande ne peut plus être annulée : la livraison a déjà commencé."
-                )
-            from core.models import audit
-            from orders.services.stock_release import release_order_stock
-
-            released = release_order_stock(order, "Annulation par la vendeuse")
-            order.status = OrderStatus.CANCELLED
-            order.save(update_fields=["status", "updated_at"])
-            audit(
-                "order.cancelled_by_seller",
-                entity_type="Order",
-                entity_id=order.pk,
+            cancel_open_order(
+                order,
+                delivery,
+                stock_note="Annulation par la vendeuse",
+                audit_action="order.cancelled_by_seller",
                 actor=user,
-                flash_sale_id=order.flash_sale_id,
-                stock_released={str(pid): qty for pid, qty in released.items()},
             )
 
         elif action == "start_delivery":

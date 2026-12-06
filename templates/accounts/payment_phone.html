@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Numéro de paiement — HayaFlash{% endblock %}
+{% block navbar %}{% include "partials/_nav_seller.html" %}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 py-8 space-y-5">
+  <div class="flex items-center gap-3">
+    <a href="{% url 'seller_settings' %}" class="p-2 rounded-xl hover:bg-gray-100"><i data-lucide="arrow-left" class="w-5 h-5 text-gray-500"></i></a>
+    <h1 class="text-xl font-bold text-gray-900">Numéro qui reçoit les paiements de mes clientes</h1>
+  </div>
+
+  {% if messages %}
+  {% for message in messages %}
+  <div class="px-4 py-3 rounded-xl bg-green-50 border border-green-200 text-green-800 text-sm font-medium">{{ message }}</div>
+  {% endfor %}
+  {% endif %}
+
+  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+    {% include "accounts/_payment_phone_notice.html" %}
+    <p class="text-sm text-gray-700">
+      {% if current %}Numéro actuel : <strong>{{ current }}</strong>
+      {% elif profile.is_house_shop %}Aucun numéro de paiement n'est indiqué.
+      {% else %}Aucun autre numéro : tes clientes voient ton numéro de connexion, <strong>{{ request.user.phone }}</strong>.{% endif %}
+    </p>
+    <p class="text-xs text-gray-400">Pour les produits d'un grossiste, c'est le numéro du grossiste qui est affiché. Les commandes déjà passées gardent leur numéro.</p>
+
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5" for="{{ form.calling_code.id_for_label }}">Indicatif</label>
+        {{ form.calling_code }}
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5" for="{{ form.national.id_for_label }}">Numéro Orange Money</label>
+        {{ form.national }}
+        <p class="text-xs text-gray-400 mt-1">Laisse vide pour retirer ce numéro.</p>
+        {% if form.national.errors %}<p class="text-xs text-red-500 mt-1">{{ form.national.errors.0 }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5" for="{{ form.current_password.id_for_label }}">Ton mot de passe HayaFlash</label>
+        {{ form.current_password }}
+        {% if form.current_password.errors %}<p class="text-xs text-red-500 mt-1">{{ form.current_password.errors.0 }}</p>{% endif %}
+      </div>
+      <button type="submit" class="w-full bg-primary text-white py-3.5 rounded-xl font-semibold">Enregistrer</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
