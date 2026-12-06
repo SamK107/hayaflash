@@ -5,6 +5,12 @@
 {% block content %}
 <div class="max-w-5xl mx-auto px-4 py-8">
   {% include "distrib/_invitation_banner.html" %}
+  {% if payment_phone_banner and not shop_suspended %}
+  <div class="mb-6 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3" data-testid="payment-phone-banner">
+    <p class="text-sm text-amber-900 font-semibold">Ajoute le numéro où tes clientes te paient.</p>
+    <a href="{% url 'seller_payment_phone' %}" class="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold">Ajouter mon numéro</a>
+  </div>
+  {% endif %}
 
   <!-- En-tete : pastille d'initiales, ligne d'etat, bouton principal -->
   <div class="flex flex-wrap items-center justify-between gap-4 mb-8">

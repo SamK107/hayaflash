@@ -424,6 +424,10 @@ def seller_home_view(request):
             "total_orders": total_orders,
             "live_count": live_count,
             "to_process_count": to_process_count,
+            # SPEC_06 F3.3 : invite a saisir le numero ou les clientes te paient.
+            "payment_phone_banner": confirmation_enabled()
+            and not seller.is_house_shop
+            and not seller.payment_phone,
             "seller_initials": _initials(request.user.display_name),
             "seller_first_name": (request.user.display_name or "").split(" ")[0],
         },

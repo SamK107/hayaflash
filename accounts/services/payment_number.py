@@ -7,13 +7,12 @@ from dataclasses import dataclass
 
 DISTRIBUTOR = "distributor"
 PAYMENT_PHONE = "payment_phone"
-LOGIN = "login"
 
 
 @dataclass(frozen=True)
 class PaymentNumber:
     phone: str  # "" : aucun numero a afficher
-    source: str  # DISTRIBUTOR, PAYMENT_PHONE, LOGIN ou ""
+    source: str  # DISTRIBUTOR, PAYMENT_PHONE ou ""
 
 
 NONE = PaymentNumber("", "")
@@ -21,7 +20,7 @@ NONE = PaymentNumber("", "")
 
 def payment_number_for(seller, product_ids: Iterable[int] = ()) -> PaymentNumber:
     """1. produit d'un grossiste : son numero Orange Money, jamais de repli sur la revendeuse ;
-    2. sinon ``payment_phone`` ; 3. sinon le numero de connexion (jamais pour une boutique maison).
+    2. sinon ``payment_phone`` ; 3. sinon aucun numero (jamais le numero de connexion).
 
     Une commande qui melange un produit du grossiste avec un autre produit n'a pas de numero
     unique : on n'en affiche aucun plutot qu'un mauvais.
@@ -43,9 +42,9 @@ def payment_number_for(seller, product_ids: Iterable[int] = ()) -> PaymentNumber
             return NONE
     if seller.payment_phone:
         return PaymentNumber(seller.payment_phone, PAYMENT_PHONE)
-    if seller.is_house_shop:
-        return NONE
-    return PaymentNumber(seller.user.phone or "", LOGIN)
+    # Decision du 06/12 (ecart assume avec SPEC_06 F3.2 regle 3) : le numero de connexion
+    # n'est jamais montre ni enregistre sur la commande.
+    return NONE
 
 
 # ── Modification (SPEC_06 F3.3) ──────────────────────────────────────────────

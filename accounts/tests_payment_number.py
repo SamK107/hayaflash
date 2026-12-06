@@ -38,10 +38,9 @@ class PaymentNumberRuleTests(TestCase):
         found = payment_number_for(seller, [product.pk, own.pk])
         self.assertEqual((found.phone, found.source), ("", ""))
 
-    def test_independent_shop_uses_payment_phone_then_login_phone(self) -> None:
+    def test_independent_shop_uses_payment_phone_and_never_the_login_phone(self) -> None:
         seller = make_seller("+22370000001")
-        self.assertEqual(payment_number_for(seller).phone, "+22370000001")
-        self.assertEqual(payment_number_for(seller).source, "login")
+        self.assertEqual((payment_number_for(seller).phone, payment_number_for(seller).source), ("", ""))
         seller.payment_phone = "+22371112233"
         self.assertEqual(payment_number_for(seller).phone, "+22371112233")
         self.assertEqual(payment_number_for(seller).source, "payment_phone")

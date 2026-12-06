@@ -52,7 +52,8 @@ class SellerDashboardTests(DashboardBase):
         self.assertEqual(recipient, "22366554433")
         self.assertIn(f"http://testserver/c/{order.client_confirmation_token}/", text)
         self.assertIn("Sac wax", text)
-        self.assertIn("+223 70 00 00 01", text)
+        self.assertIn("La boutique te contactera pour le paiement", text)
+        self.assertNotIn("70 00 00 01", text)
 
     def test_badges_follow_the_client_answer(self) -> None:
         order = place_order(self.sale, self.product)

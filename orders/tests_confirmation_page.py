@@ -70,7 +70,7 @@ class ConfirmationPageTests(ConfirmationBase):
         resp = self.client.get(self.url(self.order()))
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
-        for expected in ("Sac wax", "Bamako, Kati", "+223 70 00 00 01", CONFIRM_LABEL, "Annuler ma commande", "FCFA"):
+        for expected in ("Sac wax", "Bamako, Kati", CONFIRM_LABEL, "Annuler ma commande", "FCFA"):
             self.assertIn(expected, body)
         for private in (CLIENT_NAME, "66554433", "66 55 44 33", CLIENT_ADDRESS, "Hamdallaye"):
             self.assertNotIn(private, body)
@@ -104,7 +104,7 @@ class ConfirmationPageTests(ConfirmationBase):
         _, _, sale, product = make_distrib_product(om="", reseller_phone="+22370000002")
         resp = self.client.get(self.url(place_order(sale, product)))
         self.assertNotContains(resp, "70 00 00 02")
-        self.assertContains(resp, "numéro de paiement n'est pas indiqué")
+        self.assertContains(resp, "La boutique te contactera pour le paiement")
 
     def test_confirm(self) -> None:
         order = self.order()
@@ -156,7 +156,8 @@ class ConfirmationPageTests(ConfirmationBase):
         self.seller_action(order, "start_delivery", assigned_to="Moussa")
         resp = self.post(order, "order_confirmation_decline")
         self.assertContains(resp, "ne peut plus être annulée", status_code=409)
-        self.assertContains(resp, "+223 70 00 00 01", status_code=409)
+        self.assertContains(resp, "La boutique te contactera pour le paiement", status_code=409)
+        self.assertNotContains(resp, "70 00 00 01", status_code=409)
         order = self.reload(order)
         self.assertEqual((order.client_confirmation, order.status), ("awaiting", OrderStatus.OUT_FOR_DELIVERY))
         self.assertEqual(self.stock(), 3)
