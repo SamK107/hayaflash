@@ -29,3 +29,10 @@ F3.2 « sous le bouton Commander » pour les boutiques indépendantes : contredi
 
 - Nginx de l'hôte : reporter les deux lignes `/c/` de `infra/nginx/hestia_masque_jeton.conf` (après validation).
 - Admin : le réglage du délai se crée dans « Réglage de la confirmation cliente » (absent = 120 minutes).
+
+## Vérification (06/12/2026)
+
+- Tests voisins (`orders accounts analytics distrib core delivery flash_sales notifications subscriptions assist`, `-n 4`) : 1 échec, 1914 réussis, 6 ignorés, 1 xfail, 591 sous-tests réussis (844 s).
+- L'échec : `core/tests_smoke_script.py::test_all_2xx_passes` (« pattern 'HayaFlash' absent » sur le manifest). Relancé seul trois fois : 8 réussis à chaque fois. Cause probable, non démontrée : `infra/scripts/smoke_test.sh` écrit dans un fichier fixe `/tmp/hf_smoke_body`, partagé entre exécutions parallèles. Script et test non touchés par la branche ; non corrigé.
+- Suite complète non lancée (à la charge du coordinateur).
+- TDD : échec avant implémentation constaté pour les tâches 1 et 2 ; pour les tâches 3 à 5, tests écrits avant le code sans exécution en échec enregistrée.
