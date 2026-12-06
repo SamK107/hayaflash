@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("accounts", "0009_sellerprofile_trust_level"),
+        ("accounts", "0011_backfill_signup_origin"),
     ]
 
     operations = [

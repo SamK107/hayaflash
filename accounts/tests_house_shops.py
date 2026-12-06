@@ -15,7 +15,7 @@ from django.urls import reverse
 from accounts.forms import SellerProfileForm
 from accounts.models import SellerProfile
 from accounts.services.sms import send_sms as account_send_sms
-from core.services.shop_stats import new_signups, shop_breakdown
+from core.services.shop_stats import shop_breakdown
 from core.testing_helpers import honeypot_ok
 from distrib.models import ResellerInvite
 from distrib.services.invites import invite_reseller, pending_invites_for
@@ -196,14 +196,11 @@ class StatisticsTests(TestCase):
     def test_shops_are_counted_separately(self) -> None:
         self.assertEqual(shop_breakdown(), {"direct": 3, "affiliated": 1, "house": 1, "distributors": 1})
 
-    def test_new_signups_to_take_care_of(self) -> None:
-        self.assertEqual([s.pk for s in new_signups()], [self.direct.pk])
-
-    def test_platform_dashboard_shows_both(self) -> None:
+    def test_platform_dashboard_shows_the_breakdown_and_the_single_signup_alert(self) -> None:
         self.client.force_login(make_staff())
         resp = self.client.get(reverse("platform_admin"))
-        self.assertContains(resp, "Nouvelles inscriptions à prendre en charge")
-        self.assertContains(resp, "Boutique Directe")
-        self.assertNotContains(resp, "Boutique Maison 1")
+        # une seule alerte d'inscription : la tuile de la branche alertes
+        self.assertContains(resp, "Nouvelles inscriptions (7 jours)", count=1)
+        self.assertNotContains(resp, "Nouvelles inscriptions à prendre en charge")
         self.assertContains(resp, "Boutiques maison")
         self.assertContains(resp, "Vendeuses directes")

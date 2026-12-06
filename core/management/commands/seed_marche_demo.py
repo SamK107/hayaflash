@@ -252,7 +252,7 @@ class Command(BaseCommand):
         return ContentFile(buf.getvalue())
 
     def _create(self) -> None:
-        from accounts.models import SellerProfile
+        from accounts.models import SellerProfile, SignupOrigin
         from delivery.models import Delivery
         from flash_sales.market_stats import compute_market_stats
         from flash_sales.models import FlashSale, FlashSaleStatus
@@ -279,7 +279,9 @@ class Command(BaseCommand):
                 user = User.objects.create_user(
                     phone=f"{DEMO_PHONE_PREFIX}{i + 1:03d}", password=None, display_name=name
                 )
-                seller = SellerProfile(user=user, business_name=name, category=category)
+                seller = SellerProfile(
+                    user=user, business_name=name, category=category, signup_origin=SignupOrigin.TEAM
+                )
                 seller.avatar.save(f"demo-{i + 1}.png", self._avatar(name, color), save=False)
                 seller.save()
                 sellers.append(seller)

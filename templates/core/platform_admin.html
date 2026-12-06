@@ -21,6 +21,18 @@
         {% if distrib_enabled %}<a href="{% url 'distrib:pilotage' %}" class="text-sm font-semibold text-primary hover:underline">Grossistes</a>{% endif %}
     </p>
 
+    <!-- Nouvelles inscriptions : vraies inscriptions seulement (hors equipe et inconnues) -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 mb-3">
+        <p class="text-xs text-gray-400">Nouvelles inscriptions (7 jours)</p>
+        <p class="text-2xl font-bold text-gray-900">{{ signups.total }}</p>
+        <p class="flex flex-wrap gap-4 text-sm">
+            {% for row in signups.by_origin %}<span>{{ row.label }} : <strong>{{ row.count }}</strong></span>{% endfor %}
+        </p>
+        <p class="text-sm">
+            <a href="{% url 'admin:accounts_sellerprofile_changelist' %}?a_traiter=1" class="font-semibold text-primary hover:underline">À prendre en charge : {{ signups.to_handle }}</a>
+        </p>
+    </div>
+
     <!-- KPIs -->
     <div class="grid grid-cols-2 gap-3 mb-6">
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
@@ -62,19 +74,6 @@
             <p>Grossistes : <strong>{{ shop_breakdown.distributors }}</strong></p>
         </div>
         <p class="text-xs text-gray-400 mt-2">Dont boutiques maison dans les chiffres ci-dessus : {{ house_live_sales }} vente(s) en direct, {{ house_orders_month }} commande(s) sur 30 jours.</p>
-    </div>
-
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-4">
-        <h2 class="text-sm font-bold text-gray-700 mb-3">Nouvelles inscriptions à prendre en charge ({{ new_signups_count }})</h2>
-        {% for s in new_signups %}
-        <p class="text-sm py-1 border-t border-gray-50">
-            <a href="{% url 'platform_admin_shop_report' s.pk %}" class="font-semibold text-primary hover:underline">{{ s.business_name|default:s.user.display_name }}</a>
-            · {{ s.user.phone }} · inscrite le {{ s.created_at|date:"d/m/Y" }}
-        </p>
-        {% empty %}
-        <p class="text-sm text-gray-400">Aucune inscription en attente.</p>
-        {% endfor %}
-        <p class="text-xs text-gray-400 mt-2">Une boutique sort de cette liste quand son niveau de confiance est relevé dans l'admin.</p>
     </div>
 
     <!-- Revenus : prix officiel / tarif special / tests (exclus du CA) -->

@@ -123,6 +123,10 @@ class SeedDemoDistribTests(TestCase):
 
     # ── Coherence ─────────────────────────────────────────────────────────
 
+    def test_demo_shops_are_marked_as_created_by_the_team(self):
+        self.run_seed()
+        self.assertEqual(set(SellerProfile.objects.values_list("signup_origin", flat=True)), {"team"})
+
     def test_seed_is_consistent(self):
         output = self.run_seed()
         self.assertIn("IDENTIFIANTS", output)

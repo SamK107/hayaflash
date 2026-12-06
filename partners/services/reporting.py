@@ -16,6 +16,7 @@ from partners.models import (
     CommissionStatus,
     Partner,
     PartnerClick,
+    PartnerPhase,
     PartnerStatus,
     Payout,
     PayoutStatus,
@@ -144,6 +145,11 @@ def alerts() -> dict:
         for po in Payout.objects.filter(status=PayoutStatus.DUE).select_related("partner")
         if po.due_date < today
     ]
+    trial_expired = list(
+        Partner.objects.filter(
+            status=PartnerStatus.ACTIVE, phase=PartnerPhase.TRIAL, trial_end__lt=today
+        ).order_by("trial_end", "name")
+    )
     flagged = list(
         Referral.objects.filter(flagged=True)
         .select_related("partner", "seller__user")
@@ -154,7 +160,8 @@ def alerts() -> dict:
         "flagged": flagged,
         "releasable": releasable,
         "overdue": overdue,
-        "total": len(inactive) + len(flagged) + len(releasable) + len(overdue),
+        "trial_expired": trial_expired,
+        "total": len(inactive) + len(flagged) + len(releasable) + len(overdue) + len(trial_expired),
     }
 
 
