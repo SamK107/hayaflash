@@ -124,3 +124,5 @@
 </div>
 {% include "partials/_legal_links.html" %}
 {% endblock %}
+
+{% block extra_js %}{% if active_sales %}{% include "analytics/partials/_sale_feed.html" with feed_sale=active_sales.0 load_buyer=True %}{% endif %}{% endblock %}

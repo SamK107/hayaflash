@@ -109,6 +109,28 @@ def flash_sale_pulse(request, slug: str):
 
 
 @require_GET
+def flash_sale_feed(request, slug: str):
+    """
+    GET /f/<slug>/feed/ -- fil de vente (JSON), interroge toutes les 20 s.
+
+    Public, anonyme, lecture seule ; messages mis en cache 12 s par vente
+    (analytics.services.sale_feed), jamais cote navigateur (no-store).
+    """
+    from analytics.services.sale_feed import get_sale_feed
+    from flash_sales.models import FlashSale
+
+    flash_sale = get_object_or_404(
+        FlashSale.objects.select_related("owner__user"),
+        public_slug=(slug or "").strip().lower(),
+        # Boutique suspendue : 404 avant le cache, rien de la vente ne sort.
+        owner__is_active=True,
+    )
+    response = JsonResponse(get_sale_feed(flash_sale))
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_GET
 def track_whatsapp_share(request):
     """Secure tracked redirect to WhatsApp (mobile + desktop targets)."""
     token = (request.GET.get("ref") or "").strip()

@@ -1,0 +1,23 @@
+{% load static %}{% comment %}
+Fil de vente anime (bas gauche) d'une vente EN COURS. Attend :
+  feed_sale  : la vente en cours ;
+  load_buyer : vrai si la page ne charge pas deja hf-live-pulse.js (window.hfBuyer).
+A inclure dans {% block extra_js %}. Messages poses avec x-text uniquement (noms saisis par les vendeurs).
+Aucune donnee par visiteur dans ce HTML : compatible avec le cache public de la page.
+{% endcomment %}<link rel="stylesheet" href="{% static 'css/hf-sale-feed.css' %}">
+<div x-data="hfSaleFeed()" data-feed-url="{% url 'flash_sale_feed' slug=feed_sale.public_slug %}">
+  {# Reserve de defilement : le bas de la page peut toujours passer au-dessus du fil. #}
+  <div class="hf-feed-spacer" x-show="on" x-cloak aria-hidden="true"></div>
+  <div class="hf-feed" x-show="on" x-cloak
+       :class="{ 'hf-feed--paused': paused, 'hf-feed--reduced': reduced }"
+       :style="{ '--hf-feed-lift': lift + 'px' }">
+    <div aria-hidden="true">
+      <template x-for="m in items" :key="m.key">
+        <p class="hf-feed-msg" :class="'hf-feed-msg--' + m.kind"><span class="hf-feed-text" x-text="m.text"></span></p>
+      </template>
+    </div>
+    <p class="hf-feed-welcome" role="status" x-show="welcome" x-cloak><span class="hf-feed-text" x-text="welcome"></span></p>
+  </div>
+</div>
+{% if load_buyer %}<script src="{% static 'js/hf-live-pulse.js' %}" defer></script>
+{% endif %}<script src="{% static 'js/hf-sale-feed.js' %}"></script>

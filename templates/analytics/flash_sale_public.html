@@ -728,5 +728,6 @@
 {% endif %}
 <script src="{% static 'js/hf-live-pulse.js' %}" defer></script>
 <script src="{% static 'js/hf-public.js' %}"></script>
-{% if page_state == 'live' %}<div id="hf-sale-end" data-end="{{ flash_sale.end_time.isoformat }}" hidden></div>{% endif %}
+{% if page_state == 'live' %}<div id="hf-sale-end" data-end="{{ flash_sale.end_time.isoformat }}" hidden></div>
+{% include "analytics/partials/_sale_feed.html" with feed_sale=flash_sale %}{% endif %}
 {% endblock %}
