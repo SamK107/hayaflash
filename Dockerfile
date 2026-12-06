@@ -81,3 +81,15 @@ CMD ["sh", "-c", "gunicorn config.wsgi:application \
   --logger-class config.gunicorn_logging.MaskedLogger \
   --access-logfile - \
   --error-logfile -"]
+
+
+# ── Stage 3 : studio (HayaStudio, SPEC_09) ─────────────────────────────────────
+# Image du seul worker `worker-studio` : rembg + onnxruntime CPU, modele telecharge
+# au BUILD (U2NET_HOME) pour ne rien telecharger au demarrage. L'image `runtime` (web)
+# n'est pas modifiee. Build : docker build --target studio -t hayaflash-studio .
+FROM runtime AS studio
+USER root
+ENV U2NET_HOME=/models
+COPY requirements-studio.txt /tmp/requirements-studio.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-studio.txt &&     mkdir -p /models &&     python -c "from rembg import new_session; new_session('isnet-general-use')" &&     chown -R hayaflash:hayaflash /models
+USER hayaflash

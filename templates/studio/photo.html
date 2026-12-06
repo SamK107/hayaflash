@@ -1,0 +1,37 @@
+{% extends "studio/_layout.html" %}
+{% block title %}Photo — HayaStudio{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-6">
+  <a href="{% url 'studio:home' %}{{ shop_qs }}" class="text-sm text-gray-500">← HayaStudio</a>
+  <h1 class="text-xl font-bold text-gray-900 mt-1 mb-4 truncate">{{ asset.original_name }}</h1>
+  <div class="grid grid-cols-2 gap-3 mb-4">
+    <figure><img class="w-full rounded-xl border bg-gray-100" alt="Original" src="{% url 'studio:file' 'original' asset.pk %}{{ shop_qs }}"><figcaption class="text-xs text-gray-500 mt-1">Original (conservé)</figcaption></figure>
+    <div id="studio-result">
+      {% if job %}{% include "studio/_job_status.html" %}
+      {% elif creations %}{% include "studio/_job_status.html" with job=None %}{% else %}<div class="w-full aspect-square rounded-xl border border-dashed flex items-center justify-center text-xs text-gray-400">Aperçu</div>{% endif %}
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'studio:process' asset.pk %}{{ shop_qs }}" class="bg-white rounded-xl border p-4 space-y-3">
+    {% csrf_token %}
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="cutout" checked> Enlever le fond</label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="shadow" checked> Ombre douce</label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enhance"> Améliorer (lumière, contraste, netteté)</label>
+    <div class="flex flex-wrap gap-3 items-center text-sm">
+      <label>Fond
+        <select name="background" class="border rounded-lg p-1.5">
+          <option value="white">Blanc</option><option value="color">Couleur</option><option value="brand">Couleur de la boutique</option>
+        </select></label>
+      <label>Couleur <input type="color" name="color" value="#FFFFFF" class="h-8 w-10"></label>
+      <label>Format
+        <select name="fmt" class="border rounded-lg p-1.5">
+          <option value="1:1">Carré 1:1</option><option value="4:5">Portrait 4:5</option><option value="9:16">Story 9:16</option>
+        </select></label>
+    </div>
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">✨ Traiter la photo</button>
+  </form>
+  <form method="post" action="{% url 'studio:delete_asset' asset.pk %}{{ shop_qs }}" class="mt-4">
+    {% csrf_token %}<button type="submit" class="text-sm text-red-600" data-hf-confirm="Supprimer cette photo et ses créations ?">Supprimer cette photo</button>
+  </form>
+</div>
+{% endblock %}

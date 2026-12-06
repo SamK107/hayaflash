@@ -1,0 +1,40 @@
+{% extends "studio/_layout.html" %}
+{% load static %}
+{% block title %}HayaStudio — HayaFlash{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div class="min-w-0">
+      <h1 class="text-2xl font-bold text-gray-900">HayaStudio</h1>
+      <p class="text-gray-500 text-sm">{{ shop_name }}{% if is_staff_mode %} · <a class="underline" href="{% url 'studio:pick' %}">changer de boutique</a>{% endif %}</p>
+    </div>
+    <a href="{% url 'studio:brand' %}{{ shop_qs }}" class="text-sm font-semibold text-primary">Charte de la boutique</a>
+  </div>
+  {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
+
+  <form method="post" action="{% url 'studio:upload' %}" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 mb-6">
+    {% csrf_token %}
+    {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
+    <label class="block font-semibold text-gray-900 mb-1" for="studio-photos">Ajouter des photos</label>
+    <p class="text-xs text-gray-500 mb-3">Pose le produit sur une surface unie, en lumière du jour. JPEG, PNG ou WebP, 10 Mo max.</p>
+    <input id="studio-photos" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple class="block w-full text-sm mb-3">
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Importer</button>
+  </form>
+
+  {% if assets %}
+  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+    {% for a in assets %}
+    <a href="{% url 'studio:photo' a.pk %}{{ shop_qs }}" class="block bg-white rounded-xl border overflow-hidden">
+      {% with c=a.creations.all|first %}
+      <img loading="lazy" class="w-full aspect-square object-cover bg-gray-100" alt="{{ a.original_name }}"
+           src="{% if c %}{% url 'studio:file' 'creation' c.pk %}{% else %}{% url 'studio:file' 'original' a.pk %}{% endif %}{{ shop_qs }}">
+      {% endwith %}
+      <div class="p-2 text-xs text-gray-600 truncate">{{ a.original_name }}{% if a.creations.all %} · ✓{% endif %}</div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-gray-500 text-sm">Aucune photo pour le moment.</p>
+  {% endif %}
+</div>
+{% endblock %}

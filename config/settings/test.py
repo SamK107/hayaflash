@@ -41,6 +41,7 @@ LOCAL_APPS = [
     "notifications",
     "delivery",
     "distrib",
+    "studio",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -263,3 +264,6 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = []
 X_FRAME_OPTIONS = "DENY"
 DATABASE_ROUTERS = ["config.db_router.DefaultRouter"]
+
+STUDIO_ENABLED = False  # les tests studio l'activent via override_settings
+STUDIO_REMBG_MODEL = "isnet-general-use"

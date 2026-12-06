@@ -168,6 +168,20 @@ services:
       retries: 3
       start_period: 40s
 
+  # ── HayaStudio : worker de detourage (SPEC_09) ───────────────────────────────
+  # Profil « studio » : jamais demarre par un `up` ordinaire. Demarrage explicite :
+  # docker compose --profile studio up -d worker-studio (apres accord, hors vente flash).
+  # Image dediee (cible Docker `studio`), file `studio` seule, 1 tache a la fois.
+  worker-studio:
+    <<: *django-base
+    profiles: ["studio"]
+    image: "${DOCKER_IMAGE_STUDIO:-hayaflash-studio}:${IMAGE_TAG:-latest}"
+    command: celery -A config worker -l info -c 1 -Q studio --max-tasks-per-child=50 -n studio@%h
+    mem_limit: ${STUDIO_MEM_LIMIT:-1g}
+    cpus: 1.5
+    healthcheck:
+      disable: true
+
   # ── Celery Beat ───────────────────────────────────────────────────────────────
   beat:
     <<: *django-base

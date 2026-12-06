@@ -244,6 +244,7 @@ INSTALLED_APPS = [
     "delivery",
     "assist",
     "distrib",
+    "studio",
     # Requis par `celery beat --scheduler django_celery_beat.schedulers:DatabaseScheduler`
     # (docker-compose.production.yml) : sans lui, beat ne demarre pas (F-20).
     "django_celery_beat",
@@ -449,6 +450,8 @@ CELERY_TIMEZONE = TIME_ZONE
 # docker-compose*.yml (core/tests_celery_queues.py). F-89 : sans file par defaut
 # explicite, les taches partaient dans « celery », que personne ne consommait.
 CELERY_WORKER_QUEUES = ("default", "flash_sales", "notifications")
+# HayaStudio : file dediee, consommee par le seul service worker-studio (SPEC_09).
+CELERY_TASK_ROUTES = {"studio.*": {"queue": "studio"}}
 CELERY_TASK_DEFAULT_QUEUE = "default"
 CELERY_TASK_TRACK_STARTED = True
 
@@ -676,3 +679,7 @@ SENTRY_DSN = (os.environ.get("SENTRY_DSN") or "").strip()
 # Note: do not open DB connections here — Django is still binding settings to
 # ``django.db.connections`` during import. Use ``python manage.py migrate`` or a
 # deployment probe to verify connectivity after startup.
+
+# ── HayaStudio (SPEC_09) ──────────────────────────────────────────────────────
+STUDIO_ENABLED = _env_bool("STUDIO_ENABLED", default="false")
+STUDIO_REMBG_MODEL = (os.environ.get("STUDIO_REMBG_MODEL") or "isnet-general-use").strip()

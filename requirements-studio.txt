@@ -1,0 +1,5 @@
+# HayaStudio : detourage (image Docker « studio » uniquement, jamais dans l'image web). SPEC_09 §4.
+# Versions a figer apres la mesure (rapport HAYASTUDIO_MESURES.md) ; licences : rembg MIT, onnxruntime MIT.
+-r requirements.txt
+rembg==2.0.69
+onnxruntime==1.22.1

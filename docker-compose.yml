@@ -82,6 +82,18 @@ services:
       timeout: 10s
       retries: 3
 
+  # ── HayaStudio : worker de detourage (profil « studio », SPEC_09) ─────────────
+  worker-studio:
+    <<: *django-base
+    profiles: ["studio"]
+    build:
+      context: .
+      target: studio
+    command: celery -A config worker -l info -c 1 -Q studio --max-tasks-per-child=50 -n studio@%h
+    mem_limit: 1g
+    healthcheck:
+      disable: true
+
   # ── Celery Beat (planificateur) ──────────────────────────────────────────────
   beat:
     <<: *django-base

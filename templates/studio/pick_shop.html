@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Choisir une boutique — HayaStudio{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-6">
+  <h1 class="text-xl font-bold text-gray-900 mb-4">HayaStudio : choisis une boutique</h1>
+  <ul class="bg-white rounded-xl border divide-y">
+    {% for s in shops %}<li><a class="block p-3 text-sm" href="{% url 'studio:home' %}?shop={{ s.pk }}">{{ s.business_name|default:s.seller_code }}</a></li>{% empty %}<li class="p-3 text-sm text-gray-500">Aucune boutique.</li>{% endfor %}
+  </ul>
+</div>
+{% endblock %}
