@@ -220,3 +220,49 @@ class SaleFeedStateTests(SaleFeedFixture):
             data = self.client.get(self._url()).json()
         self.assertEqual(data["messages"][0]["text"], "Disponible : Sac wax")
         self.assertAlmostEqual(data["seconds_left"], 600, delta=5)
+
+
+class SaleFeedPageTests(SaleFeedFixture):
+    def _page(self, name="public_flash_sale", slug=None):
+        cache.clear()
+        resp = self.client.get(reverse(name, kwargs={"slug": slug or self.sale.public_slug}))
+        self.assertEqual(resp.status_code, 200)
+        return resp.content.decode()
+
+    def _shop_page(self):
+        return self._page("public_seller", self.seller.public_slug)
+
+    def _assert_feed(self, html):
+        self.assertEqual(html.count(f'data-feed-url="{self._url()}"'), 1)
+        self.assertEqual(html.count("js/hf-sale-feed.js"), 1)
+        self.assertEqual(html.count("css/hf-sale-feed.css"), 1)
+        # Charge une seule fois : un double chargement doublerait le pouls.
+        self.assertEqual(html.count("js/hf-live-pulse.js"), 1)
+        self.assertLess(html.index("js/hf-live-pulse.js"), html.index("js/hf-sale-feed.js"))
+
+    def _assert_no_feed(self, html):
+        self.assertNotIn("data-feed-url", html)
+        self.assertNotIn("hf-sale-feed", html)
+
+    def test_live_sale_page_has_the_feed(self) -> None:
+        self._assert_feed(self._page())
+
+    def test_shop_page_has_the_feed_of_its_live_sale(self) -> None:
+        self._assert_feed(self._shop_page())
+
+    def test_no_feed_before_opening_nor_after_the_end(self) -> None:
+        now = timezone.now()
+        FlashSale.objects.filter(pk=self.sale.pk).update(
+            start_time=now + timedelta(hours=1),
+            end_time=now + timedelta(hours=2),
+            status=FlashSaleStatus.SCHEDULED,
+        )
+        self._assert_no_feed(self._page())
+        self._assert_no_feed(self._shop_page())
+        FlashSale.objects.filter(pk=self.sale.pk).update(
+            start_time=now - timedelta(hours=3),
+            end_time=now - timedelta(hours=2),
+            status=FlashSaleStatus.LIVE,
+        )
+        self._assert_no_feed(self._page())
+        self._assert_no_feed(self._shop_page())
