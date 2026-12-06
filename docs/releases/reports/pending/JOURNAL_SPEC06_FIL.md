@@ -68,3 +68,8 @@ Un seul fichier commun : `templates/analytics/flash_sale_public.html`.
 | 06/12 | Suites complètes lancées par le coordinateur, en arrière-plan | une suite peut durer 2 h, plus que la vie utile d'un sous-agent | suite lancée par chaque sous-agent |
 | 06/12 | Couverture de référence mesurée sur `v-avant-spec06-fil` (worktree détaché) | critère « inchangée ou meilleure » | reprendre un ancien chiffre |
 | 06/12 | Aucune lecture du fichier `.env` | une commande qui le mentionnait a été refusée ; les tests ne le chargent pas | contourner le refus |
+| 06/12 | **Décision du mainteneur** (règle d'arrêt c et d) : sous « Commander », une boutique indépendante n'affiche un numéro que si `payment_phone` est renseigné ; la page de confirmation applique la règle complète de F3.2 | appliquer F3.2 telle quelle publiait le numéro de connexion des boutiques existantes et contredisait `analytics/tests_paiement_om.py` | spec telle quelle ; rien sous le bouton |
+
+## Étape 1 : exécution parallèle (lancée le 06/12)
+
+Un sous-agent par chantier. A est en phase 1 : il ne touche ni au fichier commun ni aux fichiers réservés à B.
