@@ -197,6 +197,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
 
     version = get_page_version(flash_page_version_key(cleaned))
     share_link = get_or_create_flash_sale_share_link(flash_sale=flash_sale)
+    from orders.services.client_confirmation import confirmation_enabled
     from products.services.crud import products_for_sale
 
     products = products_for_sale(flash_sale, only_active=True)
@@ -232,6 +233,13 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
             {
                 "product": product,
                 "orange_money_number": om_numbers.get(product.pk) or "",
+                # SPEC_06 F3.2 (decision du 06/12) : boutique independante, seulement si la
+                # vendeuse a saisi un numero de paiement ; jamais le numero de connexion.
+                "payment_phone": (
+                    ""
+                    if product.pk in om_numbers
+                    else (flash_sale.owner.payment_phone or "")
+                ),
                 "order_url": urls["order_url"],
                 "whatsapp_url": build_tracked_whatsapp_url(
                     request,
@@ -277,6 +285,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         "seller_slug": flash_sale.owner.public_slug,
         "seller_id": flash_sale.owner_id,
         "is_live": is_live,
+        "client_confirmation_enabled": confirmation_enabled(),
         "page_state": page_state,
         "social_proof": social_proof,
         "open_ts_ms": open_ts_ms,

@@ -406,6 +406,8 @@
             </button>
             {% if row.orange_money_number %}
             <p class="mt-2 text-center text-xs text-gray-500" data-testid="om-pay-line">Paiement par Orange Money sur {{ row.orange_money_number }}</p>
+            {% elif row.payment_phone %}
+            <p class="mt-2 text-center text-xs text-gray-500" data-testid="payment-phone-line">Paiement sur le numéro {{ row.payment_phone }}</p>
             {% endif %}
             {% elif is_live %}<div class="w-full bg-gray-100 text-gray-400 py-3.5 rounded-xl font-bold text-sm text-center">Épuisé</div>
             {% else %}
@@ -484,6 +486,15 @@
         <h3 class="text-lg font-black text-gray-900 mb-1">Commande envoyée !</h3>
         <p class="text-sm text-gray-500 mb-1">Vous serez contacte au <span class="font-bold text-gray-700" x-text="submittedPhone"></span></p>
         <p class="text-xs text-gray-400 mb-4">Le vendeur vous appellera pour confirmer la livraison.</p>
+        {% if client_confirmation_enabled %}
+        <div x-show="orderResult && orderResult.confirmation_url" x-cloak class="mb-4 space-y-2" data-testid="drawer-confirmation">
+          <p class="text-sm text-gray-800">Récapitulatif : <span x-text="qty"></span> × <span x-text="productName"></span></p>
+          <a :href="orderResult && orderResult.confirmation_url" class="block w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl text-base text-center">Oui, je confirme ma commande</a>
+          <p class="text-xs text-gray-600">Garde ce lien pour retrouver ta commande :</p>
+          <a :href="orderResult && orderResult.confirmation_url" x-text="orderResult && orderResult.confirmation_url" class="block text-xs underline text-gray-700 truncate"></a>
+          <button type="button" :data-hf-copy="orderResult && orderResult.confirmation_url" class="text-xs font-semibold underline text-gray-700">Copier le lien</button>
+        </div>
+        {% endif %}
         {% include "partials/_payment_warning.html" %}
         <p class="text-xs text-gray-500 mb-4">Un problème avec cette boutique ? <a href="{% url 'shop_report' flash_sale.owner.public_slug %}" class="font-semibold text-primary underline">Signale-la ici</a>.</p>
         {% include "distrib/_receipt_hint_drawer.html" %}
