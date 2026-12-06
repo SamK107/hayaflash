@@ -1,6 +1,6 @@
 /* Fil de vente anime (templates/analytics/partials/_sale_feed.html).
    Feuille dediee, independante du build Tailwind fige. */
-.hf-feed-spacer { height: 190px; }
+.hf-feed-spacer { height: calc(202px + env(safe-area-inset-bottom, 0px)); }  /* zone + marge du bas */
 
 .hf-feed {
   position: fixed;
