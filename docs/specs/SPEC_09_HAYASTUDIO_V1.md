@@ -110,7 +110,7 @@ Pages : `/studio/` (galerie + import), `/studio/charte/`, `/studio/photo/<id>/` 
 
 Mesure **locale** du 06/12/2026 (10 photos de démo) : isnet-general-use 4,5 s et pic 1,7 Go ; silueta 2,2 s et pic 0,86 Go ;
 u2netp 0,9 s et pic 0,80 Go. Qualité isnet ≈ silueta sur ce jeu. **isnet dépasse le budget 1 Go / 1,2 Go** : recommandation
-silueta, à confirmer sur vraies photos. Détail : `docs/releases/reports/pending/HAYASTUDIO_MESURES.md`.
+silueta. **Essai sur 28 vraies photos le 06/12 : silueta 1,6 s en moyenne, 2,2 s au maximum, pic 0,85 Go ; u2netp 0,6 s, pic 0,78 Go ; silueta confirmé** (limites : scènes encombrées). Détail : `docs/releases/reports/pending/HAYASTUDIO_MESURES.md`.
 **Mesure staging : non faite** (accord d'Alex requis).
 
 ## 11. Plan de tests
@@ -124,7 +124,7 @@ repli sur l'original, tâche Celery (mock provider), conservation, validité des
 1. **Modèle : `silueta`**, réglable par `STUDIO_REMBG_MODEL` (défaut `silueta` dans `config/settings/base.py`) ; `u2netp` et `isnet-general-use`
    possibles sans changer le code. Le Dockerfile (étape `studio`) télécharge le modèle choisi au build (`--build-arg STUDIO_REMBG_MODEL=...`).
 2. **Essai sur vraies photos** : ~20 photos de téléphone seront déposées hors dépôt dans `C:\projets\hf-photos-test` (jamais commitées) ;
-   la mesure locale silueta / u2netp sera refaite à la demande d'Alex et consignée dans `HAYASTUDIO_MESURES.md`. **En attente.**
+   mesure locale silueta / u2netp faite le 06/12 sur 28 photos, consignée dans `HAYASTUDIO_MESURES.md`. **Fait.**
 3. **D7 levée** : Alex valide que HayaStudio passe **avant** « Mon stock » (`docs/EXECUTION_V2.md` D7, `C_SPEC.md` Q3 sont donc
    dépassées sur ce point). Roadmap mise à jour sur la branche `task/gouvernance-dec-2026`.
 4. **Worker studio** : profil Docker `studio`, concurrence 1, `mem_limit: 1g` et `memswap_limit: 1g` explicites (prod et dev). Le VPS héberge

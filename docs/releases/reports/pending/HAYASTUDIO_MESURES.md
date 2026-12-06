@@ -35,3 +35,40 @@ seront différents (à mesurer) mais l'ordre de grandeur reste.
 
 Mesure staging : build de l'image `studio`, `docker compose --profile studio up worker-studio`, `docker stats` pendant 10 traitements
 à la suite, `free -h`, `vmstat 1 5` (SPEC_02 §12). Procédure proposée, non exécutée.
+
+
+---
+
+# Essai sur 28 vraies photos (06/12/2026, mesure locale)
+
+Jeu : 28 photos fournies par Alex (10 `.jpeg` de WhatsApp, 18 `.jpg` dont photos de téléphone), dossier hors dépôt `C:\projets\hf-photos-test`.
+**Les photos et leurs avant/après ne sont pas dans le dépôt** (copies de travail dans le dossier temporaire de la session). Même PC, même méthode,
+un modèle par processus, image réduite à 2 000 px avant détourage. **Pas de mesure sur le staging.**
+
+| Modèle | Temps moyen | p95 / max | Pic RAM (Windows) | RAM après chargement | Images sans détourage exploitable (<5 % d'alpha) |
+|---|---|---|---|---|---|
+| silueta | 1,62 s | 2,08 s / 2,2 s | 847 Mo | 225 Mo | 0 / 28 |
+| u2netp | 0,64 s | 0,78 s / 0,81 s | 781 Mo | 187 Mo | 0 / 28 |
+
+(Critères SPEC_02 : 95 % des images en moins de 10 s : **tenu** ; pic sous 1,2 Go : **tenu** sur ce PC, à confirmer en conteneur 1 Go.)
+
+## Qualité observée (revue visuelle des planches ; silueta : les 28, u2netp : les 10 premières)
+
+**Bien réussi avec silueta** : flacons et bouteilles devant une étagère encombrée (8 photos WhatsApp), sacs seuls, montres, chaussures seules ou en paire sur un sol,
+robe étalée sur un lit, claquette et basket photographiées au téléphone.
+
+**Limites (silueta)** :
+- scènes avec **plusieurs objets ou un portant** (penderies, vêtements sur un lit avec accessoires) : le produit est coupé ou fragmenté ; sur une penderie d'ensemble le résultat est inutilisable ;
+- **vêtement posé sur un tapis ou un drap texturé** : bords bavés et restes de fond ;
+- **pompes de flacons** : la pointe de la pompe est parfois estompée ;
+- objets annexes proches du produit (briquet, câble, portefeuille) : gardés ou à moitié effacés.
+Dans tous ces cas le repli (garder l'original) ne se déclenche pas car l'alpha n'est pas vide : **c'est à la vendeuse de voir l'aperçu avant d'appliquer** (c'est le parcours prévu : aperçu, puis Garder / Ignorer).
+
+**u2netp (10 premières)** : plus rapide, mais bords plus flous et plus de résidus (plante, câble, ombres) ; sur la penderie, résultat un peu moins mauvais pour un seul vêtement, moins bon pour le reste. Qualité nettement inférieure sur les produits à contour fin.
+
+## Conclusion
+
+1. **silueta confirmé** comme modèle par défaut : qualité acceptable pour des photos de produit isolé (le cas d'usage visé), 1,6 s par image, pic < 0,9 Go.
+2. **u2netp** reste possible en repli si la RAM du conteneur 1 Go posait problème (pic 0,78 Go) ; gain de temps sans intérêt (silueta déjà rapide).
+3. À ajouter au guide de prise de vue (SPEC_07 A3) : un seul produit dans le cadre, fond uni ou peu chargé, pas d'objets autour. À afficher aussi dans HayaStudio quand l'alpha détecté est très faible ou très fragmenté (amélioration possible, non faite).
+4. Prochaine mesure utile : dans le conteneur `worker-studio` du staging (limite 1 Go), après accord et après le déploiement de SPEC_06.
