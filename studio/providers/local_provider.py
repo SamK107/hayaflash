@@ -28,7 +28,7 @@ class LocalRembgProvider:
     name = "local-rembg"
 
     def cutout(self, image: Image.Image) -> Image.Image:
-        model = getattr(settings, "STUDIO_REMBG_MODEL", "isnet-general-use")
+        model = getattr(settings, "STUDIO_REMBG_MODEL", "silueta")
         try:
             from rembg import remove
 

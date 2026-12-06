@@ -5,6 +5,6 @@
   {% if job and job.status == "failed" %}<p class="text-sm text-red-600">{{ job.error_message }}</p>{% endif %}
   {% if job and job.error_message and job.status == "done" %}<p class="text-xs text-amber-700 mb-1">{{ job.error_message }}</p>{% endif %}
   {% for c in creations %}{% if forloop.first %}
-  <figure><img class="w-full rounded-xl border bg-gray-100" alt="Résultat" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}"><figcaption class="text-xs text-gray-500 mt-1">Résultat · {{ c.get_fmt_display }}</figcaption></figure>
+  <figure><a href="{% url 'studio:creation' c.pk %}{{ shop_qs }}"><img class="w-full rounded-xl border bg-gray-100" alt="Résultat" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}"></a><figcaption class="text-xs text-gray-500 mt-1">Résultat · {{ c.get_fmt_display }}</figcaption></figure>
   {% endif %}{% endfor %}
 {% endif %}

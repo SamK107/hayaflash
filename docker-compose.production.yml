@@ -177,7 +177,9 @@ services:
     profiles: ["studio"]
     image: "${DOCKER_IMAGE_STUDIO:-hayaflash-studio}:${IMAGE_TAG:-latest}"
     command: celery -A config worker -l info -c 1 -Q studio --max-tasks-per-child=50 -n studio@%h
-    mem_limit: ${STUDIO_MEM_LIMIT:-1g}
+    # Limite explicite : le VPS heberge aussi la production et services.symain (decision du 06/12).
+    mem_limit: 1g
+    memswap_limit: 1g
     cpus: 1.5
     healthcheck:
       disable: true

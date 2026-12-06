@@ -682,4 +682,7 @@ SENTRY_DSN = (os.environ.get("SENTRY_DSN") or "").strip()
 
 # ── HayaStudio (SPEC_09) ──────────────────────────────────────────────────────
 STUDIO_ENABLED = _env_bool("STUDIO_ENABLED", default="false")
-STUDIO_REMBG_MODEL = (os.environ.get("STUDIO_REMBG_MODEL") or "isnet-general-use").strip()
+STUDIO_REMBG_MODEL = (os.environ.get("STUDIO_REMBG_MODEL") or "silueta").strip()
+if STUDIO_ENABLED:
+    # Purge quotidienne (file `studio`, consommee par worker-studio uniquement).
+    CELERY_BEAT_SCHEDULE["studio-cleanup"] = {"task": "studio.cleanup", "schedule": 86400.0}

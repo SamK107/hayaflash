@@ -1,0 +1,23 @@
+{% extends "studio/_layout.html" %}
+{% block title %}Lot — HayaStudio{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-6">
+  <a href="{% url 'studio:home' %}{{ shop_qs }}" class="text-sm text-gray-500">← HayaStudio</a>
+  <h1 class="text-xl font-bold text-gray-900 mt-1 mb-1">Lot de {{ assets|length }} photos</h1>
+  {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
+  <form method="post" action="{% url 'studio:batch_process' token %}{{ shop_qs }}" class="bg-white rounded-xl border p-4 space-y-3 mb-5">
+    {% csrf_token %}
+    <p class="text-sm font-semibold">Même réglage pour toutes les photos</p>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="cutout" checked> Enlever le fond</label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="shadow" checked> Ombre douce</label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enhance"> Améliorer</label>
+    <div class="flex flex-wrap gap-3 text-sm">
+      <label>Fond <select name="background" class="border rounded-lg p-1.5"><option value="white">Blanc</option><option value="color">Couleur</option><option value="brand">Couleur de la boutique</option></select></label>
+      <label>Couleur <input type="color" name="color" value="#FFFFFF" class="h-8 w-10"></label>
+      <label>Format <select name="fmt" class="border rounded-lg p-1.5"><option value="1:1">Carré 1:1</option><option value="4:5">Portrait 4:5</option><option value="9:16">Story 9:16</option></select></label>
+    </div>
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Traiter tout le lot</button>
+  </form>
+  {% include "studio/_batch_list.html" %}
+</div>
+{% endblock %}

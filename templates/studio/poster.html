@@ -1,0 +1,39 @@
+{% extends "studio/_layout.html" %}
+{% block title %}Affiches — HayaStudio{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 py-6">
+  <a href="{% url 'studio:home' %}{{ shop_qs }}" class="text-sm text-gray-500">← HayaStudio</a>
+  <h1 class="text-xl font-bold text-gray-900 mt-1 mb-4">Créer une affiche</h1>
+  {% if not creations %}<p class="text-sm text-gray-500">Traite d'abord une photo : l'affiche est faite à partir d'une photo traitée.</p>{% else %}
+  <form method="post" class="bg-white rounded-xl border p-4 space-y-4">
+    {% csrf_token %}
+    {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
+    {{ form.non_field_errors }}
+    <div>
+      <p class="text-sm font-semibold mb-1">Modèle</p>
+      <div class="grid grid-cols-2 gap-2 text-sm">
+        {% for v, l in form.fields.template.choices %}<label class="border rounded-lg p-2 flex items-center gap-2"><input type="radio" name="template" value="{{ v }}" {% if forloop.first %}checked{% endif %}> {{ l }}</label>{% endfor %}
+      </div>
+    </div>
+    <div>
+      <p class="text-sm font-semibold mb-1">Photo <span class="font-normal text-gray-500">(4 photos pour la planche)</span></p>
+      {{ form.creations.errors }}
+      <div class="grid grid-cols-4 gap-2">
+        {% for c in creations %}<label class="block border rounded-lg overflow-hidden text-center text-xs">
+          <img loading="lazy" class="w-full aspect-square object-cover" alt="" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}">
+          <input type="checkbox" name="creations" value="{{ c.pk }}" {% if form.initial.creation == c.pk %}checked{% endif %}> choisir</label>{% endfor %}
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <label class="col-span-2">Nom du produit {{ form.name.errors }}<input name="name" maxlength="80" value="{{ form.name.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label>Prix (FCFA) {{ form.price.errors }}<input type="number" min="0" name="price" value="{{ form.price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label>Ancien prix (promo) {{ form.old_price.errors }}<input type="number" min="0" name="old_price" value="{{ form.old_price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label class="col-span-2">Date et heure (vente flash) <input name="subtitle" maxlength="60" placeholder="Samedi 12 déc. à 18 h" value="{{ form.subtitle.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label class="col-span-2">Vente (QR code) {{ form.sale.errors }}
+        <select name="sale" class="border rounded-lg p-2 w-full"><option value="">—</option>{% for s in sales %}<option value="{{ s.pk }}">{{ s.title }}</option>{% endfor %}</select></label>
+    </div>
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Créer l'affiche</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

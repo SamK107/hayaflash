@@ -28,7 +28,7 @@
           <option value="1:1">Carré 1:1</option><option value="4:5">Portrait 4:5</option><option value="9:16">Story 9:16</option>
         </select></label>
     </div>
-    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">✨ Traiter la photo</button>
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Traiter la photo</button>
   </form>
   <form method="post" action="{% url 'studio:delete_asset' asset.pk %}{{ shop_qs }}" class="mt-4">
     {% csrf_token %}<button type="submit" class="text-sm text-red-600" data-hf-confirm="Supprimer cette photo et ses créations ?">Supprimer cette photo</button>

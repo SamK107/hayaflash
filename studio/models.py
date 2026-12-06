@@ -46,7 +46,7 @@ class ShopBrandKit(models.Model):
     class Font(models.TextChoices):
         POPPINS = "poppins", "Poppins"
         INTER = "inter", "Inter"
-        MONTSERRAT = "montserrat", "Montserrat"
+        DISPLAY = "display", "Affiche (Poppins noir)"
 
     shop = models.OneToOneField(
         "accounts.SellerProfile", on_delete=models.CASCADE, related_name="studio_brand"
@@ -77,6 +77,7 @@ class StudioAsset(models.Model):
         upload_to=RandomUploadPath("studio/originals"), validators=IMAGE_VALIDATORS
     )
     original_name = models.CharField(max_length=120, blank=True)
+    batch = models.UUIDField(null=True, blank=True, db_index=True, help_text="Lot d'import (mode lot).")
     width = models.PositiveIntegerField(default=0)
     height = models.PositiveIntegerField(default=0)
     product = models.ForeignKey(
@@ -120,6 +121,19 @@ class StudioJob(models.Model):
 class StudioCreation(models.Model):
     class Kind(models.TextChoices):
         PHOTO = "photo", "Photo traitée"
+        POSTER = "poster", "Affiche"
+
+    class Review(models.TextChoices):
+        PENDING = "pending", "À valider"
+        KEPT = "kept", "Gardée"
+        IGNORED = "ignored", "Ignorée"
+
+    class Poster(models.TextChoices):
+        PRICE = "price", "Produit + prix"
+        PROMO = "promo", "Promo (prix barré)"
+        FLASH = "flash", "Vente flash"
+        NEW = "new", "Nouveauté"
+        GRID = "grid", "Planche 4 produits"
 
     shop = models.ForeignKey("accounts.SellerProfile", on_delete=models.CASCADE, related_name="studio_creations")
     asset = models.ForeignKey(StudioAsset, on_delete=models.CASCADE, related_name="creations")
@@ -127,6 +141,9 @@ class StudioCreation(models.Model):
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.PHOTO)
     image = models.ImageField(upload_to=RandomUploadPath("studio/creations"))
     fmt = models.CharField(max_length=4, choices=Fmt.choices, default=Fmt.SQUARE)
+    poster = models.CharField(max_length=8, choices=Poster.choices, blank=True)
+    review = models.CharField(max_length=8, choices=Review.choices, default=Review.PENDING)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
     cutout_ok = models.BooleanField(default=True, help_text="Faux : l'original a ete conserve (detourage rate).")
     product = models.ForeignKey(
         "products.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

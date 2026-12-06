@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Indicateurs HayaStudio{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-6">
+  <h1 class="text-xl font-bold text-gray-900 mb-4">HayaStudio : {{ s.days }} derniers jours</h1>
+  <dl class="bg-white rounded-xl border divide-y text-sm">
+    <div class="flex justify-between p-3"><dt>Boutiques actives</dt><dd class="font-semibold">{{ s.active_shops }}</dd></div>
+    <div class="flex justify-between p-3"><dt>Traitements</dt><dd class="font-semibold">{{ s.jobs }}</dd></div>
+    <div class="flex justify-between p-3"><dt>Créations (dont {{ s.posters }} affiches)</dt><dd class="font-semibold">{{ s.creations }}</dd></div>
+    <div class="flex justify-between p-3"><dt>Images ajoutées à un produit</dt><dd class="font-semibold">{{ s.applied }}</dd></div>
+    <div class="flex justify-between p-3"><dt>Temps moyen</dt><dd class="font-semibold">{{ s.avg_seconds }} s</dd></div>
+    <div class="flex justify-between p-3"><dt>Échecs</dt><dd class="font-semibold">{{ s.failed }}</dd></div>
+    <div class="flex justify-between p-3"><dt>Détourages ratés (original gardé)</dt><dd class="font-semibold">{{ s.fallbacks }}</dd></div>
+  </dl>
+  <h2 class="font-semibold mt-5 mb-2 text-sm">Boutiques les plus actives</h2>
+  <ul class="text-sm">{% for t in s.top_shops %}<li>{{ t.shop__business_name|default:t.shop__seller_code }} : {{ t.n }}</li>{% empty %}<li class="text-gray-500">Aucune activité.</li>{% endfor %}</ul>
+</div>
+{% endblock %}

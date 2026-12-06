@@ -1,0 +1,31 @@
+{% extends "studio/_layout.html" %}
+{% block title %}Création — HayaStudio{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-6">
+  <a href="{% url 'studio:photo' c.asset_id %}{{ shop_qs }}" class="text-sm text-gray-500">← Photo d'origine</a>
+  <h1 class="text-xl font-bold text-gray-900 mt-1 mb-3">{% if c.kind == "poster" %}Affiche : {{ c.get_poster_display }}{% else %}Photo traitée{% endif %}</h1>
+  <img class="w-full rounded-xl border bg-gray-100 mb-3" alt="Création" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}">
+  {% if not c.cutout_ok and c.kind == "photo" %}<p class="text-xs text-amber-700 mb-3">Le détourage n'a pas marché : ta photo d'origine est conservée.</p>{% endif %}
+  <div class="flex flex-wrap gap-2 mb-4 text-sm">
+    <a class="bg-primary text-white px-4 py-2 rounded-xl font-semibold" href="{% url 'studio:file' 'creation' c.pk %}?dl=jpg{% if shop_qs %}&amp;shop={{ shop.pk }}{% endif %}">Télécharger JPG (réseaux)</a>
+    <a class="bg-gray-800 text-white px-4 py-2 rounded-xl font-semibold" href="{% url 'studio:file' 'creation' c.pk %}?dl=webp{% if shop_qs %}&amp;shop={{ shop.pk }}{% endif %}">Télécharger WebP (site)</a>
+  </div>
+  {% if c.applied_media_id %}
+    <p class="text-sm text-green-700">✓ Ajoutée aux photos de « {{ c.product.name }} ».</p>
+  {% else %}
+  <form method="post" action="{% url 'studio:apply' c.pk %}{{ shop_qs }}" class="bg-white rounded-xl border p-4 space-y-3">
+    {% csrf_token %}
+    <label class="block text-sm font-semibold" for="prod">Appliquer au produit</label>
+    <select id="prod" name="product" required class="border rounded-lg p-2 w-full">
+      <option value="">Choisis un produit…</option>
+      {% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}
+    </select>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="primary"> En faire l'image principale</label>
+    <p class="text-xs text-gray-500">Les photos déjà présentes sont conservées.</p>
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Ajouter au produit</button>
+  </form>
+  {% endif %}
+  <form method="post" action="{% url 'studio:delete_creation' c.pk %}{{ shop_qs }}" class="mt-4">{% csrf_token %}
+    <button type="submit" class="text-sm text-red-600" data-hf-confirm="Supprimer cette création ?">Supprimer cette création</button></form>
+</div>
+{% endblock %}

@@ -10,6 +10,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+import uuid
+
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.html import strip_tags
@@ -18,9 +20,12 @@ from django.views.decorators.http import require_POST, require_safe
 from accounts.models import SellerProfile
 from core.validators import validate_file_field
 
-from .forms import BrandKitForm, ProcessForm
+from django.contrib.admin.views.decorators import staff_member_required
+from django.utils import timezone
+
+from .forms import BrandKitForm, PosterForm, ProcessForm
 from .models import ShopBrandKit, StudioAsset, StudioCreation, StudioJob, StudioSettings
-from .services import access, limits, processing
+from .services import access, apply, limits, posters, processing, stats
 
 CONTENT_TYPES = {".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
@@ -88,8 +93,9 @@ def upload(request):
         messages.error(request, f"Maximum {cfg.max_batch} photos à la fois.")
         return redirect(_url("studio:home", request))
     created, rejected = [], 0
+    batch = uuid.uuid4() if len(files) > 1 else None
     for f in files:
-        asset = StudioAsset(shop=shop, original=f, original_name=_clean_name(f.name), uploaded_by=request.user)
+        asset = StudioAsset(shop=shop, batch=batch, original=f, original_name=_clean_name(f.name), uploaded_by=request.user)
         try:
             validate_file_field(asset, "original")
             from PIL import Image
@@ -109,6 +115,8 @@ def upload(request):
         messages.error(request, f"{rejected} fichier{'s' if rejected > 1 else ''} refusé{'s' if rejected > 1 else ''} (JPEG, PNG ou WebP, 10 Mo max).")
     if len(created) == 1:
         return redirect(_url("studio:photo", request, created[0].pk))
+    if len(created) > 1:
+        return redirect(_url("studio:batch", request, str(batch)))
     return redirect(_url("studio:home", request))
 
 
@@ -204,6 +212,8 @@ def file(request, kind: str, pk: int):
     if not name or ".." in name or not field.storage.exists(name):
         raise Http404
     ctype = CONTENT_TYPES.get(PurePosixPath(name).suffix.lower(), "application/octet-stream")
+    if kind == "creation" and request.GET.get("dl") in ("jpg", "webp"):
+        return _download(field, request.GET["dl"], pk)
     if settings.PROTECTED_MEDIA_X_ACCEL_REDIRECT:
         resp = HttpResponse(content_type=ctype)
         resp["X-Accel-Redirect"] = settings.PROTECTED_MEDIA_URL_PREFIX + quote(name)
@@ -223,3 +233,240 @@ def _url(name: str, request, *args) -> str:
 
     url = reverse(name, args=args)
     return url + (f"?shop={request.studio_shop.pk}" if request.user.is_staff else "")
+
+
+def _download(field, fmt: str, pk: int):
+    """Export a la demande : JPG (reseaux sociaux) ou WebP (site)."""
+    from PIL import Image
+
+    with field.open("rb") as fh, Image.open(fh) as im:
+        data = images_encode(im.convert("RGB"), fmt)
+    resp = HttpResponse(data, content_type="image/jpeg" if fmt == "jpg" else "image/webp")
+    resp["Content-Disposition"] = f'attachment; filename="hayastudio-{pk}.{fmt}"'
+    resp["Cache-Control"] = "private, no-store"
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+def images_encode(img, fmt):
+    from .services import images
+
+    return images.encode(img, fmt, quality=90 if fmt == "jpg" else 85)
+
+
+def _safe_back(request, default: str) -> str:
+    back = request.POST.get("back", "")
+    if back.startswith("/studio/") and not back.startswith("//"):
+        return back
+    return default
+
+
+def _pending_jobs(qs):
+    return qs.filter(status__in=["pending", "processing"])
+
+
+@studio_view
+def creation_detail(request, pk: int):
+    c = get_object_or_404(StudioCreation.objects.select_related("asset", "product"), pk=pk, shop=request.studio_shop)
+    return render(request, "studio/creation.html", _ctx(
+        request, c=c, products=apply.shop_products(request.studio_shop) if not c.applied_media_id else [],
+    ))
+
+
+@studio_view
+@require_POST
+def apply_creation(request, pk: int):
+    shop = request.studio_shop
+    c = get_object_or_404(StudioCreation, pk=pk, shop=shop)
+    product = get_object_or_404(apply.shop_products(shop), pk=request.POST.get("product") or 0)
+    try:
+        apply.apply_to_product(c, product, primary=bool(request.POST.get("primary")))
+        messages.success(request, f"Image ajoutée aux photos de « {product.name} ».")
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect(_safe_back(request, _url("studio:creation", request, pk)))
+
+
+@studio_view
+@require_POST
+def review_creation(request, pk: int):
+    """Mode lot : Garder / Ignorer (et rattacher a un produit en gardant)."""
+    shop = request.studio_shop
+    c = get_object_or_404(StudioCreation, pk=pk, shop=shop)
+    default = _url("studio:creation", request, pk)
+    if request.POST.get("decision") == "ignore":
+        if c.applied_media_id:
+            messages.error(request, "Cette image est déjà dans un produit : elle est gardée.")
+        else:
+            c.review, c.reviewed_at = StudioCreation.Review.IGNORED, timezone.now()
+            c.save(update_fields=["review", "reviewed_at"])
+        return redirect(_safe_back(request, default))
+    c.review, c.reviewed_at = StudioCreation.Review.KEPT, timezone.now()
+    c.save(update_fields=["review", "reviewed_at"])
+    if request.POST.get("product"):
+        product = get_object_or_404(apply.shop_products(shop), pk=request.POST["product"])
+        try:
+            apply.apply_to_product(c, product, primary=bool(request.POST.get("primary")))
+            messages.success(request, f"Ajoutée à « {product.name} ».")
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+    return redirect(_safe_back(request, default))
+
+
+def _batch_assets(request, token):
+    try:
+        token = uuid.UUID(str(token))
+    except ValueError:
+        raise Http404 from None
+    assets = list(StudioAsset.objects.filter(shop=request.studio_shop, batch=token).prefetch_related("creations", "jobs"))
+    if not assets:
+        raise Http404
+    return token, assets
+
+
+@studio_view
+def batch(request, token):
+    token, assets = _batch_assets(request, token)
+    return render(request, "studio/batch.html", _ctx(
+        request, token=token, assets=assets, form=ProcessForm(initial=processing.default_params(request.studio_shop)),
+        products=apply.shop_products(request.studio_shop), waiting=_waiting(assets),
+    ))
+
+
+def _waiting(assets) -> bool:
+    return any(j.status in ("pending", "processing") for a in assets for j in a.jobs.all())
+
+
+@studio_view
+def batch_list(request, token):
+    """Fragment HTMX du lot (rafraichi tant que des photos sont en traitement)."""
+    token, assets = _batch_assets(request, token)
+    resp = render(request, "studio/_batch_list.html", _ctx(
+        request, token=token, assets=assets, products=apply.shop_products(request.studio_shop), waiting=_waiting(assets)))
+    resp["Cache-Control"] = "no-store"
+    return resp
+
+
+@studio_view
+@require_POST
+def batch_process(request, token):
+    """Meme reglage pour tout le lot : un traitement par photo pas encore traitee."""
+    shop = request.studio_shop
+    token, assets = _batch_assets(request, token)
+    form = ProcessForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Réglages invalides.")
+        return redirect(_url("studio:batch", request, str(token)))
+    todo = [a for a in assets if not a.creations.exists() and not _pending_jobs(a.jobs).exists()]
+    if not todo:
+        messages.info(request, "Toutes les photos du lot sont déjà traitées.")
+        return redirect(_url("studio:batch", request, str(token)))
+    try:
+        limits.check_quota(shop, is_staff=request.user.is_staff, count=len(todo))
+    except limits.QuotaExceeded as exc:
+        messages.error(request, str(exc))
+        return redirect(_url("studio:batch", request, str(token)))
+    from .tasks import process_job
+
+    for a in todo:
+        job = StudioJob.objects.create(asset=a, shop=shop, params=form.cleaned_data)
+        process_job.delay(job.pk)
+    return redirect(_url("studio:batch", request, str(token)))
+
+
+def _poster_prefill(shop, creation_id):
+    c = StudioCreation.objects.filter(pk=creation_id, shop=shop).select_related("product", "asset__product").first()
+    product = c and (c.product or c.asset.product)
+    if product:
+        return {"creation": c.pk, "name": product.name, "price": int(product.price)}
+    return {"creation": c.pk} if c else {}
+
+
+@studio_view
+def poster_new(request):
+    shop = request.studio_shop
+    creations = StudioCreation.objects.filter(shop=shop, kind=StudioCreation.Kind.PHOTO).exclude(
+        review=StudioCreation.Review.IGNORED)[:60]
+    sales = _open_sales(shop)
+    if request.method == "POST":
+        form = PosterForm(request.POST, shop=shop)
+        if form.is_valid():
+            c = _make_poster(request, shop, form.cleaned_data)
+            return redirect(_url("studio:creation", request, c.pk))
+    else:
+        form = PosterForm(initial=_poster_prefill(shop, request.GET.get("creation")), shop=shop)
+    return render(request, "studio/poster.html", _ctx(request, form=form, creations=creations, sales=sales))
+
+
+def _open_sales(shop):
+    from flash_sales.models import FlashSale
+
+    return FlashSale.objects.filter(owner=shop).order_by("-start_time")[:20]
+
+
+def _load(creation):
+    from PIL import Image
+
+    with creation.image.open("rb") as fh:
+        im = Image.open(fh)
+        im.load()
+    return im
+
+
+def _make_poster(request, shop, d):
+    from django.core.files.base import ContentFile
+    from django.utils import timezone as tz
+
+    kit = ShopBrandKit.objects.filter(shop=shop).first()
+    brand = posters.Brand(
+        color=posters.images.parse_hex(kit.primary_color) if kit else (230, 57, 70),
+        font=kit.font if kit else "poppins",
+        shop_name=access.shop_label(shop),
+        logo=_logo(kit),
+    )
+    chosen = list(d["creations"])
+    data = posters.PosterData(name=d["name"], price=d["price"], old_price=d["old_price"], subtitle=d["subtitle"])
+    if d["template"] == "grid":
+        data.items = [(c.product.name if c.product_id else "", int(c.product.price) if c.product_id else None) for c in chosen]
+        data.items = [(d["name"] if i == 0 and d["name"] else n, d["price"] if i == 0 and d["price"] is not None else p)
+                      for i, (n, p) in enumerate(data.items)]
+    if d["template"] == "flash":
+        sale = d["sale"]
+        if sale:
+            from analytics.services.sale_source import with_sale_source
+            from analytics.services.share_links import flash_sale_public_path, get_public_base_url
+
+            url = with_sale_source(get_public_base_url(request) + flash_sale_public_path(sale.public_slug), "qr")
+            data.qr = posters.make_qr(url)
+            data.name = data.name or sale.title
+            data.subtitle = data.subtitle or tz.localtime(sale.start_time).strftime("%d/%m à %Hh%M")
+    img = posters.render(d["template"], brand, data, [_load(c) for c in chosen])
+    out = StudioCreation(
+        shop=shop, asset=chosen[0].asset, kind=StudioCreation.Kind.POSTER, poster=d["template"],
+        fmt="9:16" if d["template"] == "grid" else "4:5", review=StudioCreation.Review.KEPT,
+        product=chosen[0].product,
+    )
+    out.image.save("a.webp", ContentFile(posters.export(img, "webp")), save=False)
+    out.save()
+    return out
+
+
+def _logo(kit):
+    if kit and kit.logo:
+        try:
+            from PIL import Image
+
+            with kit.logo.open("rb") as fh:
+                im = Image.open(fh)
+                im.load()
+            return im
+        except Exception:
+            return None
+    return None
+
+
+@staff_member_required
+def indicators(request):
+    if not settings.STUDIO_ENABLED:
+        raise Http404
+    return render(request, "studio/indicators.html", {"s": stats.indicators(30)})

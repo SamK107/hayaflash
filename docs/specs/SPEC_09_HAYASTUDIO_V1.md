@@ -1,6 +1,6 @@
 # SPEC 09 — HayaStudio V1
 
-Statut : **brouillon à valider** (Alex). Branche `task/hayastudio-v1`. Remplace et absorbe `SPEC_02_STUDIO_PHOTO.md`
+Statut : **S1 à S4 codés, en attente de validation** (Alex). Décisions du 06/12/2026 : voir § 12. Branche `task/hayastudio-v1`. Remplace et absorbe `SPEC_02_STUDIO_PHOTO.md`
 (détourage seul, jamais codé) : on ne duplique rien, SPEC_02 reste la référence pour la mesure VPS du 22/10/2026
 (8 Go RAM, ≈ 6,5 Go dispos, budget worker studio 1,5 Go en prod / 1 Go en staging).
 
@@ -37,7 +37,7 @@ fond par défaut). 5 affiches (S3). « Appliquer au produit » (S3). Galerie par
 ## 3. Détourage : choix du modèle
 
 Candidats `rembg` (ONNX, CPU) : `u2netp` (≈ 4 Mo), `silueta` (≈ 43 Mo), `isnet-general-use` (≈ 170 Mo, retenu par SPEC_02).
-Choix par défaut dans le code : `isnet-general-use` (**à remplacer par `silueta`, voir §10**), repli configurable `STUDIO_REMBG_MODEL`. La comparaison chiffrée
+Choix par défaut : **`silueta`** (décision du 06/12, § 12), réglage `STUDIO_REMBG_MODEL` (`u2netp`, `silueta`, `isnet-general-use` sans toucher au code), repli configurable `STUDIO_REMBG_MODEL`. La comparaison chiffrée
 (qualité sur 10 produits, temps, RAM) est le livrable du point d'arrêt (§9) ; le modèle est un réglage, pas du code.
 Licences : `rembg` MIT ; `onnxruntime` MIT ; modèles U²-Net / IS-Net : Apache-2.0 ; polices Google Fonts en OFL
 (Poppins, Inter, Montserrat — déjà vendorisées ou vendorisables dans `static/fonts/`). À reconfirmer à l'installation
@@ -118,3 +118,40 @@ silueta, à confirmer sur vraies photos. Détail : `docs/releases/reports/pendin
 Isolation (A ne voit pas B, 404 fichier d'une autre boutique), staff multi-boutiques, interrupteur coupé ⇒ 404, import
 (MIME, taille, lot > 50), quota (vendeuse refusée, staff exempté), pipeline Pillow (formats, centrage, fond, ombre),
 repli sur l'original, tâche Celery (mock provider), conservation, validité des migrations (additives).
+
+## 12. Décisions d'Alex (06/12/2026) et état d'avancement
+
+1. **Modèle : `silueta`**, réglable par `STUDIO_REMBG_MODEL` (défaut `silueta` dans `config/settings/base.py`) ; `u2netp` et `isnet-general-use`
+   possibles sans changer le code. Le Dockerfile (étape `studio`) télécharge le modèle choisi au build (`--build-arg STUDIO_REMBG_MODEL=...`).
+2. **Essai sur vraies photos** : ~20 photos de téléphone seront déposées hors dépôt dans `C:\projets\hf-photos-test` (jamais commitées) ;
+   la mesure locale silueta / u2netp sera refaite à la demande d'Alex et consignée dans `HAYASTUDIO_MESURES.md`. **En attente.**
+3. **D7 levée** : Alex valide que HayaStudio passe **avant** « Mon stock » (`docs/EXECUTION_V2.md` D7, `C_SPEC.md` Q3 sont donc
+   dépassées sur ce point). Roadmap mise à jour sur la branche `task/gouvernance-dec-2026`.
+4. **Worker studio** : profil Docker `studio`, concurrence 1, `mem_limit: 1g` et `memswap_limit: 1g` explicites (prod et dev). Le VPS héberge
+   aussi la production et services.symain.africa. Jamais démarré par un `up` ordinaire.
+5. **Périmètre** : S3 et S4 codés ; rien fusionné dans `main`, rien touché sur le staging (SPEC_06 et le fil de vente d'abord).
+6. **CSS Tailwind** reconstruit (procédure `docs/FRONTEND_VENDORING.md`) avant les captures visuelles.
+
+### S3 (affiches, appliquer au produit, lot)
+5 gabarits Pillow (`studio/services/posters.py`) : produit + prix, promo (prix barré, -X %), vente flash (date, heure, QR de la vente avec `?s=qr`),
+nouveauté, planche 4 produits (9:16). Nom et prix repris du produit (`?creation=`), modifiables. « Appliquer au produit »
+(`studio/services/apply.py`) passe par `add_product_image`, ne supprime rien, option « image principale » (ordre le plus bas). Lot : import
+de 2 à 50 photos, même réglage pour tout le lot, puis Garder / Ignorer et rattachement à un produit, photo par photo.
+Polices : Poppins, Inter et « Affiche » (Poppins noir), converties de `.woff2` en `.ttf` (OFL, `static/fonts/studio/`).
+**Écart au brief** : la 3e police n'est pas Montserrat (non vendorisée, téléchargement non autorisé) ; à remplacer si tu le souhaites.
+
+### S4 (finition)
+Quota 30/jour/boutique réglable en admin (`StudioSettings`), équipe exemptée ; lot ≤ `max_batch` (50) ; conservation
+(`studio/services/cleanup.py`, tâche `studio.cleanup` planifiée par Celery beat **seulement si `STUDIO_ENABLED`**) : créations ignorées 24 h, créations
+jamais appliquées 90 j, traitements en échec 24 h, **originaux et images appliquées jamais supprimés** ; indicateurs `/studio/indicateurs/` (équipe) ;
+mode équipe avec sélecteur de boutique ; E2E Playwright `studio/e2e/` (**écrit, non exécuté** : Playwright non installé ici) et parcours équivalent
+en test Django (`FlowTest`).
+
+### Déploiement en production (procédure proposée, rien exécuté)
+1. Prérequis : SPEC_06 et le fil de vente déployés et validés sur le staging ; accord d'Alex ; moment sans vente flash.
+2. Sauvegarde base + médias ; tag `v-avant-studio`. Construire les images (dont `--target studio`) **avant** de toucher aux conteneurs.
+3. Déployer l'image `web` avec `STUDIO_ENABLED=False` (migrations `studio.0001`, `0002` additives) ; vérifier `/health/` et les pages habituelles.
+4. Variables : `STUDIO_ENABLED=True`, `STUDIO_REMBG_MODEL=silueta`, `DOCKER_IMAGE_STUDIO` (+ `IMAGE_TAG`). Route Nginx : `client_max_body_size` ≥ 10 Mo déjà en place ;
+   vérifier que `/_protected_media/` couvre `studio/` (même mécanisme que l'audio de livraison).
+5. `docker compose --profile studio up -d worker-studio` ; surveiller `docker stats`, `free -h`, swap pendant 48 h.
+6. Retour arrière : `STUDIO_ENABLED=False` (URLs en 404, beat sans purge), `docker compose stop worker-studio`. Les images ajoutées aux produits restent. Aucune donnée existante modifiée.

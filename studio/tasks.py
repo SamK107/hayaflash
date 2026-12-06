@@ -7,3 +7,10 @@ from .services import processing
 def process_job(job_id: int) -> int:
     processing.run_job(job_id)
     return job_id
+
+
+@shared_task(name="studio.cleanup", queue="studio")
+def cleanup() -> dict:
+    from .services import cleanup as svc
+
+    return svc.run()

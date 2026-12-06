@@ -1,0 +1,21 @@
+<div id="batch-list" {% if waiting %}hx-get="{% url 'studio:batch_list' token %}{{ shop_qs }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %} class="space-y-3">
+  {% for a in assets %}
+  <div class="bg-white rounded-xl border p-3 flex gap-3">
+    <img loading="lazy" class="w-24 h-24 rounded-lg object-cover bg-gray-100" alt="" src="{% url 'studio:file' 'original' a.pk %}{{ shop_qs }}">
+    {% with c=a.creations.all|first %}
+    {% if c %}<a href="{% url 'studio:creation' c.pk %}{{ shop_qs }}"><img loading="lazy" class="w-24 h-24 rounded-lg object-cover bg-gray-100" alt="Résultat" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}"></a>
+    <form method="post" action="{% url 'studio:review' c.pk %}{{ shop_qs }}" class="flex-1 text-sm space-y-2">
+      {% csrf_token %}<input type="hidden" name="back" value="{% url 'studio:batch' token %}{{ shop_qs }}">
+      {% if c.applied_media_id %}<p class="text-green-700">✓ Ajoutée à « {{ c.product.name }} »</p>
+      {% elif c.review == "ignored" %}<p class="text-gray-500">Ignorée</p>
+      {% else %}
+      <select name="product" class="border rounded-lg p-1.5 w-full"><option value="">Rattacher à un produit (facultatif)</option>{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select>
+      <div class="flex gap-2"><button name="decision" value="keep" class="bg-primary text-white px-3 py-1.5 rounded-lg font-semibold">Garder</button>
+      <button name="decision" value="ignore" class="border px-3 py-1.5 rounded-lg">Ignorer</button></div>
+      {% if c.review == "kept" %}<p class="text-xs text-gray-500">Gardée</p>{% endif %}{% endif %}
+    </form>
+    {% else %}<p class="text-sm text-gray-500 self-center">{% if waiting %}En attente…{% else %}Pas encore traitée{% endif %}</p>{% endif %}
+    {% endwith %}
+  </div>
+  {% endfor %}
+</div>

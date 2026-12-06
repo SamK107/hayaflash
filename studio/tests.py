@@ -286,3 +286,301 @@ class BrandTests(StudioBase):
         self.client.force_login(self.ua)
         self.client.post(reverse("studio:brand"), {"primary_color": "red", "font": "inter", "default_background": "white"})
         self.assertFalse(hasattr(self.a, "studio_brand") and self.a.studio_brand.pk and self.a.studio_brand.primary_color == "red")
+
+
+# ───────────────────────── S3 / S4 ─────────────────────────
+from datetime import timedelta  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.utils import timezone  # noqa: E402
+
+from products.models import Product, ProductMedia  # noqa: E402
+from studio.services import apply, cleanup, posters, stats  # noqa: E402
+
+
+def _creation(shop, asset=None, **kw):
+    from django.core.files.base import ContentFile
+
+    asset = asset or StudioAsset.objects.create(shop=shop, original=_jpeg(), original_name="p.jpg")
+    c = StudioCreation(shop=shop, asset=asset, **kw)
+    c.image.save("c.webp", ContentFile(images.encode(Image.new("RGB", (300, 300), (10, 120, 60)), "webp")), save=False)
+    c.save()
+    return c
+
+
+def _product(shop, name="Robe wax", price=12000):
+    return Product.objects.create(owner=shop, name=name, price=price, stock_initial=5, stock_available=5)
+
+
+class PosterRenderTests(StudioBase):
+    def photo(self):
+        return Image.new("RGB", (600, 500), (200, 60, 60))
+
+    def test_all_five_templates_render_with_expected_size(self):
+        brand = posters.Brand(color=(30, 90, 200), font="poppins", shop_name="Boutique A")
+        data = posters.PosterData(name="Robe wax cintrée très longue pour tester le retour à la ligne", price=12000, old_price=15000,
+                                  subtitle="Samedi 12 déc. à 18 h", qr=posters.make_qr("https://hayaflash.com/f/x/"),
+                                  items=[("A", 1000), ("B", 2000), ("C", None), ("D", 4000)])
+        for kind, size in posters.POSTER_SIZES.items():
+            photos = [self.photo()] * (4 if kind == "grid" else 1)
+            img = posters.render(kind, brand, data, photos)
+            self.assertEqual(img.size, size, kind)
+
+    def test_each_font_choice_loads(self):
+        for f in posters.FONT_FILES:
+            posters.render("price", posters.Brand(font=f), posters.PosterData(name="x", price=1), [self.photo()])
+
+    def test_discount_percent_and_money(self):
+        self.assertEqual(posters.discount_percent(8000, 10000), 20)
+        self.assertEqual(posters.discount_percent(10000, 8000), 0)
+        self.assertEqual(posters.money(12000), "12 000 FCFA")
+
+    def test_unknown_template_and_no_photo(self):
+        with self.assertRaises(ValueError):
+            posters.render("zzz", posters.Brand(), posters.PosterData(), [self.photo()])
+        with self.assertRaises(ValueError):
+            posters.render("price", posters.Brand(), posters.PosterData(), [])
+
+
+class PosterViewTests(StudioBase):
+    def test_price_poster_created_from_creation(self):
+        c = _creation(self.a)
+        self.client.force_login(self.ua)
+        r = self.client.post(reverse("studio:poster"), {"template": "price", "creations": [c.pk], "name": "Robe", "price": "9000"})
+        self.assertEqual(r.status_code, 302)
+        p = StudioCreation.objects.get(kind="poster")
+        self.assertEqual((p.poster, p.fmt, p.shop_id), ("price", "4:5", self.a.pk))
+        with Image.open(p.image.path) as im:
+            self.assertEqual(im.size, (1080, 1350))
+
+    def test_prefill_name_and_price_from_product(self):
+        prod = _product(self.a, "Robe bleue", 7500)
+        c = _creation(self.a, product=prod)
+        self.client.force_login(self.ua)
+        r = self.client.get(reverse("studio:poster"), {"creation": c.pk})
+        self.assertContains(r, "Robe bleue")
+        self.assertContains(r, "7500")
+
+    def test_grid_needs_exactly_four(self):
+        cs = [_creation(self.a) for _ in range(3)]
+        self.client.force_login(self.ua)
+        r = self.client.post(reverse("studio:poster"), {"template": "grid", "creations": [c.pk for c in cs]})
+        self.assertContains(r, "exactement 4")
+        cs.append(_creation(self.a))
+        self.client.post(reverse("studio:poster"), {"template": "grid", "creations": [c.pk for c in cs]})
+        self.assertEqual(StudioCreation.objects.filter(kind="poster", fmt="9:16").count(), 1)
+
+    def test_promo_needs_higher_old_price(self):
+        c = _creation(self.a)
+        self.client.force_login(self.ua)
+        r = self.client.post(reverse("studio:poster"), {"template": "promo", "creations": [c.pk], "name": "x", "price": "5000", "old_price": "4000"})
+        self.assertContains(r, "plus grand")
+        self.assertFalse(StudioCreation.objects.filter(kind="poster").exists())
+
+    def test_cannot_use_other_shop_creation(self):
+        other = _creation(self.b)
+        self.client.force_login(self.ua)
+        self.client.post(reverse("studio:poster"), {"template": "price", "creations": [other.pk], "name": "x", "price": "1"})
+        self.assertFalse(StudioCreation.objects.filter(kind="poster").exists())
+
+    def test_flash_poster_with_sale_qr(self):
+        from flash_sales.models import FlashSale
+
+        c = _creation(self.a)
+        sale = FlashSale.objects.create(owner=self.a, title="Vente de Noël", start_time=timezone.now() + timedelta(days=1),
+                                        end_time=timezone.now() + timedelta(days=1, hours=2))
+        self.client.force_login(self.ua)
+        self.client.post(reverse("studio:poster"), {"template": "flash", "creations": [c.pk], "sale": sale.pk})
+        self.assertEqual(StudioCreation.objects.filter(poster="flash").count(), 1)
+
+    def test_other_shop_sale_rejected(self):
+        from flash_sales.models import FlashSale
+
+        c = _creation(self.a)
+        sale = FlashSale.objects.create(owner=self.b, title="B", start_time=timezone.now() + timedelta(days=1),
+                                        end_time=timezone.now() + timedelta(days=1, hours=2))
+        self.client.force_login(self.ua)
+        self.client.post(reverse("studio:poster"), {"template": "flash", "creations": [c.pk], "sale": sale.pk})
+        self.assertFalse(StudioCreation.objects.filter(poster="flash").exists())
+
+
+class ApplyTests(StudioBase):
+    def test_adds_image_keeps_existing_photos(self):
+        prod = _product(self.a)
+        ProductMedia.objects.create(product=prod, media_type="image", file=_jpeg(name="old.jpg"), order=0)
+        c = _creation(self.a)
+        media = apply.apply_to_product(c, prod)
+        self.assertEqual(ProductMedia.objects.filter(product=prod).count(), 2)
+        self.assertGreater(media.order, 0)
+        c.refresh_from_db()
+        self.assertEqual(c.applied_media_id, media.pk)
+        self.assertTrue(StudioAsset.objects.filter(pk=c.asset_id).exists())
+
+    def test_primary_goes_first(self):
+        prod = _product(self.a)
+        ProductMedia.objects.create(product=prod, media_type="image", file=_jpeg(name="old.jpg"), order=0)
+        media = apply.apply_to_product(_creation(self.a), prod, primary=True)
+        self.assertEqual(ProductMedia.objects.filter(product=prod).first().pk, media.pk)
+
+    def test_other_shop_product_refused(self):
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            apply.apply_to_product(_creation(self.a), _product(self.b))
+
+    def test_double_apply_refused(self):
+        from django.core.exceptions import ValidationError
+
+        prod, c = _product(self.a), _creation(self.a)
+        apply.apply_to_product(c, prod)
+        with self.assertRaises(ValidationError):
+            apply.apply_to_product(c, prod)
+        self.assertEqual(ProductMedia.objects.filter(product=prod).count(), 1)
+
+    def test_view_applies_and_isolates(self):
+        prod, other = _product(self.a), _product(self.b)
+        c = _creation(self.a)
+        self.client.force_login(self.ua)
+        self.assertEqual(self.client.post(reverse("studio:apply", args=[c.pk]), {"product": other.pk}).status_code, 404)
+        self.assertEqual(self.client.post(reverse("studio:apply", args=[c.pk]), {"product": prod.pk}).status_code, 302)
+        self.assertEqual(ProductMedia.objects.filter(product=prod).count(), 1)
+
+    def test_apply_does_not_touch_orders_or_stock(self):
+        prod = _product(self.a)
+        apply.apply_to_product(_creation(self.a), prod)
+        prod.refresh_from_db()
+        self.assertEqual(prod.stock_available, 5)
+
+
+class BatchTests(StudioBase):
+    def test_multi_upload_redirects_to_batch_then_process_all(self):
+        self.client.force_login(self.ua)
+        r = self.client.post(reverse("studio:upload"), {"photos": [_jpeg(name=f"{i}.jpg") for i in range(3)]})
+        self.assertIn("/studio/lot/", r["Location"])
+        token = StudioAsset.objects.first().batch
+        self.assertEqual(StudioAsset.objects.filter(batch=token).count(), 3)
+        with mock.patch("studio.services.processing._default_provider", return_value=FakeProvider()):
+            self.client.post(reverse("studio:batch_process", args=[token]), {"fmt": "4:5", "background": "white", "cutout": "on"})
+        self.assertEqual(StudioJob.objects.filter(status="done").count(), 3)
+        self.assertEqual(StudioCreation.objects.filter(fmt="4:5").count(), 3)
+        self.assertEqual(self.client.get(reverse("studio:batch", args=[token])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("studio:batch_list", args=[token])).status_code, 200)
+
+    def test_batch_of_other_shop_is_404(self):
+        self.client.force_login(self.ub)
+        self.client.post(reverse("studio:upload"), {"photos": [_jpeg(), _jpeg()]})
+        token = StudioAsset.objects.first().batch
+        self.client.force_login(self.ua)
+        self.assertEqual(self.client.get(reverse("studio:batch", args=[token])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("studio:batch_process", args=[token]), {"fmt": "1:1", "background": "white"}).status_code, 404)
+
+    def test_batch_quota_counts_all_photos(self):
+        cfg = StudioSettings.get()
+        cfg.daily_limit_per_shop = 2
+        cfg.save()
+        self.client.force_login(self.ua)
+        self.client.post(reverse("studio:upload"), {"photos": [_jpeg(), _jpeg(), _jpeg()]})
+        token = StudioAsset.objects.first().batch
+        self.client.post(reverse("studio:batch_process", args=[token]), {"fmt": "1:1", "background": "white"})
+        self.assertEqual(StudioJob.objects.count(), 0)
+
+    def test_keep_with_product_ignore_and_back_is_safe(self):
+        prod = _product(self.a)
+        c1, c2 = _creation(self.a), _creation(self.a)
+        self.client.force_login(self.ua)
+        r = self.client.post(reverse("studio:review", args=[c1.pk]), {"decision": "keep", "product": prod.pk, "back": "https://evil.example/"})
+        self.assertNotIn("evil", r["Location"])
+        c1.refresh_from_db()
+        self.assertIsNotNone(c1.applied_media_id)
+        self.client.post(reverse("studio:review", args=[c2.pk]), {"decision": "ignore"})
+        c2.refresh_from_db()
+        self.assertEqual(c2.review, "ignored")
+        self.client.post(reverse("studio:review", args=[c1.pk]), {"decision": "ignore"})
+        c1.refresh_from_db()
+        self.assertNotEqual(c1.review, "ignored")  # une image appliquee reste gardee
+
+    def test_review_other_shop_is_404(self):
+        other = _creation(self.b)
+        self.client.force_login(self.ua)
+        self.assertEqual(self.client.post(reverse("studio:review", args=[other.pk]), {"decision": "keep"}).status_code, 404)
+
+
+class CleanupTests(StudioBase):
+    def test_retention_rules(self):
+        now = timezone.now()
+        ignored_old = _creation(self.a, review="ignored", reviewed_at=now - timedelta(hours=25))
+        ignored_new = _creation(self.a, review="ignored", reviewed_at=now - timedelta(hours=1))
+        unused_old = _creation(self.a)
+        StudioCreation.objects.filter(pk=unused_old.pk).update(created_at=now - timedelta(days=91))
+        prod = _product(self.a)
+        applied_old = _creation(self.a)
+        apply.apply_to_product(applied_old, prod)
+        StudioCreation.objects.filter(pk=applied_old.pk).update(created_at=now - timedelta(days=400))
+        asset = unused_old.asset
+        failed = StudioJob.objects.create(asset=asset, shop=self.a, status="failed")
+        StudioJob.objects.filter(pk=failed.pk).update(created_at=now - timedelta(hours=30))
+        path = ignored_old.image.path
+        res = cleanup.run(now)
+        self.assertEqual(res, {"ignored": 1, "unused": 1, "failed_jobs": 1})
+        self.assertFalse(StudioCreation.objects.filter(pk__in=[ignored_old.pk, unused_old.pk]).exists())
+        self.assertTrue(StudioCreation.objects.filter(pk__in=[ignored_new.pk, applied_old.pk]).count() == 2)
+        import os
+
+        self.assertFalse(os.path.exists(path))
+        self.assertTrue(StudioAsset.objects.filter(pk=asset.pk).exists())  # originaux toujours gardes
+
+    def test_task_runs(self):
+        from studio.tasks import cleanup as task
+
+        self.assertEqual(task.apply().get(), {"ignored": 0, "unused": 0, "failed_jobs": 0})
+
+
+class StatsAndDownloadTests(StudioBase):
+    def test_indicators(self):
+        asset = self.asset(self.a)
+        StudioJob.objects.create(asset=asset, shop=self.a, status="done", duration_ms=2000)
+        StudioJob.objects.create(asset=asset, shop=self.a, status="failed")
+        _creation(self.a, cutout_ok=False)
+        s = stats.indicators()
+        self.assertEqual((s["active_shops"], s["jobs"], s["failed"], s["fallbacks"], s["avg_seconds"]), (1, 2, 1, 1, 2.0))
+
+    def test_indicators_page_staff_only(self):
+        self.client.force_login(self.ua)
+        self.assertNotEqual(self.client.get(reverse("studio:indicators")).status_code, 200)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("studio:indicators")).status_code, 200)
+
+    def test_download_jpg_and_webp(self):
+        c = _creation(self.a)
+        self.client.force_login(self.ua)
+        r = self.client.get(reverse("studio:file", args=["creation", c.pk]), {"dl": "jpg"})
+        self.assertEqual(r["Content-Type"], "image/jpeg")
+        self.assertIn("attachment", r["Content-Disposition"])
+        self.assertEqual(Image.open(io.BytesIO(r.content)).format, "JPEG")
+        r = self.client.get(reverse("studio:file", args=["creation", c.pk]), {"dl": "webp"})
+        self.assertEqual(Image.open(io.BytesIO(r.content)).format, "WEBP")
+
+    def test_download_isolated(self):
+        other = _creation(self.b)
+        self.client.force_login(self.ua)
+        self.assertEqual(self.client.get(reverse("studio:file", args=["creation", other.pk]), {"dl": "jpg"}).status_code, 404)
+
+
+class FlowTest(StudioBase):
+    """Parcours complet : import -> detourage -> affiche -> appliquer au produit (equivalent client de l'E2E)."""
+
+    def test_import_process_poster_apply(self):
+        prod = _product(self.a, "Sac camel", 25000)
+        self.client.force_login(self.ua)
+        r = self.client.post(reverse("studio:upload"), {"photos": [_jpeg(size=(800, 600))]})
+        asset = StudioAsset.objects.get()
+        self.assertIn(f"/studio/photo/{asset.pk}/", r["Location"])
+        with mock.patch("studio.services.processing._default_provider", return_value=FakeProvider()):
+            self.client.post(reverse("studio:process", args=[asset.pk]), {"fmt": "1:1", "background": "white", "cutout": "on", "shadow": "on"})
+        photo = StudioCreation.objects.get(kind="photo")
+        self.client.post(reverse("studio:poster"), {"template": "new", "creations": [photo.pk], "name": prod.name, "price": "25000"})
+        poster = StudioCreation.objects.get(kind="poster")
+        self.assertEqual(self.client.get(reverse("studio:creation", args=[poster.pk])).status_code, 200)
+        self.client.post(reverse("studio:apply", args=[photo.pk]), {"product": prod.pk, "primary": "on"})
+        self.assertEqual(ProductMedia.objects.filter(product=prod).count(), 1)
+        self.assertTrue(StudioAsset.objects.filter(pk=asset.pk).exists())

@@ -8,7 +8,11 @@
       <h1 class="text-2xl font-bold text-gray-900">HayaStudio</h1>
       <p class="text-gray-500 text-sm">{{ shop_name }}{% if is_staff_mode %} · <a class="underline" href="{% url 'studio:pick' %}">changer de boutique</a>{% endif %}</p>
     </div>
-    <a href="{% url 'studio:brand' %}{{ shop_qs }}" class="text-sm font-semibold text-primary">Charte de la boutique</a>
+    <div class="flex gap-4 text-sm font-semibold text-primary">
+      <a href="{% url 'studio:poster' %}{{ shop_qs }}">Affiches</a>
+      <a href="{% url 'studio:brand' %}{{ shop_qs }}">Charte de la boutique</a>
+      {% if is_staff_mode %}<a href="{% url 'studio:indicators' %}">Indicateurs</a>{% endif %}
+    </div>
   </div>
   {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
 

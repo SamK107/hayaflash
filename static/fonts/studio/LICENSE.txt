@@ -1,0 +1,2 @@
+Polices Poppins (Indian Type Foundry) et Inter (Rasmus Andersson) : SIL Open Font License 1.1 (https://openfontlicense.org).
+Fichiers .ttf convertis depuis les .woff2 deja vendorises dans static/fonts/{poppins,inter}/ pour le rendu des affiches HayaStudio (Pillow).

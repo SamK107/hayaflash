@@ -266,4 +266,4 @@ X_FRAME_OPTIONS = "DENY"
 DATABASE_ROUTERS = ["config.db_router.DefaultRouter"]
 
 STUDIO_ENABLED = False  # les tests studio l'activent via override_settings
-STUDIO_REMBG_MODEL = "isnet-general-use"
+STUDIO_REMBG_MODEL = "silueta"
