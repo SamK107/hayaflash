@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password
 
 from accounts.models import SellerProfile
+from distrib.services.phones import CALLING_CODE_CHOICES, DEFAULT_CALLING_CODE, build_e164
 
 User = get_user_model()
 
@@ -128,3 +129,46 @@ class ChangePasswordForm(forms.Form):
         if self._user:
             self._user.set_password(self.cleaned_data["new_password"])
             self._user.save(update_fields=["password"])
+
+
+class PaymentPhoneForm(forms.Form):
+    """Numero qui recoit les paiements des clientes (SPEC_06 F3.3) : mot de passe exige."""
+
+    calling_code = forms.ChoiceField(
+        label="Indicatif",
+        choices=CALLING_CODE_CHOICES,
+        initial=DEFAULT_CALLING_CODE,
+        widget=forms.Select(attrs={"class": "hf-input"}),
+    )
+    national = forms.CharField(
+        label="Numéro Orange Money",
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(attrs={"class": "hf-input", "inputmode": "tel", "autocomplete": "off"}),
+    )
+    current_password = forms.CharField(
+        label="Ton mot de passe HayaFlash",
+        widget=forms.PasswordInput(attrs={"class": "hf-input", "autocomplete": "current-password"}),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._user = user
+
+    def clean_current_password(self):
+        pwd = self.cleaned_data["current_password"]
+        if self._user is None or not check_password(pwd, self._user.password):
+            raise forms.ValidationError("Mot de passe actuel incorrect.")
+        return pwd
+
+    def clean(self):
+        cleaned = super().clean()
+        national = (cleaned.get("national") or "").strip()
+        cleaned["phone"] = ""
+        if national:
+            phone, error = build_e164(cleaned.get("calling_code"), national)
+            if phone is None:
+                self.add_error("national", error)
+            else:
+                cleaned["phone"] = phone
+        return cleaned

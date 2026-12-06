@@ -11,7 +11,7 @@
         <span class="px-2.5 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full uppercase">Réservé à l'équipe</span>
     </div>
     <p class="text-sm text-gray-500 mb-5">
-        {% if wa_url %}<a href="{{ wa_url }}" target="_blank" rel="noopener" class="text-green-600 hover:underline">{{ seller.user.phone }}</a>{% else %}—{% endif %}
+        {% if seller.is_house_shop %}{{ seller.user.phone }} · Boutique maison{% elif wa_url %}<a href="{{ wa_url }}" target="_blank" rel="noopener" class="text-green-600 hover:underline">{{ seller.user.phone }}</a>{% else %}—{% endif %}
         · Plan {{ plan|upper }} · inscrite le {{ seller.created_at|date:"d/m/Y" }}
     </p>
 

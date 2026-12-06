@@ -5,11 +5,14 @@ from datetime import timedelta
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, OuterRef, Subquery
 from django.utils import timezone
 from django.template.response import TemplateResponse
 from django.utils.html import format_html
 
+from accounts.services.login_phone import change_login_phone
+from accounts.services.payment_number import record_payment_phone_change
 from accounts.services.suspension import SuspensionError, reactivate_shop, suspend_shop
 from core.services.client_ip import get_client_ip
 
@@ -30,7 +33,7 @@ class SellerProfileInline(admin.StackedInline):
     extra = 0
     can_delete = False
     max_num = 1
-    readonly_fields = ("is_active",)
+    readonly_fields = ("is_active", "payment_phone", "payment_phone_changed_at")
 
     def get_formset(self, request, obj=None, **kwargs):
         kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}
@@ -57,6 +60,43 @@ class UserAdmin(DjangoUserAdmin):
     readonly_fields = ("date_joined", "updated_at")
 
     inlines = [SellerProfileInline]
+    actions = ["change_phone"]
+
+    @admin.action(description="Changer le numéro de connexion (identité vérifiée)", permissions=["change"])
+    def change_phone(self, request, queryset):
+        """SPEC_06 F3.4 : un seul compte, motif obligatoire, journal d'audit. Aucun envoi."""
+        if queryset.count() != 1:
+            messages.error(request, "Sélectionnez un seul compte.")
+            return None
+        user = queryset.first()
+        error = ""
+        if request.POST.get("apply"):
+            ip = get_client_ip(request)
+            try:
+                warnings = change_login_phone(
+                    user,
+                    request.POST.get("new_phone", ""),
+                    actor=request.user,
+                    reason=request.POST.get("reason", ""),
+                    ip=None if ip in ("", "unknown") else ip,
+                )
+            except (ValidationError, PermissionDenied) as exc:
+                error = " ".join(getattr(exc, "messages", [str(exc)]))
+            else:
+                messages.success(request, "[OK] Numéro de connexion modifié.")
+                for warning in warnings:
+                    messages.warning(request, warning)
+                return None
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": "Changer le numéro de connexion",
+            "target": user,
+            "error": error,
+            "new_phone": request.POST.get("new_phone", ""),
+            "reason": request.POST.get("reason", ""),
+        }
+        return TemplateResponse(request, "admin/accounts/user/change_phone_form.html", context)
 
     fieldsets = (
         (None, {"fields": ("phone", "password")}),
@@ -184,11 +224,26 @@ _action_reactivate = _suspension_action(active=True)
 
 @admin.register(SellerProfile)
 class SellerProfileAdmin(admin.ModelAdmin):
-    list_display  = ("seller_code", "user", "business_name", "current_plan", "is_active", "trust_level", "reports_count", "assisted_entry")
-    list_filter   = ("is_active", "trust_level")
+    list_display  = ("seller_code", "user", "business_name", "current_plan", "is_active", "is_house_shop", "trust_level", "payment_phone_info", "reports_count", "assisted_entry")
+    list_filter   = ("is_active", "is_house_shop", "trust_level")
     search_fields = ("seller_code", "business_name", "user__phone", "user__display_name")
     actions = [_action_free, _action_medium, _action_pro, _action_suspend, _action_reactivate]
-    readonly_fields = ("is_active",)
+    readonly_fields = ("is_active", "payment_phone_changed_at")
+
+    def save_model(self, request, obj, form, change):
+        """SPEC_06 F3.3 : un numéro de paiement modifié ici est daté et tracé."""
+        old = ""
+        if change and "payment_phone" in form.changed_data:
+            old = SellerProfile.objects.filter(pk=obj.pk).values_list("payment_phone", flat=True).first() or ""
+        super().save_model(request, obj, form, change)
+        if "payment_phone" in form.changed_data and old != obj.payment_phone:
+            record_payment_phone_change(obj, old, actor=request.user)
+
+    @admin.display(description="Numéro de paiement", ordering="payment_phone_changed_at")
+    def payment_phone_info(self, obj):
+        if obj.payment_phone_changed_at:
+            return f"modifié le {timezone.localtime(obj.payment_phone_changed_at):%d/%m/%Y %H:%M}"
+        return "—"
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         kwargs["help_texts"] = {"is_active": SHOP_ACTIVE_HELP}

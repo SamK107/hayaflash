@@ -4,6 +4,7 @@ import logging
 
 from django.utils import timezone
 
+from accounts.services.house_shops import is_house_destination
 from core.services.rate_limit import phone_fingerprint
 from notifications.models import Notification
 
@@ -22,6 +23,11 @@ def send_notification(
         channel=channel,
         message=message,
     )
+    if is_house_destination(recipient_phone):  # SPEC_06 R-M1 : rien n'est envoye
+        notif.status = Notification.Status.FAILED
+        notif.error_message = "Boutique maison : aucun envoi."
+        notif.save(update_fields=["status", "error_message", "updated_at"])
+        return notif
     success = False
     try:
         if channel == Notification.Channel.SMS:

@@ -46,3 +46,52 @@ def payment_number_for(seller, product_ids: Iterable[int] = ()) -> PaymentNumber
     if seller.is_house_shop:
         return NONE
     return PaymentNumber(seller.user.phone or "", LOGIN)
+
+
+# ── Modification (SPEC_06 F3.3) ──────────────────────────────────────────────
+
+CHANGE_ACTION = "shop.payment_phone_changed"
+
+
+def mask_phone(phone: str | None) -> str:
+    """Numero partiellement masque pour le journal d'audit : ``+223******33``."""
+    value = phone or ""
+    if len(value) <= 6:
+        return "*" * len(value)
+    return f"{value[:4]}{'*' * (len(value) - 6)}{value[-2:]}"
+
+
+def record_payment_phone_change(seller, old: str, *, actor, request=None) -> None:
+    """Date la modification et la trace (numeros masques)."""
+    from django.utils import timezone
+
+    from core.models import audit
+
+    seller.payment_phone_changed_at = timezone.now()
+    seller.save(update_fields=["payment_phone", "payment_phone_changed_at", "updated_at"])
+    audit(
+        CHANGE_ACTION,
+        entity_type="SellerProfile",
+        entity_id=seller.pk,
+        actor=actor,
+        request=request,
+        old=mask_phone(old),
+        new=mask_phone(seller.payment_phone),
+    )
+
+
+def set_payment_phone(seller, phone: str, *, actor, request=None) -> bool:
+    """Enregistre le numero (``""`` = retrait). False si rien ne change.
+
+    La saisie est deja validee et normalisee par l'appelant ; les commandes passees
+    gardent leur numero fige.
+    """
+    from django.db import transaction
+
+    old = seller.payment_phone
+    if phone == old:
+        return False
+    with transaction.atomic():
+        seller.payment_phone = phone
+        record_payment_phone_change(seller, old, actor=actor, request=request)
+    return True

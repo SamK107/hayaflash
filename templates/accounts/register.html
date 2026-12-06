@@ -103,6 +103,23 @@
           >
         </div>
 
+        {% if payment_phone_ui %}
+        <!-- Numéro de paiement distinct (facultatif) -->
+        <div x-data="{ other: {{ form_data.other_payment_phone|yesno:'true,false' }} }">
+          <label class="flex items-start gap-2 text-sm text-gray-700">
+            <input type="checkbox" name="other_payment_phone" value="1" x-model="other" {% if form_data.other_payment_phone %}checked{% endif %} class="mt-1 w-4 h-4 shrink-0">
+            <span>Mes clientes paient sur un autre numéro Orange Money</span>
+          </label>
+          <div x-show="other" class="mt-2 space-y-2">
+            {% include "accounts/_payment_phone_notice.html" %}
+            <select name="payment_calling_code" aria-label="Indicatif du numéro de paiement" class="w-full px-4 py-3 border border-gray-200 rounded-xl text-base bg-white">
+              {% for code, label in calling_codes %}<option value="{{ code }}"{% if code == form_data.payment_calling_code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <input type="tel" name="payment_national" value="{{ form_data.payment_national }}" placeholder="70 00 00 00" aria-label="Numéro Orange Money" class="w-full px-4 py-3.5 border border-gray-200 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-primary bg-white">
+          </div>
+        </div>
+        {% endif %}
+
         <!-- Code partenaire (facultatif, pre-rempli depuis le lien du partenaire) -->
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-1.5">

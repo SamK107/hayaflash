@@ -19,7 +19,14 @@ def _settings_view(request, *args, **kwargs):
     return seller_settings(request, *args, **kwargs)
 
 
+def _payment_phone_view(request, *args, **kwargs):
+    from accounts.views import seller_payment_phone
+
+    return seller_payment_phone(request, *args, **kwargs)
+
+
 urlpatterns = [
+    path("numero-paiement/", _payment_phone_view, name="seller_payment_phone"),
     path("profil/", _profile_view, name="seller_profile"),
     path("parametres/", _settings_view, name="seller_settings"),
 ]

@@ -14,6 +14,7 @@
     <div>
       <p class="text-sm text-gray-700">La vente est dans le tableau de bord de la vendeuse. Elle vérifie, modifie si nécessaire, puis partage avec <strong>son</strong> bouton WhatsApp ou le QR code pendant son live.</p>
       <div class="flex flex-wrap gap-2 mt-3">
+        {% if seller.is_house_shop %}<span class="px-4 py-2 rounded-xl bg-gray-100 text-sm font-semibold text-gray-600">Boutique maison : aucun message</span>{% endif %}
         {% if wa_url %}<a href="{{ wa_url }}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold">Prévenir la vendeuse sur WhatsApp</a>{% endif %}
         <a href="{{ public_url }}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700">Voir la page clientes</a>
       </div>

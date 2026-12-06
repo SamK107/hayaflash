@@ -14,7 +14,7 @@ from accounts.services.payment_number import payment_number_for
 from core.countries import validate_international
 from distrib.services.phones import build_e164
 from distrib.tests_models import make_seller
-from orders.testing_confirmation import make_distrib_product, make_sale, place_order
+from orders.testing_confirmation import make_distrib_product, make_sale
 
 
 class PaymentNumberRuleTests(TestCase):

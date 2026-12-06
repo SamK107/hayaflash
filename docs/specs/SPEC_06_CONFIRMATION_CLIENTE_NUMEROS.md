@@ -104,6 +104,9 @@ Permettre à l'équipe de créer des boutiques réelles (vrais produits, vraies 
 ### F2.3 Numéros fictifs
 - Utilisables **uniquement** si l'audit A1 confirme qu'une boutique affiliée n'expose jamais son numéro.
 - Plage réservée **qui ne peut pas correspondre à un numéro réel** mais passe la validation existante (indicatif choisi à la saisie, numéro normalisé). Claude Code propose la plage après lecture du validateur ; elle est documentée dans le code (constante) et dans cette spec.
+
+**Plage retenue (phase 1, audit A1 concluant)** : `+223 01 00 00 00` à `+223 01 00 99 99`, constante `HOUSE_PHONE_PREFIX` dans `accounts/services/house_shops.py`. Un numéro national malien compte 8 chiffres et ne commence pas par 0 (à confirmer par le mainteneur sur le plan de numérotation officiel). La plage commence par « 01 » parce que le formulaire d'invitation du grossiste refuse une saisie débutant par « 00 ». Connexion : saisir le numéro complet avec `+223` (sans indicatif, le 0 initial est retiré par le formulaire).
+
 - **R-M1.** Aucun SMS, WhatsApp ou notification n'est jamais envoyé vers un numéro de boutique maison, même si `SMS_NOTIFICATIONS_ENABLED` devient vrai (garde explicite + test).
 - **R-M2.** Les numéros fictifs sont pré-enregistrés par le grossiste dans sa liste de revendeuses Distrib (vérification existante à la création de boutique).
 - **R-M3.** Abonnement des boutiques maison : plan attribué par l'admin, aucun paiement Orange Money déclenché.

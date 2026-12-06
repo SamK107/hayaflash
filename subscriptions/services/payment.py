@@ -122,6 +122,10 @@ def create_orange_payment(
 
     from subscriptions.services.plans import plan_has_feature
 
+    if seller.is_house_shop:  # SPEC_06 R-M3
+        raise PaymentNotAllowed(
+            "Boutique maison : le plan est attribué par l'équipe HayaFlash, aucun paiement Orange Money."
+        )
     if not plan_has_feature(plan, "paid_subscription"):
         raise ValueError(f"Plan invalide : {plan}")
     if not is_plan_active(plan):

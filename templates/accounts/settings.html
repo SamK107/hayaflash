@@ -103,6 +103,8 @@
       {% endif %}
     </div>
 
+    {% if payment_phone_ui %}{% include "accounts/_payment_phone_link.html" %}{% endif %}
+
     {# ── Informations du compte ── #}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
       <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">Informations du compte</p>
@@ -161,6 +163,12 @@
     </div>
 
     {# ── Sécurité : changer mot de passe ── #}
+    {% if profile.is_house_shop %}
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+      <p class="font-semibold text-gray-900">Mot de passe</p>
+      <p class="text-sm text-gray-500 mt-1">Le mot de passe de cette boutique est géré par l'équipe HayaFlash.</p>
+    </div>
+    {% else %}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5"
          x-data="{ open: {{ pwd_form.errors|yesno:'true,false' }} }">
 
@@ -217,6 +225,8 @@
         </form>
       </div>
     </div>
+
+    {% endif %}
 
     {# ── Danger zone ── #}
     <div class="bg-white rounded-2xl border border-red-100 shadow-sm p-5"
