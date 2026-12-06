@@ -157,7 +157,8 @@ class SuspendedExemptionsTests(SuspendedFixture):
     def test_allowlist_names_exist_and_exclude_seller_writes(self) -> None:
         from accounts.middleware import WRITE_ALLOWED_NAMESPACES, WRITE_ALLOWED_VIEWS
 
-        args = {"flash_sale_interest": ["x"], "shop_report": ["x"], "partner_doc_accept": ["x"]}
+        args = {"flash_sale_interest": ["x"], "shop_report": ["x"], "partner_doc_accept": ["x"],
+                "order_confirmation_confirm": ["x"], "order_confirmation_decline": ["x"]}
         for name in WRITE_ALLOWED_VIEWS:
             with self.subTest(name=name):
                 reverse(name, args=args.get(name, []))

@@ -13,12 +13,15 @@ import re
 MASK = "***"
 # Le jeton va jusqu'au prochain « / », espace, « ? », « # » ou guillemet.
 PRIVATE_TOKEN_RE = re.compile(r"(/partenaires/d/)[^/\s?#\"']+")
+# SPEC_06 : lien de confirmation /c/<jeton>/. Longueur minimale pour ne pas toucher d'autres chemins.
+CONFIRMATION_TOKEN_RE = re.compile(r"(/c/)[A-Za-z0-9_-]{32,}")
 
 
 def mask_private_tokens(value):
     """Remplace le jeton par `***` dans une chaîne ; toute autre valeur est rendue telle quelle."""
     if isinstance(value, str):
-        return PRIVATE_TOKEN_RE.sub(r"\g<1>" + MASK, value)
+        value = PRIVATE_TOKEN_RE.sub(r"\g<1>" + MASK, value)
+        return CONFIRMATION_TOKEN_RE.sub(r"\g<1>" + MASK, value)
     return value
 
 

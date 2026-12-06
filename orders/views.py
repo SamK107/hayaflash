@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from accounts.access import redirect_without_seller_profile
 from accounts.models import SellerProfile
+from orders.services.client_confirmation import confirmation_enabled
 from orders.services.client_order import resolve_client_order_page
 from orders.services.dashboard import (
     advance_order_status,
@@ -35,6 +36,7 @@ PARTIAL_MIN_INTERVAL_SECONDS = 3.0
 def client_order_page(request):
     """Public quick-order page."""
     context = resolve_client_order_page(request)
+    context["client_confirmation_enabled"] = confirmation_enabled()
     return render(request, "orders/client_order.html", context)
 
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from rest_framework import status
 from rest_framework.decorators import (
     api_view,
@@ -12,6 +13,7 @@ from rest_framework.response import Response
 
 from delivery.services.delivery import delivery_public_snapshot
 from orders.models import Order
+from orders.services.client_confirmation import confirmation_enabled
 from orders.services.client_order import OrderRateLimited, submit_public_order_api
 from analytics.services.public_pages import build_referral_loop_context
 
@@ -89,5 +91,10 @@ def api_v1_orders_create(request) -> Response:
         referral=referral,
         created_new=created_new,
     )
+    # SPEC_06 : lien de confirmation, seulement quand la fonction est active.
+    if confirmation_enabled() and order.client_confirmation_token:
+        response_body["confirmation_url"] = request.build_absolute_uri(
+            reverse("order_confirmation", args=[order.client_confirmation_token])
+        )
     http_status = status.HTTP_201_CREATED if created_new else status.HTTP_200_OK
     return Response(response_body, status=http_status)

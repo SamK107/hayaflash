@@ -139,6 +139,11 @@ def shop_report_ip_limited(request: HttpRequest) -> bool:
     return _limited(f"shopreport:ip:{get_client_ip(request)}", "RATELIMIT_SHOP_REPORT_IP")
 
 
+def confirmation_ip_limited(request: HttpRequest) -> bool:
+    """Limite par IP sur la page et les actions de confirmation /c/<jeton>/ (SPEC_06)."""
+    return _limited(f"confirmation:ip:{get_client_ip(request)}", "RATELIMIT_CONFIRMATION_IP")
+
+
 def login_ip_limited(request: HttpRequest) -> bool:
     return _limited(f"login:ip:{get_client_ip(request)}", "RATELIMIT_LOGIN_IP")
 

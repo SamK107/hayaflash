@@ -11,6 +11,8 @@ import logging
 import os
 import re
 
+from core.logging_mask import mask_private_tokens
+
 REDACTED_PHONE = "[telephone]"
 REDACTED_EMAIL = "[email]"
 
@@ -29,7 +31,8 @@ _SKIP_KEYS = frozenset(
 
 
 def scrub_text(value: str) -> str:
-    """Masque e-mails et numeros de telephone dans une chaine."""
+    """Masque jetons des liens prives, e-mails et numeros de telephone dans une chaine."""
+    value = mask_private_tokens(value)
     value = _EMAIL_RE.sub(REDACTED_EMAIL, value)
     value = _INTL_PHONE_RE.sub(REDACTED_PHONE, value)
     return _NATIONAL_PHONE_RE.sub(REDACTED_PHONE, value)
