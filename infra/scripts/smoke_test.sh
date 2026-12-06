@@ -7,6 +7,11 @@
 # SMOKE_HOST : optionnel, valeur de l'en-tete Host (le domaine public) quand on
 #   teste par 127.0.0.1 : sinon Django refuse le Host (ALLOWED_HOSTS).
 #
+# SMOKE_PUBLIC_URL : optionnel, URL publique (ex. https://staging.hayaflash.com). Sans lui,
+#   la sonde /media/ passe par BASE_URL et ne voit PAS une regle /media/ du Nginx de l'hote.
+# SMOKE_MEDIA_PAGE : page publique d'ou tirer la premiere image (defaut /ventes/).
+# SMOKE_REQUIRE_MEDIA=1 : echec (et non avertissement) si la page n'affiche aucune image.
+#
 # Une URL n'est OK que si le serveur repond en 2xx : une redirection, une
 # erreur client ou serveur, ou une connexion impossible est un ECHEC (F-35).
 set -e
@@ -50,6 +55,59 @@ check() {
   PASS=$((PASS+1))
 }
 
+# Sonde /media/ (F-169). Le 06/12/2026, toutes les images de staging repondaient 404 par le
+# domaine public alors que la pile (port 8020) les servait en 200 : une regle `location /media/`
+# du vhost HestiaCP de l'hote interceptait la requete. Aucune autre sonde ne lit un fichier du
+# volume des medias. On prend la premiere image d'une page publique et on la demande par le
+# chemin que prend un visiteur : 200 ET un type image/* sont exiges.
+check_media() {
+  local page="${SMOKE_MEDIA_PAGE:-/ventes/}" tmp code out ctype path url
+  tmp=$(mktemp)
+  code=$(curl -s -o "$tmp" -w "%{http_code}" --max-time 15 \
+    "${CURL_ARGS[@]}" "$BASE$page" 2>/dev/null) || true
+  if ! [[ "$code" =~ ^2[0-9][0-9]$ ]]; then
+    echo "FAIL [Image /media/] — page source $BASE$page inaccessible (HTTP ${code:-000})"
+    FAIL=$((FAIL+1))
+    rm -f "$tmp"
+    return
+  fi
+  # Images uniquement, hors notes vocales (404 voulu : prod.conf).
+  path=$(grep -oiE '/media/[^"'"'"' )?<>]+\.(jpe?g|png|webp|gif)' "$tmp" \
+    | grep -v '^/media/delivery/audio/' | head -n 1) || true
+  rm -f "$tmp"
+  if [ -z "$path" ]; then
+    if [ "${SMOKE_REQUIRE_MEDIA:-0}" = "1" ]; then
+      echo "FAIL [Image /media/] — aucune image /media/ sur $page (SMOKE_REQUIRE_MEDIA=1)"
+      FAIL=$((FAIL+1))
+    else
+      echo "WARN [Image /media/] — aucune image /media/ sur $page : sonde non exercee"
+    fi
+    return
+  fi
+  if [ -n "${SMOKE_PUBLIC_URL:-}" ]; then
+    # Chemin du visiteur : pas d'en-tetes forces, on traverse le Nginx de l'hote.
+    url="${SMOKE_PUBLIC_URL%/}$path"
+    out=$(curl -s -o /dev/null -w "%{http_code} %{content_type}" --max-time 15 "$url" 2>/dev/null) || true
+  else
+    url="$BASE$path"
+    out=$(curl -s -o /dev/null -w "%{http_code} %{content_type}" --max-time 15 \
+      "${CURL_ARGS[@]}" "$url" 2>/dev/null) || true
+    echo "NOTE [Image /media/] — SMOKE_PUBLIC_URL non defini : le Nginx de l'hote n'est pas couvert"
+  fi
+  code="${out%% *}"
+  ctype="${out#* }"
+  if [ "$code" != "200" ]; then
+    echo "FAIL [Image /media/] — HTTP ${code:-000} (200 attendu) sur $url"
+    FAIL=$((FAIL+1))
+  elif ! [[ "$ctype" =~ ^image/ ]]; then
+    echo "FAIL [Image /media/] — HTTP 200 mais type '$ctype' (image/* attendu) sur $url"
+    FAIL=$((FAIL+1))
+  else
+    echo "OK   [Image /media/] — HTTP 200 $ctype"
+    PASS=$((PASS+1))
+  fi
+}
+
 echo "=== HayaFlash Smoke Test : $BASE ==="
 
 # /health/ : DB + cache (503 « degraded » si l'un tombe) — GOVERNANCE_SECURITE.md cat. 2 (F-52)
@@ -59,6 +117,7 @@ check "Page login"          "$BASE/login/"          "Se connecter"
 check "Page ventes publiq." "$BASE/ventes/"         ""
 check "API flash-sales"     "$BASE/api/v1/flash-sales/" ""
 check "Manifest PWA"        "$BASE/static/manifest.json" "HayaFlash"
+check_media
 
 echo ""
 echo "=== Résultat : $PASS OK / $FAIL FAIL ==="
