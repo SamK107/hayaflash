@@ -73,3 +73,42 @@ Un seul fichier commun : `templates/analytics/flash_sale_public.html`.
 ## Étape 1 : exécution parallèle (lancée le 06/12)
 
 Un sous-agent par chantier. A est en phase 1 : il ne touche ni au fichier commun ni aux fichiers réservés à B.
+
+## Étape 2 : fusions (06/12)
+
+| Étape | Résultat |
+|---|---|
+| Fusion de B dans `main` (`6ab12c2`) | suite complète : 2593 réussis, 9 ignorés, 1 xfail, couverture 97 % (36316 instructions, 1214 manquantes) |
+| Rebase de A sur `main`, phase 2 de A (`90e8c2d`) | tiroir de commande + numéro de paiement sous « Commander » ; 22 tests ciblés verts, ruff vert |
+| Suite complète de la branche A | 2695 réussis, 1 échec (sous-test `core/tests_smoke_script.py::test_health_endpoint_is_checked`, délai du sous-processus dépassé pendant une exécution de 7 h 15 ; relancé seul : 8 réussis, deux fois), couverture 97 % (37872 / 1223 manquantes) |
+| Fusion de A dans `main` (`a78e528`) | suite finale : voir récapitulatif |
+
+## Décision du mainteneur : le numéro de connexion n'est jamais affiché
+
+Écart assumé avec SPEC_06 F3.2 règle 3 : le numéro de connexion n'est jamais montré aux clientes, ni sous « Commander » ni sur la page de confirmation `/c/<jeton>/`. Une boutique indépendante n'affiche un numéro que si elle a saisi `payment_phone`. Mise en œuvre sous « Commander » : `analytics/services/public_pages.py` (clé `payment_phone` par produit) et `templates/analytics/flash_sale_public.html` ; tests : `analytics/tests_paiement_boutique.py`.
+
+Corrigé le 07/12 (voir « reste à faire », ligne 1) : le numéro de connexion n'est ni affiché ni enregistré sur la commande.
+
+## Reste à faire avant la production
+
+| # | Point | Nature |
+|---|---|---|
+| 1 | ✅ **Fait (07/12, `5e6cd37`, branche `task/numero-connexion`)** : `payment_number_for` ne retourne plus jamais le numéro de connexion (`accounts/services/payment_number.py`) ; sans numéro de paiement, rien n'est figé sur la commande et la page `/c/<jeton>/` (`templates/orders/confirmation.html`) comme le message de demande (`notifications/services/whatsapp.py`) affichent « La boutique te contactera pour le paiement. ». Preuve : `orders/tests_numero_connexion.py` (le numéro n'apparaît sous aucune écriture ni sur la page ni dans le message), `accounts/tests_payment_number.py` | code + test |
+| 2 | ✅ **Fait (07/12, `5e6cd37`)** : bandeau « Ajoute le numéro où tes clientes te paient » sur `/seller/` (`templates/seller/home.html`, contexte `payment_phone_banner` dans `core/views.py`), lien vers `/seller/numero-paiement/` ; masqué si numéro renseigné, boutique maison, boutique suspendue ou drapeau coupé. Preuve : `orders/tests_numero_connexion.py::PaymentPhoneBannerTests` (4 cas) | code + test |
+| 3 | Valider la plage de numéros fictifs `+223 01 00 00 00` à `+223 01 00 99 99` (plan de numérotation du Mali non vérifié à la source officielle) | vérification |
+| 4 | Arbitrer le stock des variantes (`ProductVariant.stock` n'est pas décrémenté par les commandes : une couleur épuisée peut être annoncée par le fil de vente) | décision |
+| 5 | Fil de vente : essai sur vrais téléphones iOS et Android, `collectstatic` réel ; le fil se superpose au contenu sur mobile (les touchers passent à travers) | recette |
+| 6 | Nginx de l'hôte : voir le récapitulatif (aucune application avant décision du mainteneur ; non requis pour le staging) | maintenance, mainteneur |
+| 7 | Test instable `core/tests_smoke_script.py` (fichier fixe `/tmp/hf_smoke_body`, délai de sous-processus) | à corriger séparément |
+| 8 | Éléments d'administration de A visibles sans drapeau ; l'écran vendeur du numéro de paiement seulement avec drapeau ; `payment_phone_snapshot` écrit même drapeau faux | à connaître |
+| 9 | Rien n'a été testé sur PostgreSQL ni dans un navigateur pour les nouvelles pages `/c/<jeton>/` et `/seller/numero-paiement/` | recette staging |
+
+## Correctif du 07/12 (numéro de connexion et bandeau)
+
+| Contrôle | Résultat |
+|---|---|
+| Tests ciblés (`accounts orders notifications analytics`) | 552 réussis, 3 ignorés, 1 xfail |
+| Ruff (`--select E,F,W --ignore E501`) | vert |
+| Suite complète (branche `task/numero-connexion`, arbre identique à `main` après avance rapide) | **2701 réussis, 9 ignorés, 1 xfail, 0 échec ; couverture 97 % (37941 instructions, 1222 manquantes)** |
+
+Effet sur la recette staging : une boutique indépendante sans numéro de paiement affiche « La boutique te contactera pour le paiement. » sur `/c/<jeton>/` et dans le message ; avec un numéro de paiement, seul ce numéro apparaît.
