@@ -3,6 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -26,6 +27,12 @@ class GuardedOrderManager(models.Manager):
 
 class Order(models.Model):
     """Legacy ``product`` / ``buyer`` rows may coexist with service-layer fields."""
+
+    class ClientConfirmation(models.TextChoices):
+        AWAITING = "awaiting", "En attente"
+        CONFIRMED = "confirmed", "Confirmée par la cliente"
+        DECLINED = "declined", "Annulée par la cliente"
+        EXPIRED = "expired", "Délai dépassé"
 
     product = models.ForeignKey(
         "products.Product",
@@ -68,6 +75,33 @@ class Order(models.Model):
         decimal_places=0,  # FCFA : unités entières, jamais de centimes
         default=Decimal("0"),
     )
+    # Confirmation par la cliente (SPEC_06 F1) : axe independant de ``status``.
+    # Vide = aucune demande (commande anterieure, ou fonction coupee).
+    client_confirmation = models.CharField(
+        max_length=10,
+        choices=ClientConfirmation.choices,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="Confirmation cliente",
+    )
+    client_confirmation_token = models.CharField(
+        max_length=64, unique=True, null=True, blank=True, editable=False
+    )
+    client_confirmed_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Confirmée par la cliente le"
+    )
+    client_confirmation_deadline = models.DateTimeField(
+        null=True, blank=True, verbose_name="Échéance de confirmation"
+    )
+    payment_phone_snapshot = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="Numéro de paiement figé",
+        help_text="Numéro qui reçoit le paiement, tel qu'il était à la commande.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -76,6 +110,12 @@ class Order(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["client_confirmation", "client_confirmation_deadline"],
+                name="order_confirm_deadline_idx",
+            )
+        ]
 
     def __str__(self) -> str:
         if self.flash_sale_id:
@@ -169,3 +209,30 @@ class PhoneUnblock(models.Model):
     def __str__(self) -> str:
         scope = f"boutique {self.seller_id}" if self.seller_id else "global"
         return f"Déblocage {self.phone_key} ({scope})"
+
+
+class ClientConfirmationSettings(models.Model):
+    """Reglage unique : delai laisse a la cliente pour confirmer (SPEC_06 D2)."""
+
+    SINGLETON_PK = 1
+    DEFAULT_DELAY_MINUTES = 120
+
+    delay_minutes = models.PositiveIntegerField(
+        default=DEFAULT_DELAY_MINUTES,
+        validators=[MinValueValidator(5), MaxValueValidator(2880)],
+        verbose_name="Délai de confirmation (minutes)",
+        help_text="S'applique aux nouvelles commandes. De 5 minutes à 48 heures.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Réglage de la confirmation cliente"
+        verbose_name_plural = "Réglage de la confirmation cliente"
+
+    def __str__(self) -> str:
+        return f"Délai de confirmation : {self.delay_minutes} min"
+
+    def save(self, *args, **kwargs):
+        self.pk = self.SINGLETON_PK
+        kwargs.pop("force_insert", None)
+        super().save(*args, **kwargs)
