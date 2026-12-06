@@ -323,6 +323,7 @@ Hestia a déjà réintroduit ce bloc (`docs/RUNBOOK_JOUR_J.md:303`) : une correc
 - L'adresse d'une image affichée sur une page de vente de staging répond 200 avec un type `image/…`.
 - `https://staging.hayaflash.com/health/`, `https://hayaflash.com/health/`, `https://symain.africa` et `https://services.symain.africa` répondent 200.
 - Si l'image répond encore 404 alors que le bloc est supprimé : le fichier manque dans le volume des médias de staging (autre sujet).
+- Sonde automatique (F-169) : `infra/scripts/smoke_test.sh` demande la première image de `/ventes/`. Pour traverser le Nginx de l'hôte, la lancer avec l'URL publique : `SMOKE_PUBLIC_URL=https://staging.hayaflash.com SMOKE_HOST=staging.hayaflash.com bash infra/scripts/smoke_test.sh http://127.0.0.1:8020`. Sans `SMOKE_PUBLIC_URL`, la sonde passe par la pile et affiche « NOTE … l'hôte n'est pas couvert ». `SMOKE_REQUIRE_MEDIA=1` rend l'absence d'image fatale. Tests : `core/tests_smoke_script.py::SmokeMediaProbeTests`.
 
 ### 7.4 Retour arrière
 
