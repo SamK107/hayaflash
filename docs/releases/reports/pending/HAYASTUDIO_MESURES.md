@@ -85,9 +85,12 @@ Résultat sur les 28 photos (classement visuel fait par Claude, à confirmer par
 
 | Classement visuel | Nombre | Signalées |
 |---|---|---|
-| Ratées | 6 | 5 (non signalée : `Habit4`, accessoires gardés avec le vêtement, en un seul bloc net) |
+| Ratées | 6 | 6 |
 | Discutables | 4 | 1 (`Sac2`) |
 | Bonnes | 18 | 0 |
+
+**Correction du 07/12** : un premier relevé donnait 5 sur 6, car il mesurait des masques réduits à 512 px. Le tableau ci-dessus est relevé sur les détourages
+en pleine résolution de travail (2 000 px), comme dans l'application ; `Habit4` y est signalée (2 morceaux).
 
 **Limites** : le seuil a été réglé **sur ces mêmes 28 photos** (marge étroite : 0,16 au plus pour les bonnes, 0,21 au moins pour les floues) ;
 il doit être revérifié sur d'autres photos. Un détourage faux mais net (mauvais objet gardé) n'est pas détecté.
