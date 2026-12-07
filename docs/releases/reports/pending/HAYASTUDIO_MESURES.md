@@ -72,3 +72,22 @@ Dans tous ces cas le repli (garder l'original) ne se déclenche pas car l'alpha 
 2. **u2netp** reste possible en repli si la RAM du conteneur 1 Go posait problème (pic 0,78 Go) ; gain de temps sans intérêt (silueta déjà rapide).
 3. À ajouter au guide de prise de vue (SPEC_07 A3) : un seul produit dans le cadre, fond uni ou peu chargé, pas d'objets autour. À afficher aussi dans HayaStudio quand l'alpha détecté est très faible ou très fragmenté (amélioration possible, non faite).
 4. Prochaine mesure utile : dans le conteneur `worker-studio` du staging (limite 1 Go), après accord et après le déploiement de SPEC_06.
+
+
+---
+
+# Avertissement de détourage douteux (07/12/2026)
+
+Règle (`studio/services/quality.py`) : **au moins 2 morceaux** d'au moins 3 % de la surface, **ou plus de 18 % de pixels semi-transparents**, sur le masque
+réduit à 128 px (environ 20 ms par image). Avertissement seul : rien n'est bloqué, l'image n'est pas remplacée.
+
+Résultat sur les 28 photos (classement visuel fait par Claude, à confirmer par Alex) :
+
+| Classement visuel | Nombre | Signalées |
+|---|---|---|
+| Ratées | 6 | 5 (non signalée : `Habit4`, accessoires gardés avec le vêtement, en un seul bloc net) |
+| Discutables | 4 | 1 (`Sac2`) |
+| Bonnes | 18 | 0 |
+
+**Limites** : le seuil a été réglé **sur ces mêmes 28 photos** (marge étroite : 0,16 au plus pour les bonnes, 0,21 au moins pour les floues) ;
+il doit être revérifié sur d'autres photos. Un détourage faux mais net (mauvais objet gardé) n'est pas détecté.

@@ -16,6 +16,7 @@
   </div>
   {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
 
+  {% include "studio/_guide.html" %}
   <form method="post" action="{% url 'studio:upload' %}" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 mb-6">
     {% csrf_token %}
     {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}

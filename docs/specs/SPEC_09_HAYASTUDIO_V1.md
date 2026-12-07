@@ -155,3 +155,11 @@ en test Django (`FlowTest`).
    vérifier que `/_protected_media/` couvre `studio/` (même mécanisme que l'audio de livraison).
 5. `docker compose --profile studio up -d worker-studio` ; surveiller `docker stats`, `free -h`, swap pendant 48 h.
 6. Retour arrière : `STUDIO_ENABLED=False` (URLs en 404, beat sans purge), `docker compose stop worker-studio`. Les images ajoutées aux produits restent. Aucune donnée existante modifiée.
+
+## 13. Ajouts du 07/12/2026
+
+- **Guide de prise de vue** dans HayaStudio, à l'import (`templates/studio/_guide.html`, repliable, sans script) : un seul produit, fond uni, lumière
+  du jour, vues face / dos / détail / porté. La reprise dans le formulaire produit reste à SPEC_07 (lot A3), après la fusion.
+- **Avertissement de détourage douteux** : champ `StudioCreation.quality_warning` (migration `studio.0003`, additive, `db_default`), affiché sur
+  le résultat, la page de la création et le mode lot. Ne bloque rien. Réglage et limites : `HAYASTUDIO_MESURES.md`.
+- **Organisation** : fusion dans la branche d'intégration `integration/spec06-fil` après la recette de SPEC_06, pilotée depuis une autre conversation.

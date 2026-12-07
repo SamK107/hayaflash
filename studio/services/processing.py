@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from ..models import Background, ShopBrandKit, StudioCreation, StudioJob
 from ..providers.base import CutoutError
-from . import images
+from . import images, quality
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ def run_job(job_id: int, provider=None) -> StudioJob:
     try:
         with job.asset.original.open("rb") as fh:
             src = images.load_for_work(fh)
-        cutout_ok = False
+        cutout_ok = doubtful = False
         subject = images.opaque(src)
         if params.get("cutout", True):
             provider = provider or _default_provider()
@@ -59,6 +59,7 @@ def run_job(job_id: int, provider=None) -> StudioJob:
                 rgba = provider.cutout(src)
                 if images.alpha_ratio(rgba) >= images.MIN_ALPHA_RATIO:
                     subject, cutout_ok = rgba, True
+                    doubtful = _doubtful(rgba, job.pk)
             except CutoutError as exc:
                 logger.warning("studio: detourage rate (job %s): %s", job.pk, exc)
         if params.get("enhance"):
@@ -71,6 +72,7 @@ def run_job(job_id: int, provider=None) -> StudioJob:
         )
         creation = StudioCreation(
             shop=job.shop, asset=job.asset, job=job, fmt=params["fmt"], cutout_ok=cutout_ok,
+            quality_warning=doubtful,
             product=job.asset.product,
         )
         creation.image.save("r.webp", ContentFile(images.encode(final, "webp")), save=False)
@@ -86,6 +88,15 @@ def run_job(job_id: int, provider=None) -> StudioJob:
     job.finished_at = timezone.now()
     job.save(update_fields=["status", "error_message", "duration_ms", "finished_at"])
     return job
+
+
+def _doubtful(rgba, job_id) -> bool:
+    """Best-effort : une mesure en echec ne fait jamais echouer le traitement."""
+    try:
+        return quality.is_doubtful(rgba)
+    except Exception:
+        logger.exception("studio: mesure de qualite en echec (job %s)", job_id)
+        return False
 
 
 def _default_provider():

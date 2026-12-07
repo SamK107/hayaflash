@@ -584,3 +584,75 @@ class FlowTest(StudioBase):
         self.client.post(reverse("studio:apply", args=[photo.pk]), {"product": prod.pk, "primary": "on"})
         self.assertEqual(ProductMedia.objects.filter(product=prod).count(), 1)
         self.assertTrue(StudioAsset.objects.filter(pk=asset.pk).exists())
+
+
+# ───────────────────────── Detourage douteux et guide ─────────────────────────
+from studio.services import quality  # noqa: E402
+
+
+def _mask(*boxes, alpha=255, size=(200, 200)):
+    rgba = Image.new("RGBA", size, (200, 0, 0, 0))
+    for box in boxes:
+        rgba.paste((200, 0, 0, alpha), box)
+    return rgba
+
+
+class TwoPiecesProvider:
+    name = "two"
+
+    def cutout(self, image):
+        w, h = image.size
+        return _mask((0, 0, w // 4, h), (w // 2, 0, w, h), size=(w, h))
+
+
+class QualityTests(StudioBase):
+    def test_clean_single_piece_is_not_flagged(self):
+        self.assertFalse(quality.is_doubtful(_mask((40, 40, 160, 160))))
+
+    def test_two_significant_pieces_are_flagged(self):
+        self.assertTrue(quality.is_doubtful(_mask((10, 10, 80, 190), (120, 10, 190, 190))))
+
+    def test_tiny_speck_is_ignored(self):
+        self.assertFalse(quality.is_doubtful(_mask((40, 40, 160, 160), (2, 2, 8, 8))))
+
+    def test_semi_transparent_result_is_flagged(self):
+        self.assertTrue(quality.is_doubtful(_mask((40, 40, 160, 160), alpha=90)))
+
+    def test_empty_mask_has_no_pieces(self):
+        self.assertEqual(quality.measure(_mask()).pieces, 0)
+
+    def test_job_stores_warning_and_pages_show_it_without_blocking(self):
+        asset = self.asset(self.a)
+        job = StudioJob.objects.create(asset=asset, shop=self.a, params={})
+        processing.run_job(job.pk, provider=TwoPiecesProvider())
+        c = StudioCreation.objects.get(job=job)
+        self.assertTrue(c.quality_warning)
+        self.assertTrue(c.cutout_ok)
+        self.client.force_login(self.ua)
+        for url in (reverse("studio:creation", args=[c.pk]), reverse("studio:photo", args=[asset.pk])):
+            self.assertContains(self.client.get(url), "semble incomplet")
+        self.assertContains(self.client.get(reverse("studio:creation", args=[c.pk])), "Ajouter au produit")
+
+    def test_batch_list_shows_warning(self):
+        import uuid
+
+        asset = self.asset(self.a)
+        asset.batch = uuid.uuid4()
+        asset.save(update_fields=["batch"])
+        _creation(self.a, asset=asset, quality_warning=True)
+        self.client.force_login(self.ua)
+        self.assertContains(self.client.get(reverse("studio:batch", args=[asset.batch])), "semble incomplet")
+
+    def test_measure_failure_never_fails_the_job(self):
+        asset = self.asset(self.a)
+        job = StudioJob.objects.create(asset=asset, shop=self.a, params={})
+        with mock.patch("studio.services.quality.is_doubtful", side_effect=RuntimeError("x")):
+            job = processing.run_job(job.pk, provider=FakeProvider())
+        self.assertEqual(job.status, "done")
+        self.assertFalse(StudioCreation.objects.get(job=job).quality_warning)
+
+    def test_guide_is_on_the_import_page(self):
+        self.client.force_login(self.ua)
+        r = self.client.get(reverse("studio:home"))
+        for word in ("Comment prendre une bonne photo", "Face", "Dos", "Détail", "Porté"):
+            self.assertContains(r, word)

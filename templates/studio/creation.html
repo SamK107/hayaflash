@@ -6,6 +6,7 @@
   <h1 class="text-xl font-bold text-gray-900 mt-1 mb-3">{% if c.kind == "poster" %}Affiche : {{ c.get_poster_display }}{% else %}Photo traitée{% endif %}</h1>
   <img class="w-full rounded-xl border bg-gray-100 mb-3" alt="Création" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}">
   {% if not c.cutout_ok and c.kind == "photo" %}<p class="text-xs text-amber-700 mb-3">Le détourage n'a pas marché : ta photo d'origine est conservée.</p>{% endif %}
+  {% if c.quality_warning %}<p class="text-sm text-amber-700 mb-3" role="status">{{ c.warning_message }}</p>{% endif %}
   <div class="flex flex-wrap gap-2 mb-4 text-sm">
     <a class="bg-primary text-white px-4 py-2 rounded-xl font-semibold" href="{% url 'studio:file' 'creation' c.pk %}?dl=jpg{% if shop_qs %}&amp;shop={{ shop.pk }}{% endif %}">Télécharger JPG (réseaux)</a>
     <a class="bg-gray-800 text-white px-4 py-2 rounded-xl font-semibold" href="{% url 'studio:file' 'creation' c.pk %}?dl=webp{% if shop_qs %}&amp;shop={{ shop.pk }}{% endif %}">Télécharger WebP (site)</a>

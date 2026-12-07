@@ -119,6 +119,12 @@ class StudioJob(models.Model):
 
 
 class StudioCreation(models.Model):
+    @property
+    def warning_message(self) -> str:
+        from .services.quality import WARNING_MESSAGE
+
+        return WARNING_MESSAGE if self.quality_warning else ""
+
     class Kind(models.TextChoices):
         PHOTO = "photo", "Photo traitée"
         POSTER = "poster", "Affiche"
@@ -144,6 +150,9 @@ class StudioCreation(models.Model):
     poster = models.CharField(max_length=8, choices=Poster.choices, blank=True)
     review = models.CharField(max_length=8, choices=Review.choices, default=Review.PENDING)
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    quality_warning = models.BooleanField(
+        default=False, db_default=False, help_text="Detourage douteux : avertir, ne jamais bloquer."
+    )
     cutout_ok = models.BooleanField(default=True, help_text="Faux : l'original a ete conserve (detourage rate).")
     product = models.ForeignKey(
         "products.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
