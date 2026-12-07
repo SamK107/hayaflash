@@ -81,7 +81,7 @@ Dans tous ces cas le repli (garder l'original) ne se déclenche pas car l'alpha 
 Règle (`studio/services/quality.py`) : **au moins 2 morceaux** d'au moins 3 % de la surface, **ou plus de 18 % de pixels semi-transparents**, sur le masque
 réduit à 128 px (environ 20 ms par image). Avertissement seul : rien n'est bloqué, l'image n'est pas remplacée.
 
-Résultat sur les 28 photos (classement visuel fait par Claude, à confirmer par Alex) :
+Résultat sur les 28 photos (classement visuel fait par Claude, **confirmé par Alex le 07/12/2026**) :
 
 | Classement visuel | Nombre | Signalées |
 |---|---|---|
