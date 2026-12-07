@@ -33,7 +33,11 @@ BODIES = {
 }
 
 
-def _server(overrides: dict[str, int], bodies: dict[str, bytes] | None = None):
+def _server(
+    overrides: dict[str, int],
+    bodies: dict[str, bytes] | None = None,
+    types: dict[str, str] | None = None,
+):
     pages = bodies if bodies is not None else BODIES
     seen: list[dict[str, str]] = []
 
@@ -43,6 +47,8 @@ def _server(overrides: dict[str, int], bodies: dict[str, bytes] | None = None):
             code = overrides.get(self.path, 200)
             body = pages.get(self.path, b"") if code == 200 else b"err"
             self.send_response(code)
+            if types and self.path in types:
+                self.send_header("Content-Type", types[self.path])
             if code in (301, 302):
                 self.send_header("Location", "https://example.test/")
             self.send_header("Content-Length", str(len(body)))
@@ -175,3 +181,89 @@ class SmokeScriptTests(SimpleTestCase):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("FAIL [Health", r.stdout)
         self.assertIn("pattern", r.stdout)
+
+
+IMAGE = "/media/sellers/avatars/891e19f985d543e0b24a921118961fa7.png"
+PAGE_WITH_IMAGE = {**BODIES, "/ventes/": f'<img src="{IMAGE}" alt="">'.encode()}
+
+
+class SmokeMediaProbeTests(SimpleTestCase):
+    """F-169 : le 06/12/2026 la pile servait les images (200) mais le domaine public repondait
+    404 (regle /media/ du vhost de l'hote). La sonde demande une vraie image par le chemin du
+    visiteur et exige 200 + image/*."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if not shutil.which("curl"):
+            raise AssertionError("curl est requis pour tester smoke_test.sh")
+
+    def _serve(self, overrides=None, bodies=None, types=None):
+        httpd = _server(overrides or {}, bodies, types)
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        return httpd
+
+    def _run_against(self, pile, env=None):
+        return _run(f"http://127.0.0.1:{pile.server_address[1]}", env)
+
+    def test_image_served_with_an_image_type_passes(self):
+        pile = self._serve(bodies=PAGE_WITH_IMAGE, types={IMAGE: "image/png"})
+        r = self._run_against(pile)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("OK   [Image /media/] — HTTP 200 image/png", r.stdout)
+        self.assertIn("SMOKE_PUBLIC_URL non defini", r.stdout)  # l'hote n'est pas couvert
+
+    def test_image_404_fails(self):
+        pile = self._serve({IMAGE: 404}, PAGE_WITH_IMAGE)
+        r = self._run_against(pile)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("FAIL [Image /media/] — HTTP 404", r.stdout)
+        self.assertNotIn("SMOKE TEST PASSED", r.stdout)
+
+    def test_image_with_a_non_image_type_fails(self):
+        pile = self._serve(bodies=PAGE_WITH_IMAGE, types={IMAGE: "text/html"})
+        r = self._run_against(pile)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("image/* attendu", r.stdout)
+
+    def test_public_domain_404_fails_even_if_the_stack_serves_the_image(self):
+        """L'incident exact : la pile repond 200, le domaine public 404."""
+        pile = self._serve(bodies=PAGE_WITH_IMAGE, types={IMAGE: "image/png"})
+        public = self._serve({IMAGE: 404})
+        r = self._run_against(pile, {"SMOKE_PUBLIC_URL": f"http://127.0.0.1:{public.server_address[1]}"})
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("FAIL [Image /media/] — HTTP 404", r.stdout)
+        self.assertNotIn("non defini", r.stdout)
+        # chemin du visiteur : aucun en-tete force vers le domaine public
+        self.assertTrue(public.seen_headers)
+        for headers in public.seen_headers:
+            self.assertNotIn("x-forwarded-proto", headers)
+
+    def test_public_domain_serving_the_image_passes(self):
+        pile = self._serve(bodies=PAGE_WITH_IMAGE)
+        public = self._serve(types={IMAGE: "image/png"})
+        r = self._run_against(pile, {"SMOKE_PUBLIC_URL": f"http://127.0.0.1:{public.server_address[1]}/"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("OK   [Image /media/]", r.stdout)
+
+    def test_page_without_image_warns_and_can_be_made_fatal(self):
+        pile = self._serve()
+        r = self._run_against(pile)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("WARN [Image /media/]", r.stdout)
+        strict = self._run_against(pile, {"SMOKE_REQUIRE_MEDIA": "1"})
+        self.assertEqual(strict.returncode, 1, strict.stdout)
+        self.assertIn("SMOKE_REQUIRE_MEDIA=1", strict.stdout)
+
+    def test_voice_notes_are_not_probed(self):
+        audio_page = {**BODIES, "/ventes/": b'<a href="/media/delivery/audio/note.png">x</a>'}
+        pile = self._serve(bodies=audio_page)
+        r = self._run_against(pile)
+        self.assertIn("WARN [Image /media/]", r.stdout)
+
+    def test_unreachable_source_page_fails(self):
+        pile = self._serve({"/ventes/": 500})
+        r = self._run_against(pile)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("page source", r.stdout)
