@@ -183,6 +183,7 @@ function quickPublishApp() {
             selected: !!link,
             promo_price: link && link.promo_price ? parseFloat(link.promo_price) : null,
             stock: p.stock_available,
+            loadedStock: p.stock_available,
             display_order: link ? link.display_order : 0,
             isActive: p.is_active,
           };
@@ -463,7 +464,12 @@ function quickPublishApp() {
             };
           } else {
             base.product_id = r.product_id;
-            base.stock = r.stock;
+            // Stock envoye seulement s'il a ete modifie, avec la valeur vue au
+            // chargement : sinon les ventes passees entre-temps seraient effacees.
+            if (r.stock !== r.loadedStock && r.stock !== '' && r.stock !== null) {
+              base.stock = r.stock;
+              base.stock_seen = r.loadedStock;
+            }
           }
           return base;
         });
@@ -475,7 +481,8 @@ function quickPublishApp() {
         });
         const data = await res.json();
         if (!res.ok) {
-          const detail = data.detail || 'Certaines lignes sont invalides.';
+          const moved = (data.errors || []).find(e => e.code === 'stock_changed');
+          const detail = (moved && moved.error) || data.detail || 'Certaines lignes sont invalides.';
           this.setMessage(detail, 'error');
           return;
         }

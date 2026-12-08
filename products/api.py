@@ -171,6 +171,27 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                             # ne peut pas le modifier, sinon "stock affiche" > "alloue".
                             if hasattr(product, "distrib_import"):
                                 new_stock = None
+                            # F-183 : `product` est relu sous verrou. Un stock saisi sur une
+                            # valeur perimee effacerait les ventes passees entre-temps.
+                            seen = mutation.get("stock_seen")
+                            if (
+                                new_stock is not None
+                                and seen is not None
+                                and seen != product.stock_available
+                            ):
+                                errors.append(
+                                    {
+                                        "index": index,
+                                        "product_id": product.pk,
+                                        "code": "stock_changed",
+                                        "error": (
+                                            f"« {product.name} » : le stock a changé pendant ta "
+                                            f"saisie (il en reste {product.stock_available}). "
+                                            "Recharge la page puis recommence."
+                                        ),
+                                    }
+                                )
+                                continue
                             if new_stock is not None:
                                 adjust_stock(
                                     product=product, new_stock_available=new_stock

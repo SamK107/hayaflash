@@ -93,6 +93,9 @@ class FlashSaleProductMutationSerializer(serializers.Serializer):
         max_digits=12, decimal_places=0, min_value=0, required=False, allow_null=True
     )
     stock = serializers.IntegerField(required=False, min_value=0, allow_null=True)
+    # Stock affiche quand le vendeur a saisi `stock` (F-183) : refus si une commande
+    # l'a change entre-temps.
+    stock_seen = serializers.IntegerField(required=False, allow_null=True)
     display_order = serializers.IntegerField(required=False, default=0)
     is_active = serializers.BooleanField(required=False, default=True)
 
