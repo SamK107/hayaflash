@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Numéro de paiement — HayaFlash{% endblock %}
 {% block navbar %}{% include "partials/_nav_seller.html" %}{% endblock %}
+{% block extra_head %}{% include "partials/_hf_form_styles.html" %}{% endblock %}
 
 {% block content %}
 <div class="max-w-2xl mx-auto px-4 py-8 space-y-5">
@@ -19,8 +20,7 @@
     {% include "accounts/_payment_phone_notice.html" %}
     <p class="text-sm text-gray-700">
       {% if current %}Numéro actuel : <strong>{{ current }}</strong>
-      {% elif profile.is_house_shop %}Aucun numéro de paiement n'est indiqué.
-      {% else %}Aucun autre numéro : tes clientes voient ton numéro de connexion, <strong>{{ request.user.phone }}</strong>.{% endif %}
+      {% else %}Aucun numéro de paiement indiqué : aucun numéro n'est affiché à tes clientes.{% endif %}
     </p>
     <p class="text-xs text-gray-400">Pour les produits d'un grossiste, c'est le numéro du grossiste qui est affiché. Les commandes déjà passées gardent leur numéro.</p>
 

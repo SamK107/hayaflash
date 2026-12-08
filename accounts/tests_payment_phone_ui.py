@@ -160,3 +160,23 @@ class AdminTests(TestCase):
     def test_mask(self) -> None:
         self.assertEqual(mask_phone("+22371112233"), "+223******33")
         self.assertEqual(mask_phone(""), "")
+
+
+@ON
+class PaymentPageRenderingTests(TestCase):
+    """Recette du 08/12 : champs sans cadre, et phrase annonçant le numéro de connexion aux clientes."""
+
+    def setUp(self) -> None:
+        cache.clear()
+        self.seller = make_seller("+22370000001")
+        self.client.force_login(self.seller.user)
+
+    def test_fields_have_their_frame_styles(self) -> None:
+        for name in ("seller_payment_phone", "seller_settings"):
+            with self.subTest(page=name):
+                self.assertContains(self.client.get(reverse(name)), ".hf-input {")
+
+    def test_login_number_is_never_announced_as_shown_to_clients(self) -> None:
+        resp = self.client.get(reverse("seller_payment_phone"))
+        self.assertNotContains(resp, "tes clientes voient ton numéro de connexion")
+        self.assertContains(resp, "aucun numéro n'est affiché à tes clientes")
