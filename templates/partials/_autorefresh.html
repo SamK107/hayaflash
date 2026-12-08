@@ -1,0 +1,5 @@
+{% load static %}{# F-184 : echeances connues de la page, lues par static/js/hf-autorefresh.js. #}
+{% if refresh.times %}
+<div hidden data-hf-autorefresh data-signature="{{ refresh.signature }}" data-times="{{ refresh.times }}"></div>
+<script src="{% static 'js/hf-autorefresh.js' %}"></script>
+{% endif %}
