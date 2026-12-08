@@ -180,3 +180,10 @@ class PaymentPageRenderingTests(TestCase):
         resp = self.client.get(reverse("seller_payment_phone"))
         self.assertNotContains(resp, "tes clientes voient ton numéro de connexion")
         self.assertContains(resp, "aucun numéro n'est affiché à tes clientes")
+
+    def test_password_field_cannot_be_mistaken_for_the_orange_money_code(self) -> None:
+        resp = self.client.get(reverse("seller_payment_phone"))
+        label = "Mot de passe de ton compte HayaFlash (celui de la connexion)"
+        self.assertContains(resp, label)
+        self.assertEqual(resp.context["form"].fields["current_password"].label, label)
+        self.assertContains(resp, "Ce n'est <strong>pas</strong> ton code secret Orange Money. Ne le saisis jamais ici.")
