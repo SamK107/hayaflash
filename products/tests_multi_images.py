@@ -27,6 +27,7 @@ from products.services.images import (
     delete_product_image,
     reorder_images,
     replace_primary_image,
+    set_image_role,
     set_primary_image,
 )
 from subscriptions.models import Plan, Subscription
@@ -313,3 +314,44 @@ class PublicCarouselTests(ImagesTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             delete_product_image(self.a)
         self.assertFalse(storage.exists(thumb))
+
+
+class ViewerMarkupTests(PublicCarouselTests):
+    """Ce que static/js/hf-gallery.js attend des pages."""
+
+    def order_page(self):
+        url = f"/order/?flash_sale_id={self.sale.pk}&product_id={self.product.pk}"
+        return self.client.get(url).content.decode()
+
+    def test_images_carry_viewer_sources_and_view_in_alt(self):
+        set_image_role(self.a, "dos")
+        html = self.client.get(f"/f/{self.sale.public_slug}/").content.decode()
+        for attribute in ("data-hf-gallery", "data-large=", "data-thumb=", "data-full=", 'data-view="Dos"'):
+            self.assertIn(attribute, html)
+        self.assertIn("Robe - Dos - photo 2 sur 2", html)
+        self.assertIn("js/hf-gallery", html)
+
+    def test_order_page_state_open(self):
+        html = self.order_page()
+        self.assertIn('data-hf-order-cta="order"', html)
+        self.assertIn("data-hf-order-form", html)
+        self.assertRegex(html, r"data-label='Commander · 5\s?000 FCFA'")
+
+    def test_order_page_state_sold_out(self):
+        Product.objects.filter(pk=self.product.pk).update(stock_available=0)
+        self.assertIn('data-hf-order-cta="soldout"', self.order_page())
+
+    def test_order_page_state_ended(self):
+        FlashSale.objects.filter(pk=self.sale.pk).update(
+            start_time=timezone.now() - timedelta(hours=3),
+            end_time=timezone.now() - timedelta(hours=1),
+        )
+        self.assertIn('data-hf-order-cta="ended"', self.order_page())
+
+    def test_order_page_state_not_open_yet(self):
+        FlashSale.objects.filter(pk=self.sale.pk).update(
+            start_time=timezone.now() + timedelta(hours=1),
+            end_time=timezone.now() + timedelta(hours=3),
+            status="scheduled",
+        )
+        self.assertIn('data-hf-order-cta="closed"', self.order_page())

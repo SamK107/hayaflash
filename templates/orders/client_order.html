@@ -32,6 +32,8 @@
 
     <!-- Hero produit -->
     {% if product %}
+    <span hidden data-hf-order-cta="{{ cta_state }}" data-end="{{ flash_sale.end_time.isoformat }}"
+          data-label='Commander · {{ product.price|floatformat:"0g" }} FCFA'></span>
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
       {% with photos=product.images %}
       {% if photos %}
@@ -89,6 +91,7 @@
       })"
     >
       <form
+        data-hf-order-form
         @submit.prevent="submitOrder()"
         x-show="!submitted"
         class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4"

@@ -12,11 +12,12 @@ register = template.Library()
 
 @register.simple_tag
 def photo_attrs(media, sizes="100vw"):
-    """``src srcset sizes width height data-full`` d'un ProductMedia.
+    """``src srcset sizes width height data-full data-large data-thumb`` d'un ProductMedia.
 
     Les miniatures sont creees au premier besoin. Si aucune ne peut l'etre,
     on sert l'original : une photo lourde vaut mieux qu'une photo absente.
-    ``data-full`` donne l'original au zoom plein ecran.
+    ``data-thumb`` / ``data-large`` : miniature et grande image de la visionneuse ;
+    ``data-full`` : l'original, pour le zoom.
     """
     if not media or not media.file:
         return ""
@@ -32,6 +33,7 @@ def photo_attrs(media, sizes="100vw"):
     default = ordered[min(1, len(ordered) - 1)]
     srcset = ", ".join(f"{t['url']} {t['width']}w" for t in ordered)
     return format_html(
-        'src="{}" srcset="{}" sizes="{}" width="{}" height="{}" data-full="{}"',
+        'src="{}" srcset="{}" sizes="{}" width="{}" height="{}" data-full="{}" data-large="{}" data-thumb="{}"',
         default["url"], srcset, sizes, default["width"], default["height"], original,
+        ordered[-1]["url"], ordered[0]["url"],
     )

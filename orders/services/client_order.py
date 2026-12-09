@@ -6,6 +6,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.services.users import normalize_phone
 from analytics.services.sale_source import record_order_source
@@ -265,7 +266,19 @@ def resolve_client_order_page(request: HttpRequest) -> dict[str, Any]:
             flat[0] if flat else "La vente n’accepte pas les commandes pour le moment."
         )
 
+    # Etat du bouton « Commander » de la visionneuse de photos (hf-gallery.js).
+    if flash_sale.end_time <= timezone.now():
+        cta_state = "ended"
+    elif product.stock_available <= 0:
+        cta_state = "soldout"
+    elif can_submit:
+        cta_state = "order"
+    else:
+        # Vente fermee avant l'heure, ou pas encore ouverte.
+        cta_state = "ended" if flash_sale.start_time <= timezone.now() else "closed"
+
     return {
+        "cta_state": cta_state,
         "page_error": page_error,
         "flash_sale_id": str(flash_sale_id),
         "product_id": str(product_id),

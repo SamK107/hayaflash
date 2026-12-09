@@ -139,11 +139,7 @@
     if (img) window.hfZoom(img);
   });
 
-  /* ── Carrousel de photos : toucher = plein ecran, points = position ── */
-  document.addEventListener('click', function (e) {
-    var img = e.target.closest && e.target.closest('img[data-zoom-tap]');
-    if (img) window.hfZoom(img);
-  });
+  /* ── Carrousel de photos : points = position (plein ecran : hf-gallery.js) ── */
   // `scroll` ne remonte pas : ecoute en phase de capture.
   document.addEventListener('scroll', function (e) {
     var track = e.target;

@@ -1,15 +1,17 @@
 {% load hf_images %}
-{% comment %}Photos d'un produit : defilement au doigt (scroll-snap), toucher = plein ecran.
+{% comment %}Photos d'un produit : defilement au doigt (scroll-snap), toucher = visionneuse
+(static/js/hf-gallery.js).
 Parametres : photos (principale en tete), name, img_class, eager.{% endcomment %}
 <div class="relative" data-hf-carousel>
   <div data-hf-track style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;">
     {% for photo in photos %}
     <img {% photo_attrs photo "(max-width: 640px) 100vw, 640px" %}
-         alt="{{ name }}{% if photos|length > 1 %} - photo {{ forloop.counter }} sur {{ photos|length }}{% endif %}"
+         alt="{{ name }}{% if photo.role != "libre" %} - {{ photo.get_role_display }}{% endif %}{% if photos|length > 1 %} - photo {{ forloop.counter }} sur {{ photos|length }}{% endif %}"
+         tabindex="0" role="button" aria-haspopup="dialog"
          class="{{ img_class }} object-cover cursor-zoom-in"
          style="flex:0 0 100%;scroll-snap-align:start;"
          {% if eager and forloop.first %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async"
-         data-zoom data-zoom-tap>
+         data-hf-gallery{% if photo.role != "libre" %} data-view="{{ photo.get_role_display }}"{% endif %}>
     {% endfor %}
   </div>
   {% if photos|length > 1 %}
