@@ -14,22 +14,48 @@ Partie de `integration/spec06-fil` (c765300). Ni poussée, ni fusionnée, ni dé
   remplace seulement la principale.
 - Envoi groupé : aperçu obligatoire (produit, vue, ajouter / remplacer, photos écartées par
   la limite). L'API `bulk-upload-images`, qui rattachait et remplaçait sans demander, est
-  supprimée au profit de `preview-images` (n'écrit rien) et `add-image`.
+  supprimée au profit de `preview-images` (n'écrit rien) et `add-image`. Son adresse répond
+  410 « Cette page n'est plus à jour » à une page restée ouverte.
 - Seuls les fichiers `nom-du-produit__vue.jpg` sont rattachés par leur nom (vues : face, dos,
   detail, porte, libre ; `__detail-2` accepté). Les autres suivent l'ordre des lignes sans photo.
 - Écran vendeur : envoi multiple (photos lourdes réduites dans le navigateur), principale,
   monter / descendre, vue, suppression.
-- `/f/<slug>/` et `/order/` : carrousel au doigt, toucher = plein écran.
+- `/f/<slug>/` et `/order/` : carrousel au doigt, toucher = visionneuse plein écran
+  (`static/js/hf-gallery.js`) : miniatures, compteur et vue, pincer / toucher deux fois pour
+  zoomer (original chargé à ce moment seulement), voisines préchargées, retour du téléphone,
+  Échap et flèches, bouton « Commander » (ou « Épuisé » / « Vente terminée »). Une seule
+  photo : ni miniatures ni compteur. Pincement vérifié par événements simulés, pas sur un
+  vrai téléphone.
+- `infra/scripts/smoke_test.sh` écrivait toujours dans `/tmp/hf_smoke_body` : deux
+  exécutions simultanées (tests en parallèle) se lisaient l'une l'autre. Un fichier
+  temporaire par exécution.
 - Miniatures WebP 200 / 480 / 960 avec `srcset` ; cache public invalidé quand une photo change.
+
+## Branche gelée (09/12)
+
+Plus de nouvelles fonctions sur cette branche.
+
+## Pour la fusion
+
+Ordre : `task/form-paiement`, puis `task/hayastudio-v1`, puis cette branche. `merge-tree` ne
+signale aucun conflit de texte avec chacune des deux, ni avec `main` (cette branche contient
+les 24 commits de `integration/spec06-fil` absents de `main`).
+
+- `task/form-paiement` : quatre fichiers modifiés des deux côtés (`products/api.py`,
+  `products/serializers.py`, `static/js/hf-seller.js`, `templates/flash_sales/detail.html`) :
+  relancer la suite et revoir la publication rapide après fusion.
+- Aucune collision de numéro de migration.
 
 ## Reste à faire
 
 - **HayaStudio** (`task/hayastudio-v1`, non fusionnée) : à la fusion,
   `studio/services/apply.py` doit appeler
   `add_product_image(product=…, image_file=…, role=…, primary=…)` sans calculer `order`
-  (plus d'ordres négatifs). Ses téléchargements s'appellent `hayastudio-<n>.jpg` : pour être
-  reconnus par l'envoi groupé, les nommer `nom-du-produit__vue.jpg` (`studio/views.py`,
-  `_download`).
+  (plus d'ordres négatifs). Sans ce changement, la case « photo principale » de Studio
+  n'a plus d'effet, et ses tests ne le détectent pas. La limite par plan s'applique aussi à
+  Studio (message d'erreur déjà affiché par ses vues). Ses téléchargements s'appellent `hayastudio-<n>.jpg` : pour être
+  reconnus par l'envoi groupé, les nommer `nom-du-produit__vue.jpg`, ex.
+  `robe-wax__dos.jpg` (`studio/views.py`, `_download`).
 - Aperçu WhatsApp/OG : toujours l'image par défaut (hors périmètre).
 
 ## Au déploiement
