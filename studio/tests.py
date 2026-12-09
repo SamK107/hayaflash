@@ -866,3 +866,18 @@ class BatchMobileTests(StudioBase):
         self.assertEqual(html.count("min-h-[44px]"), 3)  # liste, Garder, Ignorer
         self.assertNotIn("w-24 h-24", html)
         self.assertIn('hx-preserve="true"', html)  # le choix survit au rafraîchissement
+
+
+class BatchPhotoSpinnerTests(StudioBase):
+    def test_spinner_on_each_photo_being_processed_only(self):
+        import uuid
+
+        token = uuid.uuid4()
+        assets = [self.asset(self.a) for _ in range(3)]
+        StudioAsset.objects.filter(pk__in=[a.pk for a in assets]).update(batch=token)
+        for a in assets[:2]:
+            StudioJob.objects.create(asset=a, shop=self.a, status="pending")
+        self.client.force_login(self.ua)
+        html = self.client.get(reverse("studio:batch_list", args=[token])).content.decode()
+        self.assertEqual(html.count("data-studio-photo-spinner"), 2)
+        self.assertEqual(html.count("Pas encore traitée"), 1)

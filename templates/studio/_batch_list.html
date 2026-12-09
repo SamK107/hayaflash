@@ -16,7 +16,8 @@
         <img loading="lazy" class="w-full aspect-square rounded-lg object-contain bg-gray-100" alt="Résultat" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}"></button>
       {% else %}{% with last=a.jobs.all|first %}<div class="w-full aspect-square rounded-lg border border-dashed flex items-center justify-center text-center p-2">
         {% if last.status == "failed" %}<p class="text-sm text-red-600">{{ last.error_message }} Relance avec « Traiter tout le lot ».</p>
-        {% else %}<p class="text-sm text-gray-500">{% if last.status == "pending" or last.status == "processing" %}En attente…{% else %}Pas encore traitée{% endif %}</p>{% endif %}
+        {% elif last.status == "pending" or last.status == "processing" %}<p class="flex items-center text-sm text-gray-500"><svg class="animate-spin h-5 w-5 mr-2 text-primary shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true" data-studio-photo-spinner><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>En attente…</span></p>
+        {% else %}<p class="text-sm text-gray-500">Pas encore traitée</p>{% endif %}
       </div>{% endwith %}{% endif %}
     </div>
     {% if c %}
