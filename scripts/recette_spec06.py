@@ -14,6 +14,7 @@ Prerequis : pip install playwright && python -m playwright install chromium
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import sys
@@ -38,7 +39,10 @@ def setup_django(tmp: str) -> None:
     os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "1"  # ORM appele pendant la boucle de Playwright
     from config.settings import test as base
 
-    base.DATABASES["default"]["NAME"] = str(Path(tmp) / "recette.sqlite3")
+    # Base SQLite en memoire partagee entre les threads du serveur : aucun fichier cree, donc rien
+    # a supprimer ensuite (un fichier reste verrouille sous Windows tant qu'un thread le tient).
+    base.DATABASES["default"]["NAME"] = "file:recette_spec06?mode=memory&cache=shared"
+    base.DATABASES["default"].setdefault("OPTIONS", {})["uri"] = True
     base.STATICFILES_DIRS = [ROOT / "static"]
     base.MEDIA_ROOT = Path(tmp) / "media"
     base.SMS_NOTIFICATIONS_ENABLED = False
@@ -119,7 +123,26 @@ def start_server() -> str:
     httpd.daemon_threads = True
     httpd.set_app(StaticFilesHandler(WSGIHandler()))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    SERVERS.append(httpd)
     return f"http://127.0.0.1:{httpd.server_address[1]}"
+
+
+SERVERS: list = []
+
+
+@contextlib.contextmanager
+def release_database():
+    """A la sortie : arrete le serveur et ferme les connexions, sinon Windows garde la base
+    SQLite verrouillee et le dossier temporaire n'est pas supprime."""
+    try:
+        yield
+    finally:
+        for httpd in SERVERS:
+            httpd.shutdown()
+            httpd.server_close()
+        from django.db import connections
+
+        connections.close_all()
 
 
 def check(label: str, ok: bool, detail: str = "") -> None:
@@ -150,7 +173,8 @@ def main() -> int:
         out.mkdir(parents=True, exist_ok=True)
     from playwright.sync_api import sync_playwright
 
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    # release_database() se ferme avant le dossier temporaire (ordre inverse d'entree).
+    with tempfile.TemporaryDirectory() as tmp, release_database():
         setup_django(tmp)
         data = seed()
         base = start_server()
