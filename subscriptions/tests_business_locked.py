@@ -179,10 +179,13 @@ class SeedBusinessMigrationTests(TransactionTestCase):
     def _migrate(self, target) -> None:
         executor = MigrationExecutor(connection)
         executor.migrate(target)
+        # Modele tel qu'il est a cette migration : les colonnes ajoutees depuis n'existent pas.
+        state = MigrationExecutor(connection).loader.project_state(target)
+        self.PlanConfig = state.apps.get_model("subscriptions", "PlanConfig")
 
     def _others(self):
         return list(
-            PlanConfig.objects.exclude(plan="business")
+            self.PlanConfig.objects.exclude(plan="business")
             .order_by("plan")
             .values_list("plan", "price", "monthly_sales_limit", "duration_days", "is_active", "features", "updated_at")
         )
@@ -190,22 +193,22 @@ class SeedBusinessMigrationTests(TransactionTestCase):
     def test_reverse_and_forward_touch_only_business(self) -> None:
         self._migrate(self.AFTER)
         # La base de test transactionnelle peut avoir été vidée : repartir de lignes connues.
-        PlanConfig.objects.all().delete()
+        self.PlanConfig.objects.all().delete()
         for plan, price, limit in (("free", 0, 3), ("medium", 2000, 10), ("pro", 5000, None)):
-            PlanConfig.objects.create(plan=plan, price=price, monthly_sales_limit=limit)
+            self.PlanConfig.objects.create(plan=plan, price=price, monthly_sales_limit=limit)
         before = self._others()
 
         self._migrate(self.BEFORE)
-        self.assertFalse(PlanConfig.objects.filter(plan="business").exists())
+        self.assertFalse(self.PlanConfig.objects.filter(plan="business").exists())
         self.assertEqual(self._others(), before)
 
         self._migrate(self.AFTER)
-        row = PlanConfig.objects.get(plan="business")
+        row = self.PlanConfig.objects.get(plan="business")
         self.assertEqual((int(row.price), row.monthly_sales_limit, row.is_active), (10000, None, False))
         self.assertEqual(self._others(), before)
 
     def test_existing_business_row_is_not_overwritten(self) -> None:
         self._migrate(self.BEFORE)
-        PlanConfig.objects.create(plan="business", price=12000, is_active=False)
+        self.PlanConfig.objects.create(plan="business", price=12000, is_active=False)
         self._migrate(self.AFTER)
-        self.assertEqual(int(PlanConfig.objects.get(plan="business").price), 12000)
+        self.assertEqual(int(self.PlanConfig.objects.get(plan="business").price), 12000)

@@ -6,7 +6,8 @@ from django.db.models import F
 from django.utils import timezone
 
 from core.validators import validate_file_field
-from products.models import FlashSaleProduct, Product, ProductMedia, StockMovement
+from products.models import FlashSaleProduct, Product, StockMovement
+from products.services.images import add_product_image  # noqa: F401 - point d'import historique
 
 
 def create_product(
@@ -79,18 +80,6 @@ def update_product(*, product: Product, **kwargs) -> Product:
     # `stock_available` face a une commande simultanee (F-162).
     product.save(update_fields=[*changed, "updated_at"])
     return product
-
-
-def add_product_image(*, product: Product, image_file, order: int = 0) -> ProductMedia:
-    media = ProductMedia(
-        product=product,
-        media_type=ProductMedia.MediaType.IMAGE,
-        file=image_file,
-        order=order,
-    )
-    validate_file_field(media, "file")  # F-02 (pas de full_clean ici)
-    media.save()
-    return media
 
 
 def attach_product_to_sale(

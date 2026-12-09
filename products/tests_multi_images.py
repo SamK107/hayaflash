@@ -6,15 +6,26 @@ import importlib
 import io
 import shutil
 import tempfile
+from datetime import timedelta
 
 from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 
 from accounts.models import SellerProfile, User
 from products.models import Product, ProductMedia
+from products.services.images import (
+    add_product_image,
+    delete_product_image,
+    reorder_images,
+    replace_primary_image,
+    set_primary_image,
+)
+from subscriptions.models import Plan, Subscription
 
 MEDIA_ROOT = tempfile.mkdtemp(prefix="hf-multi-images-")
 
@@ -76,3 +87,78 @@ class DataMigrationTests(ImagesTestCase):
         self.assertEqual([m.pk for m in rows], [c.pk, a.pk, b.pk])
         self.assertEqual([m.order for m in rows], [0, 1, 2])
         self.assertEqual([m.is_primary for m in rows], [True, False, False])
+
+
+class AddImageTests(ImagesTestCase):
+    def add(self, **kwargs):
+        return add_product_image(product=self.product, image_file=photo(), **kwargs)
+
+    def test_first_is_primary_then_appended_in_order(self):
+        first, second = self.add(), self.add(role="dos")
+        self.assertTrue(first.is_primary)
+        self.assertFalse(second.is_primary)
+        self.assertEqual([first.order, second.order], [0, 1])
+        self.assertEqual(second.role, "dos")
+
+    def test_primary_flag_moves(self):
+        first, second = self.add(), self.add(primary=True)
+        first.refresh_from_db()
+        self.assertFalse(first.is_primary)
+        self.assertTrue(second.is_primary)
+
+    def test_free_plan_stops_at_three(self):
+        for _ in range(3):
+            self.add()
+        with self.assertRaises(ValidationError):
+            self.add()
+        self.assertEqual(self.product.media.count(), 3)
+
+    def test_paid_plan_allows_more_and_expiry_deletes_nothing(self):
+        sub = Subscription.objects.create(
+            seller=self.seller, plan=Plan.PRO, expires_at=timezone.now() + timedelta(days=5)
+        )
+        for _ in range(5):
+            self.add()
+        sub.expires_at = timezone.now() - timedelta(days=1)
+        sub.save()
+        with self.assertRaises(ValidationError):
+            self.add()
+        self.assertEqual(self.product.media.count(), 5)
+
+
+class GalleryTests(ImagesTestCase):
+    def setUp(self):
+        super().setUp()
+        self.a, self.b, self.c = (
+            add_product_image(product=self.product, image_file=photo()) for _ in range(3)
+        )
+
+    def test_delete_primary_promotes_next_and_removes_file(self):
+        name = self.a.file.name
+        storage = self.a.file.storage
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_product_image(self.a)
+        self.assertFalse(storage.exists(name))
+        self.assertEqual(Product.objects.get(pk=self.product.pk).primary_image, self.b)
+
+    def test_replace_primary_keeps_gallery_even_when_full(self):
+        new = replace_primary_image(product=self.product, image_file=photo())
+        product = Product.objects.get(pk=self.product.pk)
+        self.assertEqual(product.primary_image, new)
+        self.assertEqual({m.pk for m in product.images}, {new.pk, self.b.pk, self.c.pk})
+
+    def test_replace_with_invalid_file_keeps_old_photo(self):
+        bad = SimpleUploadedFile("x.png", b"pas une image", content_type="image/png")
+        with self.assertRaises(ValidationError):
+            replace_primary_image(product=self.product, image_file=bad)
+        self.assertEqual(self.product.media.count(), 3)
+
+    def test_reorder_and_set_primary(self):
+        reorder_images(self.product, [self.c.pk, self.a.pk, self.b.pk])
+        set_primary_image(self.b)
+        product = Product.objects.get(pk=self.product.pk)
+        self.assertEqual([m.pk for m in product.images], [self.b.pk, self.c.pk, self.a.pk])
+
+    def test_reorder_refuses_incomplete_list(self):
+        with self.assertRaises(ValidationError):
+            reorder_images(self.product, [self.a.pk])

@@ -42,7 +42,7 @@ def product_create_view(request, sale_pk: int):
                 display_order=product.display_order,
             )
             if image:
-                add_product_image(product=product, image_file=image, order=0)
+                add_product_image(product=product, image_file=image)
             messages.success(request, "Produit ajouté.")
             return redirect("flash_sales:detail", pk=sale.pk)
         except Exception as e:
