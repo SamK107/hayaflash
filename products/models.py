@@ -86,6 +86,22 @@ class Product(models.Model):
         return self.is_active and self.stock_available > 0
 
     @property
+    def images(self) -> list:
+        """Photos du produit, la principale en tête. Lit `media.all()` (donc le
+        prefetch s'il existe) : aucune requête de plus dans les listes."""
+        photos = [
+            m for m in self.media.all()
+            if m.media_type == ProductMedia.MediaType.IMAGE and m.file
+        ]
+        return sorted(photos, key=lambda m: (not m.is_primary, m.order, m.pk))
+
+    @property
+    def primary_image(self):
+        """La photo à montrer quand on n'en montre qu'une, ou None."""
+        photos = self.images
+        return photos[0] if photos else None
+
+    @property
     def stock_percentage(self):
         if self.stock_initial == 0:
             return 0
@@ -96,6 +112,13 @@ class ProductMedia(models.Model):
     class MediaType(models.TextChoices):
         IMAGE = "image", "Image"
         VIDEO = "video", "Vidéo"
+
+    class Role(models.TextChoices):
+        FRONT = "face", "Face"
+        BACK = "dos", "Dos"
+        DETAIL = "detail", "Détail"
+        WORN = "porte", "Porté"
+        FREE = "libre", "Libre"
 
     product = models.ForeignKey(
         Product,
@@ -123,12 +146,29 @@ class ProductMedia(models.Model):
     )
     alt_text = models.CharField(max_length=200, blank=True, verbose_name="Texte alt")
     order = models.IntegerField(default=0, verbose_name="Ordre")
+    role = models.CharField(
+        max_length=10,
+        choices=Role.choices,
+        default=Role.FREE,
+        db_default=Role.FREE,
+        verbose_name="Vue",
+    )
+    is_primary = models.BooleanField(
+        default=False, db_default=False, verbose_name="Photo principale"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["order"]
+        ordering = ["order", "id"]
         verbose_name = "Média produit"
         verbose_name_plural = "Médias produits"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"],
+                condition=models.Q(is_primary=True),
+                name="productmedia_une_seule_principale",
+            ),
+        ]
 
     def __str__(self):
         return f"Media #{self.order} - {self.product.name}"
