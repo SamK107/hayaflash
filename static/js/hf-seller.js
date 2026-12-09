@@ -522,3 +522,49 @@ function quickPublishApp() {
     },
   };
 }
+
+/* <input type="file" data-hf-shrink> : les photos lourdes sont reduites
+ * (1600 px, JPEG) avant l'envoi, pour que plusieurs photos de telephone
+ * tiennent sous la limite Nginx de 10 Mo par requete. */
+(function () {
+  'use strict';
+  var SMALL_ENOUGH = 1024 * 1024;
+
+  function shrink(file) {
+    if (file.size <= SMALL_ENOUGH) return Promise.resolve(file);
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          var name = file.name.replace(/\.[^.]*$/, '') + '.jpg';
+          resolve(new File([blob], name, { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
+  document.addEventListener('change', function (e) {
+    var input = e.target;
+    if (!input.matches || !input.matches('input[type=file][data-hf-shrink]')) return;
+    if (!window.DataTransfer || !input.files.length) return;
+    var buttons = input.form ? input.form.querySelectorAll('[type=submit]') : [];
+    buttons.forEach(function (b) { b.disabled = true; });
+    Promise.all(Array.prototype.map.call(input.files, shrink)).then(function (files) {
+      var dt = new DataTransfer();
+      files.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+    }).catch(function () { /* on envoie les originaux */ }).then(function () {
+      buttons.forEach(function (b) { b.disabled = false; });
+    });
+  });
+})();

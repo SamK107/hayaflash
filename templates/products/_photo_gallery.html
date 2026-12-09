@@ -1,0 +1,36 @@
+{% load hf_images %}
+<section class="px-6 pt-6" aria-label="Photos du produit">
+  <div class="flex items-baseline justify-between mb-2">
+    <h2 class="hf-label mb-0">Photos du produit</h2>
+    <span class="text-xs text-gray-400">{{ photos|length }}{% if max_photos %} / {{ max_photos }}{% endif %}</span>
+  </div>
+  <ul class="space-y-2">
+    {% for photo in photos %}
+    <li class="flex gap-3 items-center border border-gray-100 rounded-xl p-2">
+      <img {% photo_attrs photo "64px" %} alt="Photo {{ forloop.counter }}" class="w-16 h-16 rounded-lg object-cover flex-shrink-0" data-zoom>
+      <div class="flex-1 min-w-0 space-y-1.5">
+        <form method="post" action="{% url 'products:photo' sale.pk product.pk photo.pk %}" hx-boost="false" class="flex gap-2">
+          {% csrf_token %}
+          <select name="role" class="hf-input" aria-label="Vue de la photo {{ forloop.counter }}">
+            {% for value, label in roles %}<option value="{{ value }}"{% if photo.role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <button type="submit" name="action" value="role" class="text-xs font-semibold text-primary">OK</button>
+        </form>
+        <form method="post" action="{% url 'products:photo' sale.pk product.pk photo.pk %}" hx-boost="false" class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+          {% csrf_token %}
+          {% if photo.is_primary %}
+          <span class="text-green-600">★ Principale</span>
+          {% else %}
+          <button type="submit" name="action" value="primary" class="text-primary">☆ Mettre en principale</button>
+          {% endif %}
+          {% if not forloop.first %}<button type="submit" name="action" value="up" class="text-gray-600" aria-label="Monter la photo {{ forloop.counter }}">↑ Monter</button>{% endif %}
+          {% if not forloop.last %}<button type="submit" name="action" value="down" class="text-gray-600" aria-label="Descendre la photo {{ forloop.counter }}">↓ Descendre</button>{% endif %}
+          <button type="submit" name="action" value="delete" class="text-red-600" data-hf-confirm="Supprimer cette photo ?">Supprimer</button>
+        </form>
+      </div>
+    </li>
+    {% empty %}
+    <li class="text-sm text-gray-400">Aucune photo pour le moment.</li>
+    {% endfor %}
+  </ul>
+</section>

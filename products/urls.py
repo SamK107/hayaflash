@@ -7,6 +7,11 @@ urlpatterns = [
     path("<int:sale_pk>/products/create/", views.product_create_view, name="create"),
     path("<int:sale_pk>/products/<int:pk>/edit/", views.product_edit_view, name="edit"),
     path(
+        "<int:sale_pk>/products/<int:pk>/photos/<int:media_pk>/",
+        views.product_photo_view,
+        name="photo",
+    ),
+    path(
         "<int:flash_sale_pk>/quick-publish/",
         views.quick_publish_view,
         name="quick_publish",

@@ -18,8 +18,9 @@ from django.utils import timezone
 from PIL import Image
 
 from accounts.models import SellerProfile, User
+from analytics.services.cache import flash_page_version_key, get_page_version
 from flash_sales.models import FlashSale
-from products.models import Product, ProductMedia
+from products.models import FlashSaleProduct, Product, ProductMedia
 from products.services.images import (
     add_product_image,
     delete_product_image,
@@ -200,3 +201,87 @@ class QuickPublishKeepsGalleryTests(ImagesTestCase):
         response = self.client.post(url, {"files": [photo("Robe.png")]})
         self.assertEqual(response.status_code, 201, response.content)
         self.assert_gallery_kept()
+
+
+class SellerPhotoScreenTests(ImagesTestCase):
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.sale = FlashSale.objects.create(
+            owner=self.seller, title="Vente", start_time=now, end_time=now + timedelta(hours=2)
+        )
+        FlashSaleProduct.objects.create(flash_sale=self.sale, product=self.product)
+        self.client.force_login(self.seller.user)
+        self.edit_url = reverse("products:edit", args=[self.sale.pk, self.product.pk])
+
+    def act(self, media, action, **extra):
+        url = reverse("products:photo", args=[self.sale.pk, self.product.pk, media.pk])
+        return self.client.post(url, {"action": action, **extra})
+
+    def post_product(self, files):
+        return self.client.post(
+            self.edit_url,
+            {
+                "name": "Robe",
+                "price": 5000,
+                "stock_initial": 3,
+                "unit": "piece",
+                "display_order": 0,
+                "image": files,
+            },
+        )
+
+    def test_several_photos_in_one_submit(self):
+        response = self.post_product([photo("a.png"), photo("b.png")])
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.product.media.count(), 2)
+
+    def test_photos_over_the_limit_are_refused_with_a_warning(self):
+        response = self.post_product([photo(f"{i}.png") for i in range(5)])
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.product.media.count(), 3)
+
+    def test_actions(self):
+        a, b = (add_product_image(product=self.product, image_file=photo()) for _ in range(2))
+        self.assertContains(self.client.get(self.edit_url), "Mettre en principale")
+        self.act(b, "primary")
+        self.act(b, "up")
+        self.act(b, "role", role="dos")
+        b.refresh_from_db()
+        self.assertEqual((b.is_primary, b.order, b.role), (True, 0, "dos"))
+        self.act(b, "delete")
+        a.refresh_from_db()
+        self.assertTrue(a.is_primary)
+        self.assertEqual(self.product.media.count(), 1)
+
+    def test_get_is_refused(self):
+        a = add_product_image(product=self.product, image_file=photo())
+        url = reverse("products:photo", args=[self.sale.pk, self.product.pk, a.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_another_seller_gets_404(self):
+        a = add_product_image(product=self.product, image_file=photo())
+        other = User.objects.create_user(phone="+22370000902", password="x", display_name="Bina")
+        SellerProfile.objects.get_or_create(user=other)
+        self.client.force_login(other)
+        self.assertEqual(self.act(a, "delete").status_code, 404)
+        self.assertEqual(self.product.media.count(), 1)
+
+    def test_forms_carry_a_csrf_token(self):
+        add_product_image(product=self.product, image_file=photo())
+        html = self.client.get(self.edit_url).content.decode()
+        self.assertGreaterEqual(html.count("csrfmiddlewaretoken"), 3)
+
+    def test_suspended_shop_cannot_change_photos(self):
+        a = add_product_image(product=self.product, image_file=photo())
+        SellerProfile.objects.filter(pk=self.seller.pk).update(is_active=False)
+        self.act(a, "delete")
+        self.assertEqual(self.product.media.count(), 1)
+
+    def test_public_page_version_changes_with_the_primary_photo(self):
+        a, b = (add_product_image(product=self.product, image_file=photo()) for _ in range(2))
+        self.sale.refresh_from_db()
+        key = flash_page_version_key(self.sale.public_slug)
+        before = get_page_version(key)
+        set_primary_image(b)
+        self.assertGreater(get_page_version(key), before)

@@ -2,23 +2,45 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from accounts.access import seller_required
 from flash_sales.models import FlashSale
 
 from .forms import ProductForm
-from .models import FlashSaleProduct
+from .models import FlashSaleProduct, ProductMedia
 from .services.crud import (
     add_product_image,
     attach_product_to_sale,
     create_product,
     update_product,
 )
+from .services.images import (
+    delete_product_image,
+    max_photos_for,
+    reorder_images,
+    set_image_role,
+    set_primary_image,
+)
 
 
 def _get_seller(request):
     return request.user.seller_profile
+
+
+def _add_photos(request, product) -> None:
+    """Ajoute les photos envoyees. Une photo refusee (format, limite du plan)
+    donne un avertissement : le produit, lui, est bien enregistre."""
+    refused = []
+    for image in request.FILES.getlist("image"):
+        try:
+            add_product_image(product=product, image_file=image)
+        except ValidationError as exc:
+            refused.append(f"{image.name} : {' '.join(exc.messages)}")
+    for message in refused:
+        messages.warning(request, f"Photo non ajoutée. {message}")
 
 
 @seller_required
@@ -29,7 +51,7 @@ def product_create_view(request, sale_pk: int):
 
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        image = data.pop("image", None)
+        data.pop("image", None)  # toutes les photos sont lues par _add_photos
         stock = data.pop("stock_initial")
         audio = request.FILES.get("description_audio") or None
         try:
@@ -41,8 +63,7 @@ def product_create_view(request, sale_pk: int):
                 product=product,
                 display_order=product.display_order,
             )
-            if image:
-                add_product_image(product=product, image_file=image)
+            _add_photos(request, product)
             messages.success(request, "Produit ajouté.")
             return redirect("flash_sales:detail", pk=sale.pk)
         except Exception as e:
@@ -70,15 +91,14 @@ def product_edit_view(request, sale_pk: int, pk: int):
 
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        image = data.pop("image", None)
+        data.pop("image", None)
         data.pop("stock_initial", None)
         audio = request.FILES.get("description_audio") or None
         try:
             if audio:
                 data["description_audio"] = audio
             update_product(product=product, **data)
-            if image:
-                add_product_image(product=product, image_file=image)
+            _add_photos(request, product)
             messages.success(request, "Produit mis à jour.")
             return redirect("flash_sales:detail", pk=sale.pk)
         except Exception as e:
@@ -91,8 +111,45 @@ def product_edit_view(request, sale_pk: int, pk: int):
             "form": form,
             "sale": sale,
             "product": product,
+            "photos": product.media.filter(media_type=ProductMedia.MediaType.IMAGE),
+            "roles": ProductMedia.Role.choices,
+            "max_photos": max_photos_for(product),
         },
     )
+
+
+@seller_required
+@require_POST
+def product_photo_view(request, sale_pk: int, pk: int, media_pk: int):
+    """Une action sur une photo : principale, monter, descendre, vue, supprimer."""
+    seller = _get_seller(request)
+    sale = get_object_or_404(FlashSale, pk=sale_pk, owner=seller)
+    link = get_object_or_404(
+        FlashSaleProduct.objects.select_related("product"),
+        flash_sale=sale,
+        product_id=pk,
+        product__owner=seller,
+    )
+    photos = link.product.media.filter(media_type=ProductMedia.MediaType.IMAGE)
+    media = get_object_or_404(photos, pk=media_pk)
+    action = request.POST.get("action")
+    try:
+        if action == "primary":
+            set_primary_image(media)
+        elif action == "delete":
+            delete_product_image(media)
+        elif action == "role":
+            set_image_role(media, request.POST.get("role", ""))
+        elif action in ("up", "down"):
+            ids = list(photos.values_list("pk", flat=True))
+            i = ids.index(media.pk)
+            j = i - 1 if action == "up" else i + 1
+            if 0 <= j < len(ids):
+                ids[i], ids[j] = ids[j], ids[i]
+                reorder_images(link.product, ids)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect("products:edit", sale_pk=sale.pk, pk=link.product_id)
 
 
 @seller_required
