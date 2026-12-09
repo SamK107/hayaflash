@@ -19,9 +19,9 @@
         <form method="post" action="{% url 'products:photo' sale.pk product.pk photo.pk %}" hx-boost="false" class="flex flex-wrap items-center gap-3 text-xs font-semibold">
           {% csrf_token %}
           {% if photo.is_primary %}
-          <span class="text-green-600">★ Principale</span>
+          <span class="text-green-600">Photo principale</span>
           {% else %}
-          <button type="submit" name="action" value="primary" class="text-primary">☆ Mettre en principale</button>
+          <button type="submit" name="action" value="primary" class="text-primary">Mettre en principale</button>
           {% endif %}
           {% if not forloop.first %}<button type="submit" name="action" value="up" class="text-gray-600" aria-label="Monter la photo {{ forloop.counter }}">↑ Monter</button>{% endif %}
           {% if not forloop.last %}<button type="submit" name="action" value="down" class="text-gray-600" aria-label="Descendre la photo {{ forloop.counter }}">↓ Descendre</button>{% endif %}

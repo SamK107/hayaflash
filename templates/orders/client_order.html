@@ -33,9 +33,9 @@
     <!-- Hero produit -->
     {% if product %}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-      {% with cover=product.primary_image %}
-      {% if cover %}
-      <img {% photo_attrs cover "(max-width: 640px) 100vw, 640px" %} alt="{{ product.name }}" class="w-full aspect-video object-cover" loading="eager" fetchpriority="high" decoding="async">
+      {% with photos=product.images %}
+      {% if photos %}
+      {% include "partials/_photo_carousel.html" with photos=photos name=product.name img_class="w-full aspect-video" eager=True %}
       {% else %}
       <div class="w-full aspect-video bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
         <i data-lucide="image" class="w-12 h-12 text-gray-400"></i>

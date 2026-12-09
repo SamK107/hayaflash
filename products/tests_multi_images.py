@@ -19,6 +19,7 @@ from PIL import Image
 
 from accounts.models import SellerProfile, User
 from analytics.services.cache import flash_page_version_key, get_page_version
+from core.services.thumbnails import thumbnail_name
 from flash_sales.models import FlashSale
 from products.models import FlashSaleProduct, Product, ProductMedia
 from products.services.images import (
@@ -285,3 +286,38 @@ class SellerPhotoScreenTests(ImagesTestCase):
         before = get_page_version(key)
         set_primary_image(b)
         self.assertGreater(get_page_version(key), before)
+
+
+class PublicCarouselTests(ImagesTestCase):
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.sale = FlashSale.objects.create(
+            owner=self.seller,
+            title="Vente",
+            start_time=now - timedelta(minutes=5),
+            end_time=now + timedelta(hours=1),
+        )
+        FlashSaleProduct.objects.create(flash_sale=self.sale, product=self.product)
+        self.a, self.b = (
+            add_product_image(product=self.product, image_file=photo(size=(1200, 900)))
+            for _ in range(2)
+        )
+        set_primary_image(self.b)
+        self.sale.refresh_from_db()
+
+    def test_sale_page_shows_every_photo_primary_first_with_srcset(self):
+        html = self.client.get(f"/f/{self.sale.public_slug}/").content.decode()
+        self.assertIn("data-hf-carousel", html)
+        self.assertLess(html.index(self.b.file.url), html.index(self.a.file.url))
+        self.assertIn("200w", html)
+        self.assertIn("960w", html)
+
+    def test_deleting_a_photo_removes_its_thumbnails(self):
+        self.client.get(f"/f/{self.sale.public_slug}/")
+        storage = self.a.file.storage
+        thumb = thumbnail_name(self.a.file.name, 960)
+        self.assertTrue(storage.exists(thumb))
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_product_image(self.a)
+        self.assertFalse(storage.exists(thumb))

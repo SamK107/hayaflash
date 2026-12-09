@@ -139,6 +139,21 @@
     if (img) window.hfZoom(img);
   });
 
+  /* ── Carrousel de photos : toucher = plein ecran, points = position ── */
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest && e.target.closest('img[data-zoom-tap]');
+    if (img) window.hfZoom(img);
+  });
+  // `scroll` ne remonte pas : ecoute en phase de capture.
+  document.addEventListener('scroll', function (e) {
+    var track = e.target;
+    if (!track.hasAttribute || !track.hasAttribute('data-hf-track')) return;
+    var current = Math.round(track.scrollLeft / (track.clientWidth || 1));
+    track.parentNode.querySelectorAll('[data-hf-dot]').forEach(function (dot, i) {
+      dot.style.opacity = i === current ? '1' : '.45';
+    });
+  }, true);
+
   /* ── Actions declaratives data-hf-* ── */
   function flashCopied(btn) {
     if (!btn.dataset.hfCopyLabel) btn.dataset.hfCopyLabel = btn.textContent;
