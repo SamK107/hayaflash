@@ -22,17 +22,17 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
 from core.models import audit
-from core.validators import MAX_IMAGE_BYTES, validate_file_field
+from core.validators import MAX_IMAGE_BYTES
 
 from .mixins import SellerOwnershipMixin
 from .models import FlashSaleProduct, Product, ProductMedia
+from .services.images import replace_primary_image
 from .serializers import (
     FlashSaleProductBulkUpdateSerializer,
     FlashSaleProductSerializer,
     ProductCatalogSerializer,
 )
 from .services.crud import (
-    add_product_image,
     adjust_stock,
     attach_product_to_sale,
     create_product,
@@ -70,13 +70,9 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         seller = self.get_seller_profile()
         sale = self._sale(flash_sale_pk)
 
-        # Prefetch explicite le plus-recent-d'abord : la grille n'affiche que
-        # `media[0]` comme vignette, donc si un produit a plusieurs photos
-        # historiques (ordering par defaut du modele = `order` croissant,
-        # instable en cas d'egalite), on veut deterministiquement la plus
-        # recemment ajoutee plutot qu'une photo potentiellement obsolete.
+        # La grille n'affiche que `media[0]` : la photo principale en tete.
         media_prefetch = Prefetch(
-            "media", queryset=ProductMedia.objects.order_by("-created_at", "-id")
+            "media", queryset=ProductMedia.objects.order_by("-is_primary", "order", "id")
         )
         links_qs = (
             FlashSaleProduct.objects.filter(flash_sale=sale)
@@ -84,7 +80,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
             .prefetch_related(
                 Prefetch(
                     "product__media",
-                    queryset=ProductMedia.objects.order_by("-created_at", "-id"),
+                    queryset=ProductMedia.objects.order_by("-is_primary", "order", "id"),
                 )
             )
             .order_by("display_order", "-created_at")
@@ -346,21 +342,14 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Remplace toute photo existante plutot que d'en empiler une nouvelle :
-        # la grille n'affiche qu'une seule vignette par ligne (media[0]), donc
-        # accumuler plusieurs ProductMedia avec le meme `order=0` rendait le
-        # choix de "la" photo affichee ambigu/instable (une ancienne pouvait
-        # masquer la nouvelle apres rafraichissement de la page).
-        # F-02 : valide AVANT de supprimer l'ancienne photo (sinon un fichier
-        # invalide ferait perdre la photo existante).
+        # La grille ne montre que la photo principale : on la remplace, le reste
+        # de la galerie est conserve. Le fichier est valide avant toute suppression.
         try:
-            validate_file_field(ProductMedia(product=product), "file", file)
+            media = replace_primary_image(product=product, image_file=file)
         except DjangoValidationError as exc:
             return Response(
                 {"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST
             )
-        ProductMedia.objects.filter(product=product).delete()
-        media = add_product_image(product=product, image_file=file, order=0)
         return Response(
             {
                 "media_id": media.pk,
@@ -478,24 +467,15 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 continue
 
             used_product_ids.add(matched_product.pk)
-            # Une seule photo par produit dans cette grille : on remplace
-            # plutot que d'empiler (ambigu/instable si plusieurs photos a
-            # `order` egal pour le meme produit).
-            ProductMedia.objects.filter(product=matched_product).delete()
-
-            media = ProductMedia(
-                product=matched_product,
-                media_type=ProductMedia.MediaType.IMAGE,
-                alt_text=os.path.splitext(f.name)[0],
-                order=0,
-            )
-            media.file = f
             try:
-                validate_file_field(media, "file")  # F-02
+                media = replace_primary_image(
+                    product=matched_product,
+                    image_file=f,
+                    alt_text=os.path.splitext(f.name)[0],
+                )
             except DjangoValidationError as exc:
                 errors.append({"filename": f.name, "error": " ".join(exc.messages)})
                 continue
-            media.save()
             uploads.append(
                 {
                     "filename": f.name,

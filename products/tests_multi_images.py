@@ -13,10 +13,12 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
 from accounts.models import SellerProfile, User
+from flash_sales.models import FlashSale
 from products.models import Product, ProductMedia
 from products.services.images import (
     add_product_image,
@@ -162,3 +164,39 @@ class GalleryTests(ImagesTestCase):
     def test_reorder_refuses_incomplete_list(self):
         with self.assertRaises(ValidationError):
             reorder_images(self.product, [self.a.pk])
+
+
+class QuickPublishKeepsGalleryTests(ImagesTestCase):
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.sale = FlashSale.objects.create(
+            owner=self.seller,
+            title="Vente",
+            start_time=now,
+            end_time=now + timedelta(hours=2),
+        )
+        self.main, self.extra = (
+            add_product_image(product=self.product, image_file=photo()) for _ in range(2)
+        )
+        self.client.force_login(self.seller.user)
+
+    def assert_gallery_kept(self):
+        product = Product.objects.get(pk=self.product.pk)
+        self.assertEqual(len(product.images), 2)
+        self.assertNotEqual(product.primary_image.pk, self.main.pk)
+        self.assertIn(self.extra.pk, [m.pk for m in product.images])
+
+    def test_assign_image_replaces_only_the_primary(self):
+        url = reverse("flashsaleproduct-assign-image", kwargs={"flash_sale_pk": self.sale.pk})
+        response = self.client.post(url, {"product_id": self.product.pk, "file": photo()})
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assert_gallery_kept()
+
+    def test_bulk_upload_by_filename_replaces_only_the_primary(self):
+        url = reverse(
+            "flashsaleproduct-bulk-upload-images", kwargs={"flash_sale_pk": self.sale.pk}
+        )
+        response = self.client.post(url, {"files": [photo("Robe.png")]})
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assert_gallery_kept()
