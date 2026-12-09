@@ -656,3 +656,94 @@ class QualityTests(StudioBase):
         r = self.client.get(reverse("studio:home"))
         for word in ("Comment prendre une bonne photo", "Face", "Dos", "Détail", "Porté"):
             self.assertContains(r, word)
+
+
+# ───────────────────────── Retour visuel pendant le traitement ─────────────────────────
+class WaitingFeedbackTests(StudioBase):
+    def pending(self, shop=None, age=0, asset=None):
+        asset = asset or self.asset(shop or self.a)
+        job = StudioJob.objects.create(asset=asset, shop=asset.shop, status="processing")
+        if age:
+            StudioJob.objects.filter(pk=job.pk).update(created_at=timezone.now() - timedelta(seconds=age))
+        return asset, job
+
+    def test_pending_job_shows_spinner_next_to_text_and_live_region(self):
+        asset, job = self.pending()
+        self.client.force_login(self.ua)
+        for url in (reverse("studio:photo", args=[asset.pk]), reverse("studio:job_status", args=[job.pk])):
+            html = self.client.get(url).content.decode()
+            self.assertIn("animate-spin", html)
+            self.assertIn("data-studio-spinner", html)
+            self.assertIn("Traitement en cours", html)  # le texte reste
+        self.assertIn('id="studio-result" aria-live="polite"', self.client.get(reverse("studio:photo", args=[asset.pk])).content.decode())
+
+    def test_reassuring_text_only_after_30_seconds(self):
+        asset, job = self.pending(age=5)
+        self.client.force_login(self.ua)
+        self.assertNotContains(self.client.get(reverse("studio:job_status", args=[job.pk])), "peut prendre une minute")
+        StudioJob.objects.filter(pk=job.pk).update(created_at=timezone.now() - timedelta(seconds=45))
+        self.assertContains(self.client.get(reverse("studio:job_status", args=[job.pk])), "peut prendre une minute")
+
+    def test_finished_job_has_no_spinner(self):
+        asset = self.asset(self.a)
+        job = StudioJob.objects.create(asset=asset, shop=self.a, status="done")
+        self.client.force_login(self.ua)
+        self.assertNotContains(self.client.get(reverse("studio:job_status", args=[job.pk])), "animate-spin")
+
+    def _batch(self, n=3, done=1, waiting=True):
+        import uuid
+
+        token = uuid.uuid4()
+        assets = [self.asset(self.a) for _ in range(n)]
+        StudioAsset.objects.filter(pk__in=[a.pk for a in assets]).update(batch=token)
+        for a in assets[:done]:
+            _creation(self.a, asset=a)
+        if waiting:
+            StudioJob.objects.create(asset=assets[-1], shop=self.a, status="pending")
+        return token, assets
+
+    def test_batch_counter_and_progress(self):
+        token, _ = self._batch(n=5, done=3)
+        self.client.force_login(self.ua)
+        for url in (reverse("studio:batch", args=[token]), reverse("studio:batch_list", args=[token])):
+            r = self.client.get(url)
+            self.assertContains(r, "3 photos sur 5 traitées")
+            self.assertContains(r, 'max="5"')
+            self.assertContains(r, "animate-spin")
+        self.assertContains(self.client.get(reverse("studio:batch", args=[token])), 'id="batch-wrap" aria-live="polite"')
+
+    def test_batch_counter_singular_and_hidden_before_any_job(self):
+        token, _ = self._batch(n=3, done=1, waiting=False)
+        self.client.force_login(self.ua)
+        self.assertContains(self.client.get(reverse("studio:batch", args=[token])), "1 photo sur 3 traitée")
+        token2, _ = self._batch(n=2, done=0, waiting=False)
+        r = self.client.get(reverse("studio:batch", args=[token2]))
+        self.assertNotContains(r, "photo sur")
+        self.assertNotContains(r, "animate-spin")
+
+    def test_failed_photo_counts_as_processed(self):
+        token, assets = self._batch(n=2, done=0, waiting=False)
+        StudioJob.objects.create(asset=assets[0], shop=self.a, status="failed")
+        self.client.force_login(self.ua)
+        self.assertContains(self.client.get(reverse("studio:batch", args=[token])), "1 photo sur 2 traitée")
+
+    def test_action_forms_prevent_double_submit(self):
+        asset = self.asset(self.a)
+        token, _ = self._batch(n=2, done=0, waiting=False)
+        _creation(self.a)  # l'affiche n'a de formulaire qu'avec une photo traitée
+        self.client.force_login(self.ua)
+        for url in (reverse("studio:home"), reverse("studio:photo", args=[asset.pk]), reverse("studio:batch", args=[token]),
+                    reverse("studio:poster")):
+            html = self.client.get(url).content.decode()
+            self.assertIn('data-studio-submit="Envoi…"', html, url)
+            self.assertIn("js/hf-studio.js", html, url)
+            self.assertNotRegex(html, r'\son(click|submit)=')
+
+    def test_submit_script_is_static_and_declarative(self):
+        from pathlib import Path
+
+        from django.conf import settings as dj
+
+        js = (Path(dj.BASE_DIR) / "static" / "js" / "hf-studio.js").read_text(encoding="utf-8")
+        self.assertIn("data-studio-submit", js)
+        self.assertIn("disabled = true", js)

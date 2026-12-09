@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 import uuid
+from datetime import timedelta
 
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -128,6 +129,7 @@ def photo(request, pk: int):
     return render(request, "studio/photo.html", _ctx(
         request, asset=asset, form=form, creations=asset.creations.all(),
         job=asset.jobs.filter(status__in=["pending", "processing"]).first(),
+        slow=_is_slow(asset.jobs.all()),
     ))
 
 
@@ -160,7 +162,7 @@ def job_status(request, pk: int):
     """Fragment HTMX : interroge toutes les 2 s tant que le traitement n'est pas fini."""
     job = get_object_or_404(StudioJob, pk=pk, shop=request.studio_shop)
     resp = render(request, "studio/_job_status.html", _ctx(
-        request, job=job, creations=job.asset.creations.all(), asset=job.asset))
+        request, job=job, creations=job.asset.creations.all(), asset=job.asset, slow=_is_slow([job])))
     resp["Cache-Control"] = "no-store"
     return resp
 
@@ -261,6 +263,25 @@ def _safe_back(request, default: str) -> str:
     return default
 
 
+SLOW_AFTER_SECONDS = 30
+
+
+def _is_slow(jobs) -> bool:
+    """Un traitement en attente depuis plus de 30 s : on rassure (calcul serveur, sans script)."""
+    limit = timezone.now() - timedelta(seconds=SLOW_AFTER_SECONDS)
+    return any(j.created_at < limit for j in jobs if j.status in ("pending", "processing"))
+
+
+def _progress(assets) -> dict:
+    """Photos du lot traitees : une creation, ou un traitement termine en echec."""
+    done = sum(
+        1 for a in assets
+        if a.creations.all() or any(j.status == "failed" for j in a.jobs.all())
+    )
+    started = any(a.jobs.all() or a.creations.all() for a in assets)
+    return {"done": done, "total": len(assets), "show": started}
+
+
 def _pending_jobs(qs):
     return qs.filter(status__in=["pending", "processing"])
 
@@ -330,6 +351,7 @@ def batch(request, token):
     return render(request, "studio/batch.html", _ctx(
         request, token=token, assets=assets, form=ProcessForm(initial=processing.default_params(request.studio_shop)),
         products=apply.shop_products(request.studio_shop), waiting=_waiting(assets),
+        progress=_progress(assets), slow=_is_slow(j for a in assets for j in a.jobs.all()),
     ))
 
 
@@ -342,7 +364,8 @@ def batch_list(request, token):
     """Fragment HTMX du lot (rafraichi tant que des photos sont en traitement)."""
     token, assets = _batch_assets(request, token)
     resp = render(request, "studio/_batch_list.html", _ctx(
-        request, token=token, assets=assets, products=apply.shop_products(request.studio_shop), waiting=_waiting(assets)))
+        request, token=token, assets=assets, products=apply.shop_products(request.studio_shop), waiting=_waiting(assets),
+        progress=_progress(assets), slow=_is_slow(j for a in assets for j in a.jobs.all())))
     resp["Cache-Control"] = "no-store"
     return resp
 

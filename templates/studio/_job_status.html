@@ -1,6 +1,9 @@
 {% if job and job.status == "pending" or job and job.status == "processing" %}
 <div hx-get="{% url 'studio:job_status' job.pk %}{{ shop_qs }}" hx-trigger="every 2s" hx-swap="outerHTML"
-     class="w-full aspect-square rounded-xl border flex items-center justify-center text-sm text-gray-500">Traitement en cours…</div>
+     class="w-full aspect-square rounded-xl border flex flex-col items-center justify-center gap-1 text-sm text-gray-500 text-center px-3">
+  <p class="flex items-center"><svg class="animate-spin h-5 w-5 mr-2 text-primary shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true" data-studio-spinner><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>Traitement en cours…</span></p>
+  {% if slow %}<p class="text-xs text-gray-500">Cela peut prendre une minute. Garde cette page ouverte.</p>{% endif %}
+</div>
 {% else %}
   {% if job and job.status == "failed" %}<p class="text-sm text-red-600">{{ job.error_message }}</p>{% endif %}
   {% if job and job.error_message and job.status == "done" %}<p class="text-xs text-amber-700 mb-1">{{ job.error_message }}</p>{% endif %}

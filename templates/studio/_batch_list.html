@@ -1,4 +1,11 @@
 <div id="batch-list" {% if waiting %}hx-get="{% url 'studio:batch_list' token %}{{ shop_qs }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %} class="space-y-3">
+  {% if progress.show %}
+  <div class="bg-white rounded-xl border p-3 text-sm">
+    <p class="flex items-center font-semibold text-gray-900">{% if waiting %}<svg class="animate-spin h-5 w-5 mr-2 text-primary shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true" data-studio-spinner><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>{% endif %}{{ progress.done }} photo{{ progress.done|pluralize }} sur {{ progress.total }} traitée{{ progress.done|pluralize }}</p>
+    <progress class="w-full mt-2" value="{{ progress.done }}" max="{{ progress.total }}" aria-label="Avancement du lot"></progress>
+    {% if waiting and slow %}<p class="text-xs text-gray-500 mt-1">Cela peut prendre une minute. Garde cette page ouverte.</p>{% endif %}
+  </div>
+  {% endif %}
   {% for a in assets %}
   <div class="bg-white rounded-xl border p-3 flex gap-3">
     <img loading="lazy" class="w-24 h-24 rounded-lg object-cover bg-gray-100" alt="" src="{% url 'studio:file' 'original' a.pk %}{{ shop_qs }}">

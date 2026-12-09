@@ -5,7 +5,7 @@
   <a href="{% url 'studio:home' %}{{ shop_qs }}" class="text-sm text-gray-500">← HayaStudio</a>
   <h1 class="text-xl font-bold text-gray-900 mt-1 mb-4">Créer une affiche</h1>
   {% if not creations %}<p class="text-sm text-gray-500">Traite d'abord une photo : l'affiche est faite à partir d'une photo traitée.</p>{% else %}
-  <form method="post" class="bg-white rounded-xl border p-4 space-y-4">
+  <form method="post" class="bg-white rounded-xl border p-4 space-y-4" data-studio-submit="Envoi…">
     {% csrf_token %}
     {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
     {{ form.non_field_errors }}
@@ -32,7 +32,7 @@
       <label class="col-span-2">Vente (QR code) {{ form.sale.errors }}
         <select name="sale" class="border rounded-lg p-2 w-full"><option value="">—</option>{% for s in sales %}<option value="{{ s.pk }}">{{ s.title }}</option>{% endfor %}</select></label>
     </div>
-    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Créer l'affiche</button>
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Créer l'affiche</button>
   </form>
   {% endif %}
 </div>

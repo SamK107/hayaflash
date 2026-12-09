@@ -1,2 +1,4 @@
 {% extends "base.html" %}
+{% load static %}
 {% block navbar %}{% if is_seller_user %}{% include "partials/_nav_seller.html" %}{% endif %}{% endblock %}
+{% block extra_js %}<script src="{% static 'js/hf-studio.js' %}" defer></script>{% endblock %}

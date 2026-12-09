@@ -17,13 +17,13 @@
   {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
 
   {% include "studio/_guide.html" %}
-  <form method="post" action="{% url 'studio:upload' %}" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 mb-6">
+  <form method="post" action="{% url 'studio:upload' %}" data-studio-submit="Envoi…" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 mb-6">
     {% csrf_token %}
     {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
     <label class="block font-semibold text-gray-900 mb-1" for="studio-photos">Ajouter des photos</label>
     <p class="text-xs text-gray-500 mb-3">Pose le produit sur une surface unie, en lumière du jour. JPEG, PNG ou WebP, 10 Mo max.</p>
     <input id="studio-photos" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple class="block w-full text-sm mb-3">
-    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Importer</button>
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Importer</button>
   </form>
 
   {% if assets %}
