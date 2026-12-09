@@ -544,6 +544,20 @@ class PreviewImagesAPITests(CatalogBaseTestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
 
+class RemovedBulkUploadRouteTests(CatalogBaseTestCase):
+    def test_old_page_gets_a_clear_410_and_nothing_is_written(self) -> None:
+        product = create_product(owner=self.seller, name="Robe", price=Decimal("100"), stock=5)
+        self.api.force_authenticate(user=self.seller_user)
+        res = self.api.post(
+            f"/api/v1/flash-sales/{self.sale.pk}/products/bulk-upload-images/",
+            {"files": [PreviewImagesAPITests._tiny_png("Robe.png")]},
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 410)
+        self.assertIn("Rechargez", res.content.decode())
+        self.assertFalse(product.media.exists())
+
+
 class AddImageAPITests(CatalogBaseTestCase):
     def setUp(self) -> None:
         super().setUp()

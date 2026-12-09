@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.db.models.deletion import ProtectedError
+from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -391,6 +392,18 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 {"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST
             )
         return self._photo_response(request, product, media)
+
+    @action(detail=False, methods=["post"], url_path="bulk-upload-images")
+    def bulk_upload_images_gone(self, request, flash_sale_pk=None):
+        """Ancien envoi groupe, retire (il attribuait les photos sans demander).
+        Reste declare pour une page ouverte avant la mise a jour : 410 explicite,
+        rien n'est ecrit. Reponse en texte : l'ancien script affiche alors son
+        message d'erreur au lieu de ne rien dire."""
+        return HttpResponse(
+            "Cette page n'est plus à jour. Rechargez-la pour envoyer vos photos.",
+            status=410,
+            content_type="text/plain; charset=utf-8",
+        )
 
     @action(detail=False, methods=["post"], url_path="preview-images")
     def preview_images(self, request, flash_sale_pk=None):

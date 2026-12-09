@@ -149,6 +149,12 @@ urlpatterns = [
         FlashSaleProductViewSet.as_view({"post": "duplicate_from"}),
         name="flashsaleproduct-duplicate-from",
     ),
+    # Retiree : repond 410 avec un message (pages ouvertes avant la mise a jour).
+    path(
+        "flash-sales/<int:flash_sale_pk>/products/bulk-upload-images/",
+        FlashSaleProductViewSet.as_view({"post": "bulk_upload_images_gone"}),
+        name="flashsaleproduct-bulk-upload-gone",
+    ),
     path(
         "flash-sales/<int:flash_sale_pk>/products/preview-images/",
         FlashSaleProductViewSet.as_view({"post": "preview_images"}),

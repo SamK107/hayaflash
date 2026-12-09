@@ -198,7 +198,7 @@ hayaflash/
 |---|---|
 | Refactor `Product` en catalogue réutilisable par vendeur (`owner` + `FlashSaleProduct` through-model, remplace `Product.flash_sale`) | ✅ Fait — migration en 3 temps testée sur copie DB réelle |
 | Page `/<flash_sale_pk>/quick-publish/` : grille Alpine.js/Tailwind pour publier/mettre à jour 20+ produits en une fois (prix promo, stock, ordre) | ✅ Fait |
-| API DRF `FlashSaleProductViewSet` (`catalog`, `bulk-update` transactionnel tout-ou-rien, `duplicate-from`, `bulk-upload-images`, `assign-image`, `archive-product`, `delete-product`) | ✅ Fait |
+| API DRF `FlashSaleProductViewSet` (`catalog`, `bulk-update` transactionnel tout-ou-rien, `duplicate-from`, `preview-images`, `add-image`, `assign-image`, `archive-product`, `delete-product`) | ✅ Fait |
 | Upload photo groupé : rattachement auto par nom de fichier normalisé (espaces/`_`/`-` équivalents), puis par ordre de dépôt sur les lignes sans photo, puis création automatique d'une nouvelle ligne (photo déjà en place) si aucune correspondance | ✅ Fait |
 | Masquer/réafficher un produit catalogue (`is_active`, sans le supprimer) et suppression définitive (protégée par `on_delete=PROTECT` sur `Order`/`OrderItem.product` — refusée avec message explicite si le produit a déjà des commandes) | ✅ Fait |
 | Mode support (`/admin/sellers/<seller_id>/<flash_sale_pk>/quick-publish/`, staff only, `?seller_id=` impersonation) | ✅ Fait |
