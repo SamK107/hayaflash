@@ -819,3 +819,49 @@ class DispatchFailureTests(StudioBase):
         self.assertContains(self.client.get(reverse("studio:job_status", args=[job.pk])), "animate-spin")
         job.refresh_from_db()
         self.assertEqual(job.status, "pending")
+
+
+# ───────────────────────── « Améliorer » ne dénature pas les couleurs ─────────────────────────
+class EnhanceColorTests(TestCase):
+    def _cutout(self, color, highlight=(78, 76, 80)):
+        """Produit sombre détouré : fond transparent (noir sous l'alpha, comme rembg), un léger reflet."""
+        img = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rectangle((40, 40, 160, 160), fill=color + (255,))
+        d.rectangle((60, 60, 90, 80), fill=highlight + (255,))
+        return img
+
+    def test_black_product_stays_black_and_neutral(self):
+        for color in ((43, 41, 45), (45, 43, 47)):  # mesures du sac en cuir noir, face et dos
+            out = images.enhance(self._cutout(color))
+            r, g, b, a = out.getpixel((120, 120))
+            self.assertEqual(a, 255)
+            self.assertLess(max(r, g, b), 60, (r, g, b))  # reste noir
+            self.assertLessEqual(max(r, g, b) - min(r, g, b), 6, (r, g, b))  # reste neutre
+
+    def test_transparent_pixels_do_not_change_the_result(self):
+        tight = self._cutout((43, 41, 45)).crop((40, 40, 161, 161))
+        wide = self._cutout((43, 41, 45))
+        a = images.enhance(tight).getpixel((80, 80))
+        b = images.enhance(wide).getpixel((120, 120))
+        for x, y in zip(a, b, strict=True):
+            self.assertAlmostEqual(x, y, delta=1)
+
+    def test_fully_transparent_image_does_not_crash(self):
+        out = images.enhance(Image.new("RGBA", (20, 20), (0, 0, 0, 0)))
+        self.assertEqual(out.getpixel((5, 5))[3], 0)
+
+
+class BatchMobileTests(StudioBase):
+    def test_batch_card_offers_zoom_and_large_controls(self):
+        import uuid
+
+        token = uuid.uuid4()
+        asset = self.asset(self.a)
+        StudioAsset.objects.filter(pk=asset.pk).update(batch=token)
+        _creation(self.a, asset=asset)
+        self.client.force_login(self.ua)
+        html = self.client.get(reverse("studio:batch", args=[token])).content.decode()
+        self.assertEqual(html.count("data-studio-zoom class="), 2)  # original et résultat
+        self.assertEqual(html.count("min-h-[44px]"), 3)  # liste, Garder, Ignorer
+        self.assertNotIn("w-24 h-24", html)

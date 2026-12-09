@@ -7,23 +7,33 @@
   </div>
   {% endif %}
   {% for a in assets %}
-  <div class="bg-white rounded-xl border p-3 flex gap-3">
-    <img loading="lazy" class="w-24 h-24 rounded-lg object-cover bg-gray-100" alt="" src="{% url 'studio:file' 'original' a.pk %}{{ shop_qs }}">
+  <div class="bg-white rounded-xl border p-3 space-y-3">
     {% with c=a.creations.all|first %}
-    {% if c %}<a href="{% url 'studio:creation' c.pk %}{{ shop_qs }}"><img loading="lazy" class="w-24 h-24 rounded-lg object-cover bg-gray-100" alt="Résultat" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}"></a>
-    <form method="post" action="{% url 'studio:review' c.pk %}{{ shop_qs }}" class="flex-1 text-sm space-y-2">
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" data-studio-zoom class="block w-full" aria-label="Agrandir la photo d'origine">
+        <img loading="lazy" class="w-full aspect-square rounded-lg object-contain bg-gray-100" alt="Photo d'origine" src="{% url 'studio:file' 'original' a.pk %}{{ shop_qs }}"></button>
+      {% if c %}<button type="button" data-studio-zoom class="block w-full" aria-label="Agrandir le résultat">
+        <img loading="lazy" class="w-full aspect-square rounded-lg object-contain bg-gray-100" alt="Résultat" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}"></button>
+      {% else %}{% with last=a.jobs.all|first %}<div class="w-full aspect-square rounded-lg border border-dashed flex items-center justify-center text-center p-2">
+        {% if last.status == "failed" %}<p class="text-sm text-red-600">{{ last.error_message }} Relance avec « Traiter tout le lot ».</p>
+        {% else %}<p class="text-sm text-gray-500">{% if last.status == "pending" or last.status == "processing" %}En attente…{% else %}Pas encore traitée{% endif %}</p>{% endif %}
+      </div>{% endwith %}{% endif %}
+    </div>
+    {% if c %}
+    <p class="text-xs text-gray-500">Touche une photo pour l'agrandir. <a class="underline" href="{% url 'studio:creation' c.pk %}{{ shop_qs }}">Voir en détail</a></p>
+    <form method="post" action="{% url 'studio:review' c.pk %}{{ shop_qs }}" class="text-sm space-y-2">
       {% csrf_token %}<input type="hidden" name="back" value="{% url 'studio:batch' token %}{{ shop_qs }}">
       {% if c.applied_media_id %}<p class="text-green-700">✓ Ajoutée à « {{ c.product.name }} »</p>
       {% elif c.review == "ignored" %}<p class="text-gray-500">Ignorée</p>
       {% else %}
       {% if c.quality_warning %}<p class="text-xs text-amber-700 mb-1" role="status">{{ c.warning_message }}</p>{% endif %}
-      <select name="product" class="border rounded-lg p-1.5 w-full"><option value="">Rattacher à un produit (facultatif)</option>{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select>
-      <div class="flex gap-2"><button name="decision" value="keep" class="bg-primary text-white px-3 py-1.5 rounded-lg font-semibold">Garder</button>
-      <button name="decision" value="ignore" class="border px-3 py-1.5 rounded-lg">Ignorer</button></div>
+      <label class="block"><span class="text-xs text-gray-500">Rattacher à un produit (facultatif)</span>
+      <select name="product" class="border rounded-lg px-2 w-full min-h-[44px] mt-1"><option value="">Aucun produit</option>{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></label>
+      <div class="flex gap-2"><button name="decision" value="keep" class="flex-1 min-h-[44px] bg-primary text-white px-3 rounded-lg font-semibold">Garder</button>
+      <button name="decision" value="ignore" class="flex-1 min-h-[44px] border px-3 rounded-lg">Ignorer</button></div>
       {% if c.review == "kept" %}<p class="text-xs text-gray-500">Gardée</p>{% endif %}{% endif %}
     </form>
-    {% else %}{% with last=a.jobs.all|first %}{% if last.status == "failed" %}<p class="text-sm text-red-600 self-center">{{ last.error_message }} Relance avec « Traiter tout le lot ».</p>
-    {% else %}<p class="text-sm text-gray-500 self-center">{% if last.status == "pending" or last.status == "processing" %}En attente…{% else %}Pas encore traitée{% endif %}</p>{% endif %}{% endwith %}{% endif %}
+    {% endif %}
     {% endwith %}
   </div>
   {% endfor %}

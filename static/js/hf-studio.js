@@ -1,4 +1,4 @@
-/* HayaStudio : evite le double envoi des formulaires qui declenchent un traitement.
+/* HayaStudio : agrandissement des photos au toucher, et pas de double envoi des formulaires de traitement.
  *   <form data-studio-submit="Envoi…"> : a l'envoi, le bouton est desactive et son libelle devient « Envoi… ».
  * Pas de script inline (CSP). Le bouton est restaure si la page revient du cache (bouton « retour »). */
 (function () {
@@ -20,6 +20,12 @@
       btn.disabled = true;
       btn.setAttribute("aria-busy", "true");
     }, 0);
+  });
+  // Un toucher sur <button data-studio-zoom> ouvre sa photo en plein ecran (visionneuse de hf-base.js).
+  document.addEventListener("click", function (e) {
+    var trigger = e.target.closest && e.target.closest("[data-studio-zoom]");
+    var img = trigger && trigger.querySelector("img");
+    if (img && window.hfZoom) window.hfZoom(img);
   });
   window.addEventListener("pageshow", function (e) {
     if (!e.persisted) return;

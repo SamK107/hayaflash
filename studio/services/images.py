@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import io
 
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps, ImageStat
 
 MAX_WORK_SIDE = 2000
 FORMAT_SIZES = {"1:1": (1080, 1080), "4:5": (1080, 1350), "9:16": (1080, 1920)}
@@ -41,11 +41,18 @@ def alpha_ratio(rgba: Image.Image) -> float:
 
 
 def enhance(img: Image.Image) -> Image.Image:
-    """Luminosite / contraste / nettete moderes (bouton « Ameliorer »)."""
-    rgb = img.convert("RGB")
-    rgb = ImageOps.autocontrast(rgb, cutoff=1)
-    rgb = ImageEnhance.Brightness(rgb).enhance(1.05)
-    rgb = ImageEnhance.Contrast(rgb).enhance(1.08)
+    """Luminosite / contraste / nettete moderes (bouton « Ameliorer »), sans changer les couleurs.
+
+    Pas d'autocontraste : il etire chaque canal separement (un cuir noir virait au bleu) et eclaircit
+    un produit sombre jusqu'au gris. Le contraste pivote sur la luminosite moyenne du seul produit :
+    les pixels transparents du detourage ne comptent pas.
+    """
+    rgb = ImageEnhance.Brightness(img.convert("RGB")).enhance(1.05)
+    mask = img.getchannel("A").point(lambda v: 255 if v > 24 else 0) if img.mode == "RGBA" else None
+    if mask is not None and not mask.getbbox():
+        mask = None
+    mean = int(ImageStat.Stat(rgb.convert("L"), mask).mean[0] + 0.5)
+    rgb = Image.blend(Image.new("RGB", rgb.size, (mean, mean, mean)), rgb, 1.08)
     rgb = ImageEnhance.Sharpness(rgb).enhance(1.25)
     if img.mode == "RGBA":
         rgb.putalpha(img.getchannel("A"))
