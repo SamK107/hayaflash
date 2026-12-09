@@ -387,9 +387,10 @@
       });
       var first = items[0];
       var last = items[items.length - 1];
-      var inside = viewer.root.contains(document.activeElement);
-      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+      var focused = e.target; // l'element qui a le focus recoit la touche
+      var inside = viewer.root.contains(focused);
+      if (e.shiftKey && (!inside || focused === first)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (!inside || focused === last)) { e.preventDefault(); first.focus(); }
     }
   });
 })();
