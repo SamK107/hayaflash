@@ -39,6 +39,21 @@
     font-size: 0.75rem; color: #9ca3af; pointer-events: none; }
   .qp-check { width: 1.25rem; height: 1.25rem; accent-color: #FF4D2E; }
   .qp-thumb { width: 3.5rem; height: 3.5rem; }
+  .qp-add { display: flex; justify-content: center; gap: 0.2rem; width: 100%; min-width: 3rem;
+    margin-top: 0.25rem; padding: 0.2rem 0; border-radius: 0.4rem; font-size: 0.75rem;
+    font-weight: 700; color: #FF4D2E; background: #fff1ee; }
+  .qp-add:disabled { color: #9ca3af; background: #f3f4f6; cursor: not-allowed; }
+  .qp-modal { position: fixed; inset: 0; z-index: 60; background: rgba(17,24,39,0.6);
+    display: flex; align-items: flex-end; justify-content: center; }
+  .qp-panel { background: #fff; width: 100%; max-width: 40rem; max-height: 92vh;
+    display: flex; flex-direction: column; border-radius: 1rem 1rem 0 0; }
+  .qp-lines { overflow-y: auto; padding: 0 1rem; }
+  .qp-line { display: flex; gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid #f3f4f6; }
+  .qp-line img { width: 4rem; height: 4rem; object-fit: cover; border-radius: 0.5rem; flex-shrink: 0; }
+  .qp-fields { flex: 1; min-width: 0; display: grid; gap: 0.4rem; }
+  .qp-out { opacity: 0.55; }
+  .qp-warn { color: #b91c1c; font-size: 0.75rem; font-weight: 600; }
+  @media (min-width: 640px) { .qp-modal { align-items: center; } .qp-panel { border-radius: 1rem; } }
   .qp-iconbtn { display: inline-flex; align-items: center; justify-content: center;
     width: 2.5rem; height: 2.5rem; border-radius: 0.6rem; }
   .qp-iconbtn:hover { background: #f9fafb; }
@@ -154,12 +169,14 @@
              @change="handleFiles($event.target.files); $event.target.value = ''">
       <input type="file" accept="image/*" x-ref="rowFileInput" class="hidden"
              @change="uploadRowImage($event.target.files[0]); $event.target.value = ''">
+      <input type="file" multiple accept="image/*" x-ref="addFileInput" class="hidden"
+             @change="addPhotos($event.target.files); $event.target.value = ''">
       <i data-lucide="upload-cloud" class="w-8 h-8 mx-auto text-gray-300 mb-2"></i>
       <p class="text-sm text-gray-500">
         Glissez vos photos ici, ou
         <button type="button" class="text-primary font-semibold hover:underline" @click="$refs.fileInput.click()">parcourir</button>
       </p>
-      <p class="text-xs text-gray-400 mt-1">Déposez vos photos dans le même ordre que vos lignes : elles se positionnent automatiquement sur les lignes sans photo. Nommer le fichier comme le produit fonctionne aussi. Une photo sans ligne correspondante crée directement une nouvelle ligne — il ne reste qu'à renseigner nom/prix/stock. Max 5 Mo/photo.</p>
+      <p class="text-xs text-gray-400 mt-1">Un aperçu vous montre où ira chaque photo : rien n'est envoyé avant votre confirmation. Les photos de téléphone suivent l'ordre de vos lignes sans photo ; les fichiers nommés <strong>nom-du-produit__dos.jpg</strong> (HayaStudio) vont sur ce produit.</p>
       <template x-if="uploadingCount > 0">
         <p class="text-xs text-primary mt-2" x-text="`Envoi de ${uploadingCount} photo(s)...`"></p>
       </template>
@@ -238,7 +255,7 @@
           </div>
           <div class="qp-photo">
             <button type="button" class="qp-thumb relative block"
-                    title="Changer la photo"
+                    title="Changer la photo principale" aria-label="Changer la photo principale"
                     @click="openRowFilePicker(row)">
               <template x-if="row.image_url">
                 <img :src="row.image_url" alt="" class="w-full h-full rounded-lg object-cover">
@@ -251,6 +268,12 @@
               <div class="qp-overlay absolute inset-0 rounded-lg flex items-center justify-center">
                 <i data-lucide="camera" class="w-4 h-4 text-white"></i>
               </div>
+            </button>
+            <button type="button" class="qp-add" @click="openAddPicker(row)" :disabled="galleryFull(row)"
+                    :title="galleryFull(row) ? 'Limite de photos de votre plan atteinte' : 'Ajouter des photos'"
+                    :aria-label="'Ajouter des photos, ' + photoCount(row) + (maxPhotos ? ' sur ' + maxPhotos : '')">
+              <span aria-hidden="true">+</span>
+              <span x-text="photoCount(row) + (maxPhotos ? '/' + maxPhotos : '')"></span>
             </button>
           </div>
           <div class="qp-name">
@@ -321,6 +344,67 @@
     </div>
   </div>
 
+  <!-- Aperçu de l'envoi groupé : rien n'est envoyé avant « Confirmer » -->
+  <template x-if="preview">
+    <div class="qp-modal" role="dialog" aria-modal="true" aria-labelledby="qp-preview-title"
+         @keydown.escape.window="closePreview()">
+      <div class="qp-panel">
+        <div class="px-4 py-3 border-b border-gray-100">
+          <h2 id="qp-preview-title" class="text-base font-bold text-gray-900">Vérifiez vos photos</h2>
+          <p class="text-xs text-gray-500" x-show="maxPhotos">Maximum <span x-text="maxPhotos"></span> photos par produit avec votre plan.</p>
+          <p class="qp-warn" x-show="Object.keys(previewExcluded()).length"
+             x-text="Object.keys(previewExcluded()).length + ' photo(s) ne seront pas envoyées (voir ci-dessous).'"></p>
+        </div>
+        <div class="qp-lines">
+          <template x-for="line in preview.lines" :key="line.key">
+            <div class="qp-line">
+              <img :src="line.url" alt="" :class="(line.target === 'skip' || previewExcluded()[line.key]) && 'qp-out'">
+              <div class="qp-fields">
+                <p class="text-xs text-gray-500 truncate"><span x-text="line.filename"></span> · <span x-text="line.how"></span></p>
+                <select class="hf-input" x-model="line.target" @change="line.mode = 'add'" :aria-label="'Produit pour ' + line.filename">
+                  <option value="new" :selected="line.target === 'new'" x-text="line.newName ? 'Nouveau produit : ' + line.newName : 'Nouveau produit'"></option>
+                  <option value="skip">Ne pas envoyer</option>
+                  <template x-for="product in preview.products" :key="product.id">
+                    <option :value="String(product.id)" :selected="line.target === String(product.id)"
+                            x-text="product.name + ' (' + product.photo_count + ' photo(s))'"></option>
+                  </template>
+                </select>
+                <select class="hf-input" x-model="line.role" x-show="line.target !== 'skip'" :aria-label="'Vue de ' + line.filename">
+                  <option value="libre" :selected="line.role === 'libre'">Vue : libre</option>
+                  <option value="face" :selected="line.role === 'face'">Vue : face</option>
+                  <option value="dos" :selected="line.role === 'dos'">Vue : dos</option>
+                  <option value="detail" :selected="line.role === 'detail'">Vue : détail</option>
+                  <option value="porte" :selected="line.role === 'porte'">Vue : porté</option>
+                </select>
+                <template x-if="previewProduct(line) && previewProduct(line).photo_count > 0">
+                  <div class="flex items-center gap-2">
+                    <select class="hf-input" x-model="line.mode" :aria-label="'Ajouter ou remplacer avec ' + line.filename">
+                      <option value="add">Ajouter à la galerie</option>
+                      <option value="replace">Remplacer la photo principale</option>
+                    </select>
+                    <template x-if="line.mode === 'replace'">
+                      <span class="flex items-center gap-1 qp-warn">
+                        <img :src="previewProduct(line).primary_url" alt="Photo qui sera supprimée" style="width:2.5rem;height:2.5rem;">
+                        sera supprimée
+                      </span>
+                    </template>
+                  </div>
+                </template>
+                <p class="qp-warn" x-show="previewExcluded()[line.key]" x-text="previewExcluded()[line.key]"></p>
+              </div>
+            </div>
+          </template>
+        </div>
+        <div class="flex gap-3 px-4 py-3 border-t border-gray-100">
+          <button type="button" @click="closePreview()" class="px-4 py-3 text-sm font-semibold text-gray-600">Annuler</button>
+          <button type="button" @click="confirmPreview()" :disabled="previewSendCount() === 0"
+                  class="flex-1 py-3 text-sm font-bold text-white bg-primary rounded-xl disabled:opacity-60"
+                  x-text="'Confirmer ' + previewSendCount() + ' photo(s)'"></button>
+        </div>
+      </div>
+    </div>
+  </template>
+
   <!-- Mobile : barre collee en bas d'ecran (plus besoin de defiler tout le
        catalogue pour publier) ; >= 900px : alignee a droite comme avant. -->
   <div class="qp-bar flex items-center justify-end gap-3">
@@ -336,7 +420,8 @@
 <div id="qp-config" hidden
      data-catalog-url="{{ api_catalog_url }}"
      data-bulk-update-url="{{ api_bulk_update_url }}"
-     data-bulk-upload-url="{{ api_bulk_upload_url }}"
+     data-preview-images-url="{{ api_preview_images_url }}"
+     data-add-image-url="{{ api_add_image_url }}"
      data-assign-image-url="{{ api_assign_image_url }}"
      data-duplicate-url="{{ api_duplicate_url }}"
      data-archive-product-url="{{ api_archive_product_url }}"

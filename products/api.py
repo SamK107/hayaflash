@@ -48,7 +48,7 @@ MAX_BULK_IMAGES = 30
 
 class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
     """Pas de ModelViewSet classique : les operations sont des actions
-    metier (catalog / bulk-update / duplicate-from / bulk-upload-images)
+    metier (catalog / bulk-update / duplicate-from / preview-images / add-image)
     plutot que du CRUD REST generique sur FlashSaleProduct."""
 
     def _sale(self, flash_sale_pk):
@@ -128,7 +128,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         results: list[dict] = []  # {index, product_id} par mutation reussie,
         # dans l'ordre d'envoi -- permet au front de retrouver l'id du
         # produit nouvellement cree pour lui attacher une photo en attente
-        # (upload groupe -> nouvelle ligne, cf. FlashSaleProductViewSet.bulk_upload_images).
+        # (envoi groupe -> nouvelle ligne, cf. FlashSaleProductViewSet.preview_images).
 
         try:
             with transaction.atomic():

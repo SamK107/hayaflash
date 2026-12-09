@@ -128,7 +128,8 @@ function quickPublishApp() {
     // aucune interpolation Django dans le JS).
     apiCatalogUrl: cfg.catalogUrl,
     apiBulkUpdateUrl: cfg.bulkUpdateUrl,
-    apiBulkUploadUrl: cfg.bulkUploadUrl,
+    apiPreviewImagesUrl: cfg.previewImagesUrl,
+    apiAddImageUrl: cfg.addImageUrl,
     apiAssignImageUrl: cfg.assignImageUrl,
     apiDuplicateUrl: cfg.duplicateUrl,
     apiArchiveProductUrl: cfg.archiveProductUrl,
@@ -136,6 +137,9 @@ function quickPublishApp() {
     showArchived: false,
     saleDetailUrl: cfg.saleDetailUrl,
     pendingUploadRow: null,
+    pendingAddRow: null,
+    maxPhotos: null,   // limite du plan par produit (null = pas de limite)
+    preview: null,     // envoi groupe en attente de confirmation
 
     get selectedCount() {
       return this.rows.filter(r => r.selected).length;
@@ -171,6 +175,7 @@ function quickPublishApp() {
         const existingByProductId = {};
         (data.flash_sale_products || []).forEach(fsp => { existingByProductId[fsp.product.id] = fsp; });
 
+        this.maxPhotos = data.max_photos;
         this.rows = (data.catalog || []).map(p => {
           const link = existingByProductId[p.id];
           return {
@@ -180,6 +185,8 @@ function quickPublishApp() {
             name: p.name,
             price: parseFloat(p.price),
             image_url: (p.media && p.media[0]) ? p.media[0].file_url : null,
+            photo_count: (p.media || []).filter(m => m.media_type === 'image' && m.file_url).length,
+            pendingPhotos: [],
             selected: !!link,
             promo_price: link && link.promo_price ? parseFloat(link.promo_price) : null,
             stock: p.stock_available,
@@ -201,10 +208,9 @@ function quickPublishApp() {
         name: '',
         price: 0,
         image_url: null,
-        pendingFile: null,  // File en attente d'envoi, posee via une photo
-        // groupee non rattachee (ni par nom, ni par position) : le produit
-        // n'existe pas encore, la photo ne peut etre envoyee au serveur
-        // qu'apres sa creation (cf. publish()).
+        photo_count: 0,
+        pendingPhotos: [],  // {file, role} : le produit n'existe pas encore,
+        // les photos partent apres sa creation (cf. publish()).
         selected: true,
         promo_price: null,
         stock: 0,
@@ -316,114 +322,217 @@ function quickPublishApp() {
       this.$refs.rowFileInput.click();
     },
 
+    // Envoie une photo (reduite si elle est lourde) ; leve en cas de refus.
+    async sendPhoto(url, productId, file, role) {
+      const photo = window.hfShrinkPhoto ? await window.hfShrinkPhoto(file) : file;
+      const formData = new FormData();
+      formData.append('file', photo, photo.name || file.name);
+      formData.append('product_id', productId);
+      if (role) formData.append('role', role);
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': this.csrfToken() },
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Erreur pendant l\'envoi de la photo.');
+      const row = this.rows.find(r => r.product_id === data.product_id);
+      if (row) {
+        row.image_url = data.primary_url;
+        row.photo_count = data.photo_count;
+      }
+      return data;
+    },
+
+    // Bouton sur la vignette : remplace la photo principale.
     async uploadRowImage(file) {
       const row = this.pendingUploadRow;
       this.pendingUploadRow = null;
       if (!file || !row) return;
 
       if (row.isNew) {
-        // Produit pas encore cree : on garde la photo en memoire, elle
-        // partira vers le serveur au moment de publish() une fois le
-        // produit reellement cree (meme mecanisme que pour une photo
-        // groupee sans correspondance, cf. handleFiles).
-        row.pendingFile = file;
+        // Produit pas encore cree : photo gardee en memoire jusqu'a publish().
+        row.pendingPhotos.splice(0, 1, { file, role: '' });
         row.image_url = URL.createObjectURL(file);
         return;
       }
       if (!row.product_id) return;
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('product_id', row.product_id);
       try {
-        const res = await fetch(this.apiAssignImageUrl, {
-          method: 'POST',
-          headers: { 'X-CSRFToken': this.csrfToken() },
-          body: formData,
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Erreur pendant l\'envoi de la photo.');
-        row.image_url = data.url;
-        this.setMessage('Photo mise a jour.', 'success');
+        await this.sendPhoto(this.apiAssignImageUrl, row.product_id, file);
+        this.setMessage('Photo principale mise à jour.', 'success');
       } catch (e) {
         this.setMessage(e.message, 'error');
       }
     },
 
-    async handleFiles(fileList) {
+    // Bouton « + » : ajoute a la galerie.
+    photoCount(row) {
+      return row.isNew ? row.pendingPhotos.length : row.photo_count;
+    },
+
+    galleryFull(row) {
+      return this.maxPhotos !== null && this.photoCount(row) >= this.maxPhotos;
+    },
+
+    openAddPicker(row) {
+      this.pendingAddRow = row;
+      this.$refs.addFileInput.click();
+    },
+
+    async addPhotos(fileList) {
+      const row = this.pendingAddRow;
+      this.pendingAddRow = null;
       const files = Array.from(fileList || []);
+      if (!row || !files.length) return;
+      const room = this.maxPhotos === null ? files.length : Math.max(0, this.maxPhotos - this.photoCount(row));
+      const kept = files.slice(0, room);
+      const dropped = files.slice(room).map(f => f.name);
+      const refused = [];
+      if (row.isNew) {
+        kept.forEach(file => row.pendingPhotos.push({ file, role: '' }));
+        if (!row.image_url && kept.length) row.image_url = URL.createObjectURL(kept[0]);
+      } else {
+        for (const file of kept) {
+          try {
+            await this.sendPhoto(this.apiAddImageUrl, row.product_id, file);
+          } catch (e) {
+            refused.push(`${file.name} (${e.message})`);
+          }
+        }
+      }
+      const parts = [`${kept.length - refused.length} photo(s) ajoutée(s)`];
+      if (dropped.length) parts.push(`écartée(s), limite de ${this.maxPhotos} photos par produit : ${dropped.join(', ')}`);
+      if (refused.length) parts.push(`refusée(s) : ${refused.join(', ')}`);
+      this.setMessage(parts.join(' · ') + '.', dropped.length || refused.length ? 'warning' : 'success');
+    },
+
+    // Envoi groupe : on demande une proposition, rien n'est envoye avant
+    // la confirmation dans l'apercu.
+    async handleFiles(fileList) {
+      const files = Array.from(fileList || []).filter(f => (f.type || '').startsWith('image/'));
       if (files.length === 0) return;
-      this.uploadingCount = files.length;
-      const formData = new FormData();
-      files.forEach(f => formData.append('files', f));
-      // Ordre des lignes actuellement affichees (produits deja crees
-      // seulement -- une ligne "nouvelle" pas encore publiee n'a pas de
-      // product_id et ne peut pas recevoir de photo pour l'instant) :
-      // sert de filet de secours positionnel quand le nom du fichier ne
-      // correspond a aucun produit (photos prises au telephone, non
-      // renommees). Le vendeur depose ses photos dans le meme ordre que
-      // ses lignes, aucun renommage requis.
       const productOrder = this.rows.filter(r => !r.isNew && r.product_id).map(r => r.product_id);
-      formData.append('product_order', JSON.stringify(productOrder));
       try {
-        const res = await fetch(this.apiBulkUploadUrl, {
+        const res = await fetch(this.apiPreviewImagesUrl, {
           method: 'POST',
-          headers: { 'X-CSRFToken': this.csrfToken() },
-          body: formData,
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrfToken() },
+          body: JSON.stringify({ filenames: files.map(f => f.name), product_order: productOrder }),
         });
         const data = await res.json();
-        let byPosition = 0;
-        (data.uploads || []).forEach(u => {
-          const row = this.rows.find(r => r.product_id === u.auto_assigned_product_id);
-          if (row) row.image_url = u.url;
-          if (u.match_kind === 'position') byPosition += 1;
-        });
-
-        // Photos sans correspondance (ni nom, ni ligne existante vide) :
-        // plutot que de forcer un rattachement manuel, on cree directement
-        // une ligne vide par photo, dans l'ordre de depot, avec la photo
-        // deja en place (previsualisation locale). Le vendeur n'a plus qu'a
-        // renseigner nom/prix/stock ; la photo part vers le serveur des que
-        // la ligne est publiee (cf. publish()), une fois le produit cree.
-        const unmatched = data.errors || [];
-        const newRows = unmatched.map(err => {
-          const file = files.find(f => f.name === err.filename);
-          return {
-            key: 'new' + Date.now() + Math.random(),
-            isNew: true,
-            product_id: null,
-            name: '',
-            price: 0,
-            image_url: file ? URL.createObjectURL(file) : null,
-            pendingFile: file || null,
-            selected: true,
-            promo_price: null,
-            stock: 0,
-            display_order: 0,
-            isActive: true,
-          };
-        });
-        if (newRows.length) {
-          this.rows.splice(0, 0, ...newRows);
-          this.refreshIcons();
-        }
-
-        const parts = [];
-        if (data.uploads && data.uploads.length) {
-          const positionNote = byPosition ? ` (dont ${byPosition} par ordre de dépôt)` : '';
-          parts.push(`${data.uploads.length} photo(s) rattachée(s)${positionNote}`);
-        }
-        if (newRows.length) {
-          parts.push(`${newRows.length} nouvelle(s) ligne(s) créée(s) avec photo à compléter`);
-        }
-        if (parts.length) {
-          this.setMessage(parts.join(' · ') + '.', newRows.length && !data.uploads?.length ? 'warning' : 'success');
-        }
+        if (!res.ok) throw new Error(data.detail || 'Erreur pendant la préparation des photos.');
+        this.maxPhotos = data.max_photos;
+        this.preview = {
+          products: data.products,
+          lines: data.assignments.map(a => ({
+            key: 'l' + a.index,
+            file: files[a.index],
+            url: URL.createObjectURL(files[a.index]),
+            filename: a.filename,
+            target: a.product_id ? String(a.product_id) : 'new',
+            role: a.role,
+            mode: 'add',
+            newName: a.new_name,
+            how: a.match_kind === 'name' ? 'Reconnue par son nom'
+              : a.match_kind === 'position' ? 'Placée selon l\'ordre des lignes'
+              : 'À vérifier',
+          })),
+        };
+        this.refreshIcons();
       } catch (e) {
-        this.setMessage("Erreur pendant l'envoi des photos.", 'error');
-      } finally {
-        this.uploadingCount = 0;
+        this.setMessage(e.message, 'error');
       }
+    },
+
+    previewProduct(line) {
+      return this.preview && this.preview.products.find(p => String(p.id) === line.target);
+    },
+
+    // {cle de ligne: raison} pour les photos qui ne partiront pas.
+    previewExcluded() {
+      const excluded = {};
+      if (!this.preview) return excluded;
+      const counts = {};
+      const replaced = {};
+      this.preview.lines.forEach(line => {
+        if (line.target === 'skip') return;
+        const product = this.previewProduct(line);
+        if (product && line.mode === 'replace' && product.photo_count > 0) {
+          if (replaced[line.target]) excluded[line.key] = 'Une autre photo remplace déjà la principale de ce produit.';
+          replaced[line.target] = true;
+          return;
+        }
+        const group = product ? line.target : 'new:' + (line.newName || line.key);
+        if (!(group in counts)) counts[group] = product ? product.photo_count : 0;
+        if (this.maxPhotos !== null && counts[group] >= this.maxPhotos) {
+          excluded[line.key] = `Écartée : limite de ${this.maxPhotos} photos par produit atteinte.`;
+          return;
+        }
+        counts[group] += 1;
+      });
+      return excluded;
+    },
+
+    previewSendCount() {
+      if (!this.preview) return 0;
+      const excluded = this.previewExcluded();
+      return this.preview.lines.filter(l => l.target !== 'skip' && !excluded[l.key]).length;
+    },
+
+    closePreview() {
+      this.preview = null;
+    },
+
+    async confirmPreview() {
+      const excluded = this.previewExcluded();
+      const lines = this.preview.lines.filter(l => l.target !== 'skip' && !excluded[l.key]);
+      const existing = lines.filter(l => this.previewProduct(l)).map(l => ({
+        line: l,
+        productId: Number(l.target),
+        replace: l.mode === 'replace' && this.previewProduct(l).photo_count > 0,
+      }));
+      const fresh = lines.filter(l => !this.previewProduct(l));
+      const dropped = Object.keys(excluded).length;
+      this.preview = null;
+      this.uploadingCount = existing.length;
+
+      // Les remplacements d'abord : ils ne consomment pas de place.
+      existing.sort((a, b) => Number(b.replace) - Number(a.replace));
+      let sent = 0;
+      const refused = [];
+      for (const item of existing) {
+        try {
+          const url = item.replace ? this.apiAssignImageUrl : this.apiAddImageUrl;
+          await this.sendPhoto(url, item.productId, item.line.file, item.line.role);
+          sent += 1;
+        } catch (e) {
+          refused.push(`${item.line.filename} (${e.message})`);
+        }
+        this.uploadingCount -= 1;
+      }
+
+      // Nouveaux produits : une ligne par photo, regroupees quand les noms
+      // HayaStudio designent le meme produit.
+      const groups = {};
+      fresh.forEach(line => {
+        const key = line.newName || line.key;
+        if (!groups[key]) groups[key] = { name: line.newName, photos: [] };
+        groups[key].photos.push(line);
+      });
+      const newRows = Object.values(groups);
+      newRows.reverse().forEach(group => {
+        this.addBlankRow({
+          name: group.name,
+          image_url: group.photos[0].url,
+          pendingPhotos: group.photos.map(l => ({ file: l.file, role: l.role })),
+        });
+      });
+      this.uploadingCount = 0;
+
+      const parts = [`${sent} photo(s) envoyée(s)`];
+      if (newRows.length) parts.push(`${newRows.length} nouvelle(s) ligne(s) à compléter puis publier`);
+      if (dropped) parts.push(`${dropped} photo(s) écartée(s)`);
+      if (refused.length) parts.push(`refusée(s) : ${refused.join(', ')}`);
+      this.setMessage(parts.join(' · ') + '.', dropped || refused.length ? 'warning' : 'success');
     },
 
     async duplicateFrom() {
@@ -480,30 +589,26 @@ function quickPublishApp() {
           return;
         }
 
-        // Lignes creees a partir d'une photo groupee sans correspondance
-        // (cf. handleFiles) : le produit vient d'etre cree par bulk-update
-        // ci-dessus, on peut desormais lui envoyer la photo restee en
-        // attente en memoire.
-        const pendingUploads = selected
-          .map((row, i) => ({ row, result: (data.results || [])[i] }))
-          .filter(({ row, result }) => row.pendingFile && result);
-        if (pendingUploads.length) {
-          await Promise.all(pendingUploads.map(async ({ row, result }) => {
-            const fd = new FormData();
-            fd.append('file', row.pendingFile);
-            fd.append('product_id', result.product_id);
+        // Photos des produits qui viennent d'etre crees : une par une, dans
+        // l'ordre (la premiere devient la principale).
+        const refused = [];
+        for (let i = 0; i < selected.length; i += 1) {
+          const result = (data.results || [])[i];
+          if (!result) continue;
+          for (const pending of selected[i].pendingPhotos || []) {
             try {
-              await fetch(this.apiAssignImageUrl, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': this.csrfToken() },
-                body: fd,
-              });
+              await this.sendPhoto(this.apiAddImageUrl, result.product_id, pending.file, pending.role);
             } catch (e) {
-              // Publication deja actee cote produits/vente ; une photo en
-              // echec ici reste corrigeable ensuite via le bouton photo en
-              // ligne, pas la peine de bloquer la redirection pour ca.
+              refused.push(`${pending.file.name} (${e.message})`);
             }
-          }));
+          }
+          selected[i].pendingPhotos = [];
+        }
+        if (refused.length) {
+          // Les produits sont publies : on le dit et on laisse lire, sans rediriger.
+          this.setMessage(`Produits publiés, mais photo(s) refusée(s) : ${refused.join(', ')}.`, 'warning');
+          await this.loadCatalog();
+          return;
         }
 
         this.setMessage(`${data.created_count + data.updated_count} produit(s) publié(s).`, 'success');
@@ -529,6 +634,7 @@ function quickPublishApp() {
 (function () {
   'use strict';
   var SMALL_ENOUGH = 1024 * 1024;
+  window.hfShrinkPhoto = shrink;  // aussi utilise par la publication rapide
 
   function shrink(file) {
     if (file.size <= SMALL_ENOUGH) return Promise.resolve(file);
