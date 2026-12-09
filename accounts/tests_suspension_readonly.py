@@ -57,7 +57,7 @@ class SuspendedFixture(DeliveryTestFixture):
         yield "inscrite contactée", "post", reverse("flash_sales:interest_contacted"), {}
         yield "créer produit", "post", reverse("products:create", args=[s]), {}
         yield "modifier produit", "post", reverse("products:edit", args=[s, p]), {}
-        for name in ("bulk-update", "duplicate-from", "bulk-upload-images", "assign-image",
+        for name in ("bulk-update", "duplicate-from", "preview-images", "add-image", "assign-image",
                      "archive-product", "delete-product"):
             yield f"API produits {name}", "post", reverse(f"flashsaleproduct-{name}", kwargs=api), {}
         yield "profil", "post", reverse("seller_profile"), {"business_name": "Autre nom"}

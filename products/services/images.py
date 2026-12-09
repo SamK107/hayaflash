@@ -35,25 +35,29 @@ def _forget_prefetch(product) -> None:
     getattr(product, "_prefetched_objects_cache", {}).pop("media", None)
 
 
-def max_photos_for(product) -> int | None:
-    """Limite de photos du produit selon le plan EFFECTIF de la boutique.
+def max_photos_for_seller(seller_id) -> int | None:
+    """Limite de photos par produit selon le plan EFFECTIF de la boutique.
 
     None = pas de limite. En cas d'erreur de lecture on laisse passer (et on
     journalise) : une photo de trop ne coûte rien, un ajout bloqué à tort si.
     """
-    if product.owner_id is None:
+    if seller_id is None:
         return None
     try:
         from subscriptions.models import Plan, Subscription
         from subscriptions.services.plans import get_max_photos
 
         with transaction.atomic():
-            sub = Subscription.objects.filter(seller_id=product.owner_id).first()
+            sub = Subscription.objects.filter(seller_id=seller_id).first()
             plan = Plan.FREE if sub is None or sub.is_expired else sub.plan
             return get_max_photos(plan)
     except Exception:
-        logger.exception("Limite de photos illisible, ajout autorisé (produit %s)", product.pk)
+        logger.exception("Limite de photos illisible, ajout autorisé (boutique %s)", seller_id)
         return None
+
+
+def max_photos_for(product) -> int | None:
+    return max_photos_for_seller(product.owner_id)
 
 
 def _check_room(product) -> None:

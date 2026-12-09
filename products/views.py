@@ -175,9 +175,11 @@ def quick_publish_view(request, flash_sale_pk: int):
             "api_bulk_update_url": reverse(
                 "flashsaleproduct-bulk-update", kwargs={"flash_sale_pk": sale.pk}
             ),
-            "api_bulk_upload_url": reverse(
-                "flashsaleproduct-bulk-upload-images",
-                kwargs={"flash_sale_pk": sale.pk},
+            "api_preview_images_url": reverse(
+                "flashsaleproduct-preview-images", kwargs={"flash_sale_pk": sale.pk}
+            ),
+            "api_add_image_url": reverse(
+                "flashsaleproduct-add-image", kwargs={"flash_sale_pk": sale.pk}
             ),
             "api_assign_image_url": reverse(
                 "flashsaleproduct-assign-image", kwargs={"flash_sale_pk": sale.pk}
@@ -229,9 +231,12 @@ def admin_quick_publish_view(request, seller_id: int, flash_sale_pk: int):
                 "flashsaleproduct-bulk-update", kwargs={"flash_sale_pk": sale.pk}
             )
             + qs,
-            "api_bulk_upload_url": reverse(
-                "flashsaleproduct-bulk-upload-images",
-                kwargs={"flash_sale_pk": sale.pk},
+            "api_preview_images_url": reverse(
+                "flashsaleproduct-preview-images", kwargs={"flash_sale_pk": sale.pk}
+            )
+            + qs,
+            "api_add_image_url": reverse(
+                "flashsaleproduct-add-image", kwargs={"flash_sale_pk": sale.pk}
             )
             + qs,
             "api_assign_image_url": reverse(

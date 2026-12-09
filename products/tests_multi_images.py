@@ -195,14 +195,6 @@ class QuickPublishKeepsGalleryTests(ImagesTestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assert_gallery_kept()
 
-    def test_bulk_upload_by_filename_replaces_only_the_primary(self):
-        url = reverse(
-            "flashsaleproduct-bulk-upload-images", kwargs={"flash_sale_pk": self.sale.pk}
-        )
-        response = self.client.post(url, {"files": [photo("Robe.png")]})
-        self.assertEqual(response.status_code, 201, response.content)
-        self.assert_gallery_kept()
-
 
 class SellerPhotoScreenTests(ImagesTestCase):
     def setUp(self):

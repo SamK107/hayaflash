@@ -10,7 +10,6 @@ throttling global (config/settings/base.py) s'appliquent deja.
 
 from __future__ import annotations
 
-import re
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -26,7 +25,13 @@ from core.validators import MAX_IMAGE_BYTES
 
 from .mixins import SellerOwnershipMixin
 from .models import FlashSaleProduct, Product, ProductMedia
-from .services.images import replace_primary_image
+from .services.images import (
+    add_product_image,
+    max_photos_for_seller,
+    replace_primary_image,
+    set_image_role,
+)
+from .services.photo_matching import propose
 from .serializers import (
     FlashSaleProductBulkUpdateSerializer,
     FlashSaleProductSerializer,
@@ -37,20 +42,6 @@ from .services.crud import (
     attach_product_to_sale,
     create_product,
 )
-
-def _normalize_filename_match(value: str) -> str:
-    """Normalise un nom de produit OU un nom de fichier (sans extension)
-    pour la comparaison d'auto-rattachement : minuscules, espaces/underscores/
-    tirets/espaces multiples tous ramenes a un seul espace. Beaucoup d'OS et
-    de telephones remplacent les espaces par `_` ou `-` en enregistrant une
-    photo (ex. "carte noir.jpg" -> "carte_noir.jpg") ; sans ca, le
-    rattachement automatique echoue silencieusement pour des noms pourtant
-    "identiques" du point de vue de l'utilisateur.
-    """
-    value = value.strip().lower()
-    value = re.sub(r"[\s_-]+", " ", value)
-    return value.strip()
-
 
 MAX_BULK_IMAGES = 30
 
@@ -112,6 +103,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 "existing_product_ids": list(
                     links_qs.values_list("product_id", flat=True)
                 ),
+                "max_photos": max_photos_for_seller(seller.pk),
             }
         )
 
@@ -302,32 +294,24 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
             }
         )
 
-    @action(
-        detail=False,
-        methods=["post"],
-        url_path="assign-image",
-        parser_classes=[MultiPartParser, FormParser],
-    )
-    def assign_image(self, request, flash_sale_pk=None):
-        """POST .../assign-image/ (multipart: `file` + `product_id`) --
-        attache une photo a UN produit precis du catalogue, sans passer par
-        le matching de nom de fichier. Utilise par le bouton photo de
-        chaque ligne de la grille : c'est le filet de secours quand
-        l'auto-assignation par nom (bulk-upload-images) ne trouve pas de
-        correspondance."""
+    def _checked_photo(self, request, flash_sale_pk):
+        """(produit du vendeur, fichier) d'un envoi de photo, ou une Response d'erreur."""
         seller = self.get_seller_profile()
         self._sale(flash_sale_pk)  # verifie juste l'ownership de la vente
 
-        product_id = request.data.get("product_id")
+        product_id = str(request.data.get("product_id") or "")
         file = request.FILES.get("file")
         if not product_id or not file:
             return Response(
                 {"detail": "product_id et file sont requis."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        try:
-            product = Product.objects.get(pk=product_id, owner=seller)
-        except Product.DoesNotExist:
+        product = (
+            Product.objects.filter(pk=product_id, owner=seller).first()
+            if product_id.isdigit()
+            else None
+        )
+        if product is None:
             return Response(
                 {"detail": "Produit introuvable pour ce vendeur."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -341,22 +325,19 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 {"detail": "Type de fichier non-image."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        return product, file
 
-        # La grille ne montre que la photo principale : on la remplace, le reste
-        # de la galerie est conserve. Le fichier est valide avant toute suppression.
-        try:
-            media = replace_primary_image(product=product, image_file=file)
-        except DjangoValidationError as exc:
-            return Response(
-                {"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST
-            )
+    @staticmethod
+    def _photo_response(request, product, media):
+        fresh = Product.objects.prefetch_related("media").get(pk=product.pk)
+        primary = fresh.primary_image
         return Response(
             {
                 "media_id": media.pk,
                 "product_id": product.pk,
-                "url": request.build_absolute_uri(media.file.url)
-                if media.file
-                else None,
+                "url": request.build_absolute_uri(media.file.url),
+                "primary_url": request.build_absolute_uri(primary.file.url),
+                "photo_count": len(fresh.images),
             },
             status=status.HTTP_201_CREATED,
         )
@@ -364,133 +345,95 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
     @action(
         detail=False,
         methods=["post"],
-        url_path="bulk-upload-images",
+        url_path="assign-image",
         parser_classes=[MultiPartParser, FormParser],
     )
-    def bulk_upload_images(self, request, flash_sale_pk=None):
-        """POST .../bulk-upload-images/ (multipart, champ `files` +
-        optionnel `product_order`) -- upload groupe d'images produits.
+    def assign_image(self, request, flash_sale_pk=None):
+        """POST .../assign-image/ (multipart: `file`, `product_id`, `role`
+        facultatif) -- REMPLACE la photo principale d'un produit ; le reste de
+        la galerie est conserve. Le fichier est valide avant toute suppression."""
+        checked = self._checked_photo(request, flash_sale_pk)
+        if isinstance(checked, Response):
+            return checked
+        product, file = checked
+        try:
+            with transaction.atomic():
+                media = replace_primary_image(product=product, image_file=file)
+                if request.data.get("role"):
+                    set_image_role(media, request.data["role"])
+        except DjangoValidationError as exc:
+            return Response(
+                {"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST
+            )
+        return self._photo_response(request, product, media)
 
-        Deux mecanismes d'auto-assignation, dans cet ordre :
-        1. Nom de fichier (convention: <nom-du-produit>.jpg) -- pratique
-           quand les fichiers sont deja bien nommes, mais peu fiable en
-           pratique (photos prises directement au telephone -> IMG_1234.jpg).
-        2. Position -- `product_order` est la liste ordonnee des product_id
-           actuellement affiches dans la grille (envoyee par le front),
-           reproduisant l'ordre dans lequel le vendeur a pris/depose ses
-           photos. Les fichiers non rattaches par le nom sont assignes dans
-           cet ordre aux produits qui n'ont pas encore de photo -- aucun
-           renommage de fichier requis, c'est le mecanisme principal recommande.
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="add-image",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def add_image(self, request, flash_sale_pk=None):
+        """POST .../add-image/ (multipart: `file`, `product_id`, `role`
+        facultatif) -- AJOUTE une photo a la galerie, dans la limite du plan."""
+        checked = self._checked_photo(request, flash_sale_pk)
+        if isinstance(checked, Response):
+            return checked
+        product, file = checked
+        try:
+            media = add_product_image(
+                product=product,
+                image_file=file,
+                role=request.data.get("role") or ProductMedia.Role.FREE,
+            )
+        except DjangoValidationError as exc:
+            return Response(
+                {"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST
+            )
+        return self._photo_response(request, product, media)
 
-        Le redimensionnement passe par le hook existant sur
-        ProductMedia.save() (core.services.image_optimize), pas de logique
-        dupliquee ici."""
-        import json
-        import os
-
+    @action(detail=False, methods=["post"], url_path="preview-images")
+    def preview_images(self, request, flash_sale_pk=None):
+        """POST .../preview-images/ {"filenames": [...], "product_order": [...]}
+        -- propose ou ira chaque photo d'un envoi groupe. N'ECRIT RIEN : la
+        vendeuse corrige puis confirme, photo par photo (add-image ou
+        assign-image). Convention de nommage : products/services/photo_matching."""
         seller = self.get_seller_profile()
         self._sale(flash_sale_pk)  # verifie juste l'ownership de la vente
 
-        files = request.FILES.getlist("files")
-        if not files:
+        filenames = request.data.get("filenames")
+        if not isinstance(filenames, list) or not filenames:
             return Response(
-                {"detail": "Aucun fichier reçu (champ 'files')."},
-                status=status.HTTP_400_BAD_REQUEST,
+                {"detail": "Aucune photo reçue."}, status=status.HTTP_400_BAD_REQUEST
             )
-        if len(files) > MAX_BULK_IMAGES:
+        if len(filenames) > MAX_BULK_IMAGES:
             return Response(
                 {"detail": f"Maximum {MAX_BULK_IMAGES} fichiers par envoi."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        order = request.data.get("product_order")
+        position_ids = [i for i in order if isinstance(i, int)] if isinstance(order, list) else []
 
-        raw_order = request.data.get("product_order")
-        ordered_ids: list[int] = []
-        if raw_order:
-            try:
-                ordered_ids = [int(pid) for pid in json.loads(raw_order)]
-            except (ValueError, TypeError):
-                ordered_ids = []
-
-        catalog = list(Product.objects.filter(owner=seller).prefetch_related("media"))
-        catalog_by_id = {p.pk: p for p in catalog}
-        catalog_by_name = {_normalize_filename_match(p.name): p for p in catalog}
-
-        # File d'attente positionnelle : les produits de `product_order`
-        # (dans l'ordre donne par le front) qui n'ont pas deja de photo --
-        # ce sont les "emplacements vides" que les fichiers non rattaches
-        # par le nom viendront combler, un par un, dans l'ordre d'envoi.
-        position_queue = [
-            catalog_by_id[pid]
-            for pid in ordered_ids
-            if pid in catalog_by_id and not catalog_by_id[pid].media.exists()
-        ]
-
-        uploads = []
-        errors = []
-        used_product_ids: set[int] = set()
-
-        for f in files:
-            if f.size > MAX_IMAGE_BYTES:
-                errors.append({"filename": f.name, "error": "Fichier > 5 Mo."})
-                continue
-            if not (f.content_type or "").startswith("image/"):
-                errors.append({"filename": f.name, "error": "Type de fichier non-image."})
-                continue
-
-            filename_base = _normalize_filename_match(os.path.splitext(f.name)[0])
-            matched_product = catalog_by_name.get(filename_base)
-            match_kind = "filename" if matched_product else None
-
-            if matched_product is None:
-                while position_queue:
-                    candidate = position_queue.pop(0)
-                    if candidate.pk in used_product_ids:
-                        continue
-                    matched_product = candidate
-                    match_kind = "position"
-                    break
-
-            if matched_product is None:
-                # ProductMedia.product est obligatoire (pas de null=True) :
-                # sans correspondance (nom ou position), on ne cree rien et
-                # on renvoie l'erreur -- l'assignation manuelle se fait cote
-                # UI (bouton photo sur la ligne) une fois le produit choisi.
-                errors.append(
-                    {
-                        "filename": f.name,
-                        "error": (
-                            "Aucun produit du catalogue ne correspond (nom ou "
-                            "position) ; assignez l'image manuellement."
-                        ),
-                    }
-                )
-                continue
-
-            used_product_ids.add(matched_product.pk)
-            try:
-                media = replace_primary_image(
-                    product=matched_product,
-                    image_file=f,
-                    alt_text=os.path.splitext(f.name)[0],
-                )
-            except DjangoValidationError as exc:
-                errors.append({"filename": f.name, "error": " ".join(exc.messages)})
-                continue
-            uploads.append(
+        catalog = list(
+            Product.objects.filter(owner=seller).prefetch_related("media").order_by("name", "pk")
+        )
+        products = []
+        for product in catalog:
+            primary = product.primary_image
+            products.append(
                 {
-                    "filename": f.name,
-                    "media_id": media.pk,
-                    "url": request.build_absolute_uri(media.file.url)
-                    if media.file
-                    else None,
-                    "auto_assigned_product_id": matched_product.pk,
-                    "match_kind": match_kind,  # "filename" ou "position"
+                    "id": product.pk,
+                    "name": product.name,
+                    "photo_count": len(product.images),
+                    "primary_url": request.build_absolute_uri(primary.file.url) if primary else None,
                 }
             )
-
         return Response(
-            {"uploads": uploads, "errors": errors},
-            status=status.HTTP_201_CREATED if uploads else status.HTTP_400_BAD_REQUEST,
+            {
+                "max_photos": max_photos_for_seller(seller.pk),
+                "products": products,
+                "assignments": propose([str(f) for f in filenames], catalog, position_ids),
+            }
         )
 
     @action(detail=False, methods=["post"], url_path="archive-product")

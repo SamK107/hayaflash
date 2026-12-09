@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from datetime import timedelta
 from decimal import Decimal
 
@@ -460,12 +459,14 @@ class CheckoutUsesEffectivePriceTests(CatalogBaseTestCase):
             )
 
 
-class BulkUploadImagesAPITests(CatalogBaseTestCase):
+class PreviewImagesAPITests(CatalogBaseTestCase):
+    """Envoi groupe : une proposition, aucune ecriture avant confirmation."""
+
     def setUp(self) -> None:
         super().setUp()
         self.api.force_authenticate(user=self.seller_user)
         self.url = reverse(
-            "flashsaleproduct-bulk-upload-images", kwargs={"flash_sale_pk": self.sale.pk}
+            "flashsaleproduct-preview-images", kwargs={"flash_sale_pk": self.sale.pk}
         )
 
     @staticmethod
@@ -478,97 +479,114 @@ class BulkUploadImagesAPITests(CatalogBaseTestCase):
         )
         return SimpleUploadedFile(name, content, content_type="image/png")
 
-    def test_auto_assigns_image_by_matching_filename(self) -> None:
-        create_product(owner=self.seller, name="sac-rouge", price=Decimal("100"), stock=5)
-        res = self.api.post(
-            self.url, {"files": [self._tiny_png("sac-rouge.png")]}, format="multipart"
-        )
-        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        self.assertEqual(len(res.data["uploads"]), 1)
-        self.assertEqual(res.data["errors"], [])
+    def _product(self, name):
+        return create_product(owner=self.seller, name=name, price=Decimal("100"), stock=5)
 
-    def test_matches_filename_with_underscores_or_hyphens_instead_of_spaces(self) -> None:
-        create_product(owner=self.seller, name="carte noir", price=Decimal("100"), stock=5)
+    def _preview(self, filenames, order=()):
         res = self.api.post(
-            self.url, {"files": [self._tiny_png("carte_noir.png")]}, format="multipart"
+            self.url, {"filenames": filenames, "product_order": list(order)}, format="json"
         )
-        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        self.assertEqual(len(res.data["uploads"]), 1)
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        return res.data["assignments"]
 
-        res2 = self.api.post(
-            self.url, {"files": [self._tiny_png("Carte-Noir.png")]}, format="multipart"
-        )
-        self.assertEqual(res2.status_code, status.HTTP_201_CREATED, res2.data)
+    def test_studio_name_gives_product_and_view(self) -> None:
+        robe = self._product("Robe wax")
+        rows = self._preview(["robe-wax__dos.jpg", "robe_wax__détail-2.jpg", "Robe-Wax__porte (1).png"])
+        self.assertEqual([r["product_id"] for r in rows], [robe.pk] * 3)
+        self.assertEqual([r["role"] for r in rows], ["dos", "detail", "porte"])
+        self.assertEqual({r["match_kind"] for r in rows}, {"name"})
 
-    def test_unmatched_filename_is_reported_as_error_not_crash(self) -> None:
-        res = self.api.post(
-            self.url, {"files": [self._tiny_png("inconnu.png")]}, format="multipart"
+    def test_a_plain_file_name_is_never_matched_by_name(self) -> None:
+        self._product("sac rouge")
+        rows = self._preview(["sac-rouge.png", "sac-rouge__inconnu.png"])
+        self.assertEqual([r["product_id"] for r in rows], [None, None])
+
+    def test_phone_names_follow_grid_order_on_products_without_photo(self) -> None:
+        full, empty_a, empty_b = (self._product(n) for n in ("Plein", "A", "B"))
+        add_product_image(product=full, image_file=self._tiny_png("x.png"))
+        rows = self._preview(
+            ["IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg"], [full.pk, empty_a.pk, empty_b.pk]
         )
-        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(len(res.data["errors"]), 1)
-        self.assertEqual(res.data["uploads"], [])
+        self.assertEqual([r["product_id"] for r in rows], [empty_a.pk, empty_b.pk, None])
+        self.assertEqual([r["match_kind"] for r in rows], ["position", "position", None])
+
+    def test_studio_name_of_unknown_product_proposes_a_new_one(self) -> None:
+        empty = self._product("Vide")
+        (row,) = self._preview(["boubou-bleu__face.jpg"], [empty.pk])
+        self.assertIsNone(row["product_id"])
+        self.assertEqual(row["new_name"], "Boubou bleu")
+
+    def test_two_products_with_the_same_name_are_left_to_the_seller(self) -> None:
+        self._product("Robe")
+        self._product("Robe")
+        (row,) = self._preview(["robe__face.jpg"])
+        self.assertIsNone(row["product_id"])
+
+    def test_preview_writes_nothing(self) -> None:
+        robe = self._product("Robe")
+        add_product_image(product=robe, image_file=self._tiny_png("x.png"))
+        before = list(robe.media.values_list("pk", "file", "is_primary"))
+        res = self.api.post(self.url, {"filenames": ["robe__face.jpg"]}, format="json")
+        self.assertEqual(res.data["max_photos"], 3)
+        self.assertEqual(res.data["products"][0]["photo_count"], 1)
+        self.assertEqual(list(robe.media.values_list("pk", "file", "is_primary")), before)
+
+    def test_does_not_expose_other_sellers_products(self) -> None:
+        create_product(owner=self.other_seller, name="Robe", price=Decimal("50"), stock=5)
+        res = self.api.post(self.url, {"filenames": ["robe__face.jpg"]}, format="json")
+        self.assertEqual(res.data["products"], [])
+        self.assertIsNone(res.data["assignments"][0]["product_id"])
 
     def test_rejects_more_than_max_files(self) -> None:
-        files = [self._tiny_png(f"f{i}.png") for i in range(31)]
-        res = self.api.post(self.url, {"files": files}, format="multipart")
+        res = self.api.post(
+            self.url, {"filenames": [f"f{i}.png" for i in range(31)]}, format="json"
+        )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_falls_back_to_product_order_when_filename_does_not_match(self) -> None:
-        # Photos prises au telephone (IMG_xxxx.jpg) : pas de correspondance
-        # par nom possible. Le vendeur les depose dans le meme ordre que ses
-        # lignes -> `product_order` sert de filet de secours positionnel.
-        p1 = create_product(owner=self.seller, name="Produit A", price=Decimal("100"), stock=5)
-        p2 = create_product(owner=self.seller, name="Produit B", price=Decimal("100"), stock=5)
-        res = self.api.post(
-            self.url,
-            {
-                "files": [self._tiny_png("IMG_0001.jpg"), self._tiny_png("IMG_0002.jpg")],
-                "product_order": json.dumps([p1.pk, p2.pk]),
-            },
-            format="multipart",
-        )
-        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        self.assertEqual(len(res.data["uploads"]), 2)
-        self.assertEqual(res.data["errors"], [])
-        by_product = {u["auto_assigned_product_id"]: u for u in res.data["uploads"]}
-        self.assertEqual(by_product[p1.pk]["match_kind"], "position")
-        self.assertEqual(by_product[p2.pk]["match_kind"], "position")
-        self.assertTrue(p1.media.exists())
-        self.assertTrue(p2.media.exists())
 
-    def test_filename_match_takes_priority_over_position(self) -> None:
-        ordered = create_product(owner=self.seller, name="Sera Rattache Par Position", price=Decimal("100"), stock=5)
-        named = create_product(owner=self.seller, name="sac-rouge", price=Decimal("100"), stock=5)
-        res = self.api.post(
-            self.url,
-            {
-                # "sac-rouge.png" matche par nom malgre sa position dans la
-                # liste envoyee -- le nom reste prioritaire quand il matche.
-                "files": [self._tiny_png("sac-rouge.png")],
-                "product_order": json.dumps([ordered.pk, named.pk]),
-            },
-            format="multipart",
+class AddImageAPITests(CatalogBaseTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.api.force_authenticate(user=self.seller_user)
+        self.url = reverse(
+            "flashsaleproduct-add-image", kwargs={"flash_sale_pk": self.sale.pk}
         )
-        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        self.assertEqual(res.data["uploads"][0]["auto_assigned_product_id"], named.pk)
-        self.assertEqual(res.data["uploads"][0]["match_kind"], "filename")
-        self.assertFalse(ordered.media.exists())
+        self.product = create_product(owner=self.seller, name="Robe", price=Decimal("100"), stock=5)
 
-    def test_position_fallback_skips_products_that_already_have_a_photo(self) -> None:
-        has_photo = create_product(owner=self.seller, name="Deja Une Photo", price=Decimal("100"), stock=5)
-        add_product_image(product=has_photo, image_file=self._tiny_png("existante.png"))
-        empty = create_product(owner=self.seller, name="Sans Photo", price=Decimal("100"), stock=5)
-        res = self.api.post(
+    def _add(self, product=None, **extra):
+        return self.api.post(
             self.url,
             {
-                "files": [self._tiny_png("IMG_9999.jpg")],
-                "product_order": json.dumps([has_photo.pk, empty.pk]),
+                "file": PreviewImagesAPITests._tiny_png("p.png"),
+                "product_id": (product or self.product).pk,
+                **extra,
             },
             format="multipart",
         )
-        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        self.assertEqual(res.data["uploads"][0]["auto_assigned_product_id"], empty.pk)
-        self.assertEqual(has_photo.media.count(), 1)  # inchangee, pas remplacee
+
+    def test_adds_to_the_gallery_and_keeps_the_primary(self) -> None:
+        first = self._add()
+        second = self._add(role="dos")
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
+        self.assertEqual(second.data["photo_count"], 2)
+        self.assertEqual(second.data["primary_url"], first.data["url"])
+        self.assertEqual(self.product.media.get(pk=second.data["media_id"]).role, "dos")
+
+    def test_plan_limit_is_enforced(self) -> None:
+        for _ in range(3):
+            self._add()
+        res = self._add()
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("Maximum 3 photos", res.data["detail"])
+        self.assertEqual(self.product.media.count(), 3)
+
+    def test_cannot_add_to_another_sellers_product(self) -> None:
+        theirs = create_product(owner=self.other_seller, name="PasAMoi", price=Decimal("50"), stock=5)
+        self.assertEqual(self._add(theirs).status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_catalog_gives_the_limit(self) -> None:
+        url = reverse("flashsaleproduct-catalog", kwargs={"flash_sale_pk": self.sale.pk})
+        self.assertEqual(self.api.get(url).data["max_photos"], 3)
 
 
 class AssignImageAPITests(CatalogBaseTestCase):
@@ -581,7 +599,7 @@ class AssignImageAPITests(CatalogBaseTestCase):
 
     def test_assigns_image_to_specific_product_regardless_of_filename(self) -> None:
         product = create_product(owner=self.seller, name="Peu importe le nom", price=Decimal("100"), stock=5)
-        png = BulkUploadImagesAPITests._tiny_png("photo-quelconque.png")
+        png = PreviewImagesAPITests._tiny_png("photo-quelconque.png")
         res = self.api.post(
             self.url, {"file": png, "product_id": product.pk}, format="multipart"
         )
@@ -590,7 +608,7 @@ class AssignImageAPITests(CatalogBaseTestCase):
 
     def test_cannot_assign_image_to_another_sellers_product(self) -> None:
         theirs = create_product(owner=self.other_seller, name="PasAMoi", price=Decimal("50"), stock=5)
-        png = BulkUploadImagesAPITests._tiny_png("x.png")
+        png = PreviewImagesAPITests._tiny_png("x.png")
         res = self.api.post(
             self.url, {"file": png, "product_id": theirs.pk}, format="multipart"
         )
@@ -606,7 +624,7 @@ class AssignImageAPITests(CatalogBaseTestCase):
         product = create_product(owner=self.seller, name="Carte Noir", price=Decimal("100"), stock=5)
         first = self.api.post(
             self.url,
-            {"file": BulkUploadImagesAPITests._tiny_png("premiere.png"), "product_id": product.pk},
+            {"file": PreviewImagesAPITests._tiny_png("premiere.png"), "product_id": product.pk},
             format="multipart",
         )
         self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
@@ -614,7 +632,7 @@ class AssignImageAPITests(CatalogBaseTestCase):
 
         second = self.api.post(
             self.url,
-            {"file": BulkUploadImagesAPITests._tiny_png("deuxieme.png"), "product_id": product.pk},
+            {"file": PreviewImagesAPITests._tiny_png("deuxieme.png"), "product_id": product.pk},
             format="multipart",
         )
         self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
@@ -628,12 +646,12 @@ class AssignImageAPITests(CatalogBaseTestCase):
         product = create_product(owner=self.seller, name="Carte Noir", price=Decimal("100"), stock=5)
         self.api.post(
             self.url,
-            {"file": BulkUploadImagesAPITests._tiny_png("premiere.png"), "product_id": product.pk},
+            {"file": PreviewImagesAPITests._tiny_png("premiere.png"), "product_id": product.pk},
             format="multipart",
         )
         second = self.api.post(
             self.url,
-            {"file": BulkUploadImagesAPITests._tiny_png("deuxieme.png"), "product_id": product.pk},
+            {"file": PreviewImagesAPITests._tiny_png("deuxieme.png"), "product_id": product.pk},
             format="multipart",
         )
 

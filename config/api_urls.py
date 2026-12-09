@@ -150,9 +150,14 @@ urlpatterns = [
         name="flashsaleproduct-duplicate-from",
     ),
     path(
-        "flash-sales/<int:flash_sale_pk>/products/bulk-upload-images/",
-        FlashSaleProductViewSet.as_view({"post": "bulk_upload_images"}),
-        name="flashsaleproduct-bulk-upload-images",
+        "flash-sales/<int:flash_sale_pk>/products/preview-images/",
+        FlashSaleProductViewSet.as_view({"post": "preview_images"}),
+        name="flashsaleproduct-preview-images",
+    ),
+    path(
+        "flash-sales/<int:flash_sale_pk>/products/add-image/",
+        FlashSaleProductViewSet.as_view({"post": "add_image"}),
+        name="flashsaleproduct-add-image",
     ),
     path(
         "flash-sales/<int:flash_sale_pk>/products/assign-image/",
