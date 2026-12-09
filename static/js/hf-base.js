@@ -124,7 +124,7 @@
   window.hfZoom = function (imgEl) {
     buildOverlay();
     var img = document.getElementById('hf-zoom-ov-img');
-    img.src = imgEl.src;
+    img.src = imgEl.dataset.full || imgEl.src;
     img.alt = imgEl.alt || '';
     ov.style.display = 'flex';
     document.body.style.overflow = 'hidden';

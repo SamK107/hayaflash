@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load hf_images %}
 {% block title %}{{ sale.title }} — HayaFlash{% endblock %}
 {% block navbar %}{% include "partials/_nav_seller.html" %}{% endblock %}
 
@@ -97,8 +98,9 @@
         <div class="divide-y divide-gray-50">
           {% for product in products %}
           <div class="flex items-center gap-4 px-6 py-4 hover:bg-gray-50/50 transition-colors">
-            {% if product.media.all.0 %}
-            <img src="{{ product.media.all.0.file.url }}" alt="{{ product.name }}"
+            {% with img=product.primary_image %}
+            {% if img %}
+            <img {% photo_attrs img "48px" %} alt="{{ product.name }}"
                  class="w-12 h-12 rounded-xl object-cover flex-shrink-0 cursor-zoom-in"
                  loading="lazy" decoding="async"
                  data-zoom title="Double-clic pour agrandir">
@@ -107,6 +109,7 @@
               <i data-lucide="package" class="w-6 h-6 text-gray-300"></i>
             </div>
             {% endif %}
+            {% endwith %}
             <div class="flex-1 min-w-0">
               <p class="font-medium text-gray-900 truncate">{{ product.name }}</p>
               <p class="text-sm text-gray-400">{{ product.price|floatformat:"0g" }} FCFA · {{ product.unit }}</p>

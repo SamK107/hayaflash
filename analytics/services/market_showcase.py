@@ -93,7 +93,7 @@ def build_showcase(live_sales, other_ids, now=None) -> tuple[dict[int, dict], li
             media_type=ProductMedia.MediaType.IMAGE, file__isnull=False,
         )
         .exclude(file="")
-        .order_by("product_id", "order", "id")
+        .order_by("product_id", "-is_primary", "order", "id")
     ):
         first_image.setdefault(media.product_id, media.file)
 

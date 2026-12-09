@@ -163,8 +163,8 @@ def replace_primary_image(*, product: Product, image_file, alt_text: str = "") -
 def set_primary_image(media: ProductMedia) -> None:
     _lock(media.product)
     _photos(media.product).filter(is_primary=True).update(is_primary=False)
-    ProductMedia.objects.filter(pk=media.pk).update(is_primary=True)
     media.is_primary = True
+    media.save(update_fields=["is_primary"])  # save() : invalide le cache public
     _forget_prefetch(media.product)
 
 
@@ -184,5 +184,5 @@ def reorder_images(product: Product, media_ids: list[int]) -> None:
         raise ValidationError("La liste des photos a changé : rechargez la page.")
     for position, pk in enumerate(media_ids):
         photos[pk].order = position
-    ProductMedia.objects.bulk_update(photos.values(), ["order"])
+        photos[pk].save(update_fields=["order"])  # save() : invalide le cache public
     _forget_prefetch(product)
