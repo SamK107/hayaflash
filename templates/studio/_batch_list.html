@@ -22,7 +22,8 @@
       <button name="decision" value="ignore" class="border px-3 py-1.5 rounded-lg">Ignorer</button></div>
       {% if c.review == "kept" %}<p class="text-xs text-gray-500">Gardée</p>{% endif %}{% endif %}
     </form>
-    {% else %}<p class="text-sm text-gray-500 self-center">{% if waiting %}En attente…{% else %}Pas encore traitée{% endif %}</p>{% endif %}
+    {% else %}{% with last=a.jobs.all|first %}{% if last.status == "failed" %}<p class="text-sm text-red-600 self-center">{{ last.error_message }} Relance avec « Traiter tout le lot ».</p>
+    {% else %}<p class="text-sm text-gray-500 self-center">{% if last.status == "pending" or last.status == "processing" %}En attente…{% else %}Pas encore traitée{% endif %}</p>{% endif %}{% endwith %}{% endif %}
     {% endwith %}
   </div>
   {% endfor %}

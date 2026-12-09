@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from .forms import BrandKitForm, PosterForm, ProcessForm
 from .models import ShopBrandKit, StudioAsset, StudioCreation, StudioJob, StudioSettings
-from .services import access, apply, limits, posters, processing, stats
+from .services import access, apply, dispatch, limits, posters, processing, stats
 
 CONTENT_TYPES = {".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
@@ -125,10 +125,12 @@ def upload(request):
 def photo(request, pk: int):
     shop = request.studio_shop
     asset = get_object_or_404(StudioAsset, pk=pk, shop=shop)
+    dispatch.expire_stale(shop)
     form = ProcessForm(initial=processing.default_params(shop))
+    last = asset.jobs.first()  # le plus recent : en cours (on suit) ou en echec (on l'explique)
     return render(request, "studio/photo.html", _ctx(
         request, asset=asset, form=form, creations=asset.creations.all(),
-        job=asset.jobs.filter(status__in=["pending", "processing"]).first(),
+        job=last if last and last.status != StudioJob.Status.DONE else None,
         slow=_is_slow(asset.jobs.all()),
     ))
 
@@ -142,6 +144,7 @@ def process(request, pk: int):
     if not form.is_valid():
         messages.error(request, "Réglages invalides.")
         return redirect(_url("studio:photo", request, pk))
+    dispatch.expire_stale(shop)
     if asset.jobs.filter(status__in=["pending", "processing"]).exists():
         messages.info(request, "Cette photo est déjà en cours de traitement.")
         return redirect(_url("studio:photo", request, pk))
@@ -151,15 +154,15 @@ def process(request, pk: int):
         messages.error(request, str(exc))
         return redirect(_url("studio:photo", request, pk))
     job = StudioJob.objects.create(asset=asset, shop=shop, params=form.cleaned_data)
-    from .tasks import process_job
-
-    process_job.delay(job.pk)
+    if not dispatch.send(job):
+        messages.error(request, dispatch.SEND_FAILED_MESSAGE)
     return redirect(_url("studio:photo", request, pk))
 
 
 @studio_view
 def job_status(request, pk: int):
     """Fragment HTMX : interroge toutes les 2 s tant que le traitement n'est pas fini."""
+    dispatch.expire_stale(request.studio_shop)
     job = get_object_or_404(StudioJob, pk=pk, shop=request.studio_shop)
     resp = render(request, "studio/_job_status.html", _ctx(
         request, job=job, creations=job.asset.creations.all(), asset=job.asset, slow=_is_slow([job])))
@@ -273,10 +276,10 @@ def _is_slow(jobs) -> bool:
 
 
 def _progress(assets) -> dict:
-    """Photos du lot traitees : une creation, ou un traitement termine en echec."""
+    """Photos du lot traitees : une creation, ou un dernier traitement termine en echec."""
     done = sum(
         1 for a in assets
-        if a.creations.all() or any(j.status == "failed" for j in a.jobs.all())
+        if a.creations.all() or (a.jobs.all() and a.jobs.all()[0].status == "failed")
     )
     started = any(a.jobs.all() or a.creations.all() for a in assets)
     return {"done": done, "total": len(assets), "show": started}
@@ -339,6 +342,7 @@ def _batch_assets(request, token):
         token = uuid.UUID(str(token))
     except ValueError:
         raise Http404 from None
+    dispatch.expire_stale(request.studio_shop)
     assets = list(StudioAsset.objects.filter(shop=request.studio_shop, batch=token).prefetch_related("creations", "jobs"))
     if not assets:
         raise Http404
@@ -389,11 +393,12 @@ def batch_process(request, token):
     except limits.QuotaExceeded as exc:
         messages.error(request, str(exc))
         return redirect(_url("studio:batch", request, str(token)))
-    from .tasks import process_job
-
     for a in todo:
         job = StudioJob.objects.create(asset=a, shop=shop, params=form.cleaned_data)
-        process_job.delay(job.pk)
+        if not dispatch.send(job):
+            # Broker indisponible : inutile d'essayer les photos suivantes.
+            messages.error(request, dispatch.SEND_FAILED_MESSAGE)
+            break
     return redirect(_url("studio:batch", request, str(token)))
 
 

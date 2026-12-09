@@ -747,3 +747,75 @@ class WaitingFeedbackTests(StudioBase):
         js = (Path(dj.BASE_DIR) / "static" / "js" / "hf-studio.js").read_text(encoding="utf-8")
         self.assertIn("data-studio-submit", js)
         self.assertIn("disabled = true", js)
+
+
+# ───────────────────────── Envoi impossible et traitements bloqués ─────────────────────────
+class DispatchFailureTests(StudioBase):
+    DELAY = "studio.tasks.process_job.delay"
+
+    def _batch_of(self, n):
+        import uuid
+
+        token = uuid.uuid4()
+        assets = [self.asset(self.a) for _ in range(n)]
+        StudioAsset.objects.filter(pk__in=[a.pk for a in assets]).update(batch=token)
+        return token, assets
+
+    def test_single_photo_send_failure_marks_job_failed_and_can_be_retried(self):
+        asset = self.asset(self.a)
+        self.client.force_login(self.ua)
+        url = reverse("studio:process", args=[asset.pk])
+        data = {"background": "white", "color": "#FFFFFF", "fmt": "1:1", "cutout": "on"}
+        with mock.patch(self.DELAY, side_effect=OSError("broker indisponible")):
+            r = self.client.post(url, data, follow=True)
+        self.assertEqual(r.status_code, 200)
+        job = StudioJob.objects.get()
+        self.assertEqual(job.status, "failed")
+        self.assertContains(r, "pas pu démarrer")
+        self.assertNotContains(r, "animate-spin")  # plus d'attente sans fin
+        self.assertEqual(limits.used_today(self.a), 0)  # le quota n'est pas consommé
+        with mock.patch(self.DELAY) as delay:
+            self.client.post(url, data)
+        delay.assert_called_once()
+
+    def test_batch_send_failure_stops_early_and_stops_polling(self):
+        token, assets = self._batch_of(3)
+        self.client.force_login(self.ua)
+        url = reverse("studio:batch_process", args=[token])
+        data = {"background": "white", "color": "#FFFFFF", "fmt": "1:1", "cutout": "on"}
+        with mock.patch(self.DELAY, side_effect=OSError("broker indisponible")) as delay:
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(delay.call_count, 1)  # on n'insiste pas
+        self.assertFalse(StudioJob.objects.filter(status__in=["pending", "processing"]).exists())
+        fragment = self.client.get(reverse("studio:batch_list", args=[token]))
+        self.assertNotContains(fragment, "hx-trigger")
+        self.assertContains(fragment, "pas pu démarrer")
+        with mock.patch(self.DELAY) as delay:
+            self.client.post(url, data)
+        self.assertEqual(delay.call_count, 3)  # les 3 photos repartent
+
+    def test_stale_jobs_expire_and_are_relaunched(self):
+        token, assets = self._batch_of(2)
+        old = timezone.now() - timedelta(minutes=20)
+        waiting = StudioJob.objects.create(asset=assets[0], shop=self.a, status="pending")
+        stuck = StudioJob.objects.create(asset=assets[1], shop=self.a, status="processing", started_at=old)
+        StudioJob.objects.filter(pk=waiting.pk).update(created_at=old)
+        self.client.force_login(self.ua)
+        fragment = self.client.get(reverse("studio:batch_list", args=[token]))
+        self.assertNotContains(fragment, "hx-trigger")
+        self.assertContains(fragment, "pris trop de temps")
+        waiting.refresh_from_db()
+        stuck.refresh_from_db()
+        self.assertEqual((waiting.status, stuck.status), ("failed", "failed"))
+        with mock.patch(self.DELAY) as delay:
+            self.client.post(reverse("studio:batch_process", args=[token]),
+                             {"background": "white", "color": "#FFFFFF", "fmt": "1:1", "cutout": "on"})
+        self.assertEqual(delay.call_count, 2)
+
+    def test_recent_job_is_not_expired(self):
+        asset = self.asset(self.a)
+        job = StudioJob.objects.create(asset=asset, shop=self.a, status="pending")
+        self.client.force_login(self.ua)
+        self.assertContains(self.client.get(reverse("studio:job_status", args=[job.pk])), "animate-spin")
+        job.refresh_from_db()
+        self.assertEqual(job.status, "pending")

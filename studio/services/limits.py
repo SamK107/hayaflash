@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.db.models import Q
 from django.utils import timezone
 
 from ..models import StudioJob, StudioSettings
@@ -13,7 +14,9 @@ class QuotaExceeded(Exception):
 
 def used_today(shop) -> int:
     start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    return StudioJob.objects.filter(shop=shop, created_at__gte=start).count()
+    # Un traitement qui n'a jamais demarre (envoi rate, expire en file) ne consomme pas le quota.
+    never_started = Q(status=StudioJob.Status.FAILED, started_at__isnull=True)
+    return StudioJob.objects.filter(shop=shop, created_at__gte=start).exclude(never_started).count()
 
 
 def remaining_today(shop, *, is_staff: bool) -> int | None:
