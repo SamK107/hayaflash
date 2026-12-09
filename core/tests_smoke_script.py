@@ -155,6 +155,10 @@ class SmokeScriptTests(SimpleTestCase):
         # une ligne par URL testee, /health/ comprise (6)
         self.assertEqual(r.stdout.count("connexion impossible"), 6)
 
+    def test_no_shared_temporary_file(self):
+        """Un chemin fixe sous /tmp est partage entre executions simultanees."""
+        self.assertNotIn("/tmp/", SCRIPT.read_text(encoding="utf-8"))
+
     def test_2xx_with_missing_pattern_still_fails(self):
         r = self._against({}, {**BODIES, "/": b"page vide"})
         self.assertEqual(r.returncode, 1, r.stdout)
