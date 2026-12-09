@@ -865,3 +865,4 @@ class BatchMobileTests(StudioBase):
         self.assertEqual(html.count("data-studio-zoom class="), 2)  # original et résultat
         self.assertEqual(html.count("min-h-[44px]"), 3)  # liste, Garder, Ignorer
         self.assertNotIn("w-24 h-24", html)
+        self.assertIn('hx-preserve="true"', html)  # le choix survit au rafraîchissement

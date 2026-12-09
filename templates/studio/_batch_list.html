@@ -28,7 +28,7 @@
       {% else %}
       {% if c.quality_warning %}<p class="text-xs text-amber-700 mb-1" role="status">{{ c.warning_message }}</p>{% endif %}
       <label class="block"><span class="text-xs text-gray-500">Rattacher à un produit (facultatif)</span>
-      <select name="product" class="border rounded-lg px-2 w-full min-h-[44px] mt-1"><option value="">Aucun produit</option>{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></label>
+      <select name="product" id="studio-product-{{ c.pk }}" hx-preserve="true" class="border rounded-lg px-2 w-full min-h-[44px] mt-1"><option value="">Aucun produit</option>{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></label>
       <div class="flex gap-2"><button name="decision" value="keep" class="flex-1 min-h-[44px] bg-primary text-white px-3 rounded-lg font-semibold">Garder</button>
       <button name="decision" value="ignore" class="flex-1 min-h-[44px] border px-3 rounded-lg">Ignorer</button></div>
       {% if c.review == "kept" %}<p class="text-xs text-gray-500">Gardée</p>{% endif %}{% endif %}

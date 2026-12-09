@@ -27,6 +27,15 @@
     var img = trigger && trigger.querySelector("img");
     if (img && window.hfZoom) window.hfZoom(img);
   });
+  // Pas de rafraichissement du lot tant qu'une liste « produit » est ouverte (il la refermerait).
+  // La valeur deja choisie est gardee par hx-preserve.
+  document.addEventListener("htmx:beforeRequest", function (e) {
+    var target = e.detail && e.detail.elt;
+    var active = document.activeElement;
+    if (target && target.id === "batch-list" && active && active.tagName === "SELECT" && target.contains(active)) {
+      e.preventDefault();
+    }
+  });
   window.addEventListener("pageshow", function (e) {
     if (!e.persisted) return;
     document.querySelectorAll("form[data-studio-submit] button[type=submit]").forEach(restore);
