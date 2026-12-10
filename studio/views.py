@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from .forms import BrandKitForm, PosterForm, ProcessForm
 from .models import ShopBrandKit, StudioAsset, StudioCreation, StudioJob, StudioSettings
-from .services import access, apply, dispatch, limits, posters, processing, stats
+from .services import access, apply, dispatch, limits, naming, posters, processing, stats
 
 CONTENT_TYPES = {".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
@@ -208,7 +208,8 @@ def file(request, kind: str, pk: int):
     if kind == "original":
         field = get_object_or_404(StudioAsset, pk=pk, shop=shop).original
     elif kind == "creation":
-        field = get_object_or_404(StudioCreation, pk=pk, shop=shop).image
+        creation = get_object_or_404(StudioCreation, pk=pk, shop=shop)
+        field = creation.image
     elif kind == "logo":
         field = get_object_or_404(ShopBrandKit, pk=pk, shop=shop).logo
     else:
@@ -218,7 +219,7 @@ def file(request, kind: str, pk: int):
         raise Http404
     ctype = CONTENT_TYPES.get(PurePosixPath(name).suffix.lower(), "application/octet-stream")
     if kind == "creation" and request.GET.get("dl") in ("jpg", "webp"):
-        return _download(field, request.GET["dl"], pk)
+        return _download(field, request.GET["dl"], naming.download_stem(creation))
     if settings.PROTECTED_MEDIA_X_ACCEL_REDIRECT:
         resp = HttpResponse(content_type=ctype)
         resp["X-Accel-Redirect"] = settings.PROTECTED_MEDIA_URL_PREFIX + quote(name)
@@ -240,14 +241,14 @@ def _url(name: str, request, *args) -> str:
     return url + (f"?shop={request.studio_shop.pk}" if request.user.is_staff else "")
 
 
-def _download(field, fmt: str, pk: int):
+def _download(field, fmt: str, stem: str):
     """Export a la demande : JPG (reseaux sociaux) ou WebP (site)."""
     from PIL import Image
 
     with field.open("rb") as fh, Image.open(fh) as im:
         data = images_encode(im.convert("RGB"), fmt)
     resp = HttpResponse(data, content_type="image/jpeg" if fmt == "jpg" else "image/webp")
-    resp["Content-Disposition"] = f'attachment; filename="hayastudio-{pk}.{fmt}"'
+    resp["Content-Disposition"] = f'attachment; filename="{stem}.{fmt}"'
     resp["Cache-Control"] = "private, no-store"
     resp["X-Content-Type-Options"] = "nosniff"
     return resp

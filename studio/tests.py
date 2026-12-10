@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import shutil
 import tempfile
+import uuid
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -564,6 +565,68 @@ class StatsAndDownloadTests(StudioBase):
         other = _creation(self.b)
         self.client.force_login(self.ua)
         self.assertEqual(self.client.get(reverse("studio:file", args=["creation", other.pk]), {"dl": "jpg"}).status_code, 404)
+
+
+class DownloadNameTests(StudioBase):
+    """Nom des fichiers telecharges : nom-du-produit__vue.jpg (convention de l'envoi groupe)."""
+
+    def photo(self, original_name, product=None, batch=None, **kw):
+        asset = StudioAsset.objects.create(
+            shop=self.a, original=_jpeg(), original_name=original_name, batch=batch, product=product
+        )
+        return _creation(self.a, asset=asset, **kw)
+
+    def filename(self, creation, fmt="jpg"):
+        self.client.force_login(self.ua)
+        r = self.client.get(reverse("studio:file", args=["creation", creation.pk]), {"dl": fmt})
+        return r["Content-Disposition"].split('filename="')[1].rstrip('"')
+
+    def test_product_name_is_slugified_and_view_read_from_original_name(self):
+        prod = _product(self.a, "Robe d'été_Wax  Dorée")
+        c = self.photo("02_Robe_Dos.png", product=prod)
+        self.assertEqual(self.filename(c), "robe-dete-wax-doree__dos.jpg")
+        self.assertEqual(self.filename(c, "webp"), "robe-dete-wax-doree__dos.webp")
+
+    def test_each_view_with_or_without_accents_else_libre(self):
+        prod = _product(self.a, "Robe wax")
+        cases = {
+            "01_Sac_Face.png": "face",
+            "sac-DOS.jpg": "dos",
+            "Sac Détail.jpg": "detail",
+            "06_Sac_Porté (1).png": "porte",
+            "robe-wax__detail-2.jpg": "detail",
+            "IMG_1234.jpg": "libre",
+            "dossier.jpg": "libre",
+        }
+        for original, view in cases.items():
+            c = self.photo(original, product=prod, batch=uuid.uuid4())
+            self.assertEqual(self.filename(c), f"robe-wax__{view}.jpg", original)
+
+    def test_product_attached_to_the_creation_wins(self):
+        c = self.photo("dos.jpg", product=_product(self.a, "Ancien"))
+        c.product = _product(self.a, "Nouveau")
+        c.save(update_fields=["product"])
+        self.assertEqual(self.filename(c), "nouveau__dos.jpg")
+
+    def test_no_duplicate_inside_a_batch(self):
+        prod, lot = _product(self.a, "Robe wax"), uuid.uuid4()
+        photos = [self.photo(n, product=prod, batch=lot) for n in ("dos.jpg", "dos-2.jpg", "face.jpg", "Dos (1).jpg")]
+        self.assertEqual(
+            [self.filename(c) for c in photos],
+            ["robe-wax__dos.jpg", "robe-wax__dos-2.jpg", "robe-wax__face.jpg", "robe-wax__dos-3.jpg"],
+        )
+
+    def test_same_photo_processed_twice_without_batch_gets_a_suffix(self):
+        first = self.photo("dos.jpg", product=_product(self.a, "Robe wax"))
+        second = _creation(self.a, asset=first.asset)
+        self.assertEqual(self.filename(second), "robe-wax__dos-2.jpg")
+
+    def test_current_name_kept_without_product_or_usable_name_or_for_a_poster(self):
+        no_product = self.photo("dos.jpg")
+        unusable = self.photo("dos.jpg", product=_product(self.a, "!!!"))
+        poster = self.photo("dos.jpg", product=_product(self.a, "Robe wax"), kind="poster")
+        for c in (no_product, unusable, poster):
+            self.assertEqual(self.filename(c), f"hayastudio-{c.pk}.jpg")
 
 
 class FlowTest(StudioBase):
