@@ -194,7 +194,7 @@ def scenarios(run: Run, seller, sale) -> None:
     )
     run.check(point["inside"], "le bouton Commander est sous la zone du fil")
     page.touchscreen.tap(point["x"], point["y"])
-    page.wait_for_selector("text=Confirmer la commande", state="visible", timeout=5000)
+    page.get_by_role("button", name="Commander", exact=True).wait_for(state="visible", timeout=5000)
     page.wait_for_timeout(600)
     run.check(True, "un toucher dans la zone du fil ouvre la commande du bouton en dessous")
     covered = page.evaluate(

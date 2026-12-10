@@ -161,7 +161,7 @@ def place_order(page, base: str, slug: str, button_label: str) -> str:
     page.get_by_placeholder("Ex: Mariam Kone").first.fill("Cliente Test Un")
     page.locator("input[type=tel][placeholder='+223 70 00 00 00']").first.fill(CUSTOMER_PHONE)
     page.get_by_placeholder("Quartier, rue, point de repère…").fill("Hamdallaye ACI, rue 12")
-    page.get_by_role("button", name="Confirmer la commande").click()
+    page.get_by_role("button", name="Commander", exact=True).click()
     link = page.locator("a[href*='/c/']").first
     link.wait_for(state="attached", timeout=15000)
     return link.get_attribute("href")
