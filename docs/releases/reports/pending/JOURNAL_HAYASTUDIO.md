@@ -19,4 +19,4 @@ produire et lire ces noms (séparateur, liste des vues, forme du nom de produit)
 ## 10/12/2026 — bras visible sur une photo portée
 
 Pas de correction en V1 (le modèle garde tout le premier plan). Conseil ajouté dans Studio :
-« Pour un détourage propre, photographiez le produit seul. »
+« Pour un détourage propre, photographie le produit seul. »

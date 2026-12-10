@@ -19,8 +19,8 @@ from products.models import FlashSaleProduct, Product
 
 User = get_user_model()
 
-# Mot entier : « document.activeElement » (JavaScript) ne doit pas être signalé.
-UNACCENTED_ACTIVEE = re.compile(r"\bactivee\b", re.IGNORECASE)
+# activee(s), desactivee(s), en mot entier : « document.activeElement » ne doit pas être signalé.
+UNACCENTED_ACTIVEE = re.compile(r"\b(?:d[eé]s)?activees?\b", re.IGNORECASE)
 
 
 def _static_text(path: str) -> str:
@@ -112,8 +112,16 @@ class AlertTextsTests(AlertFixture):
 
     def test_activee_is_matched_as_a_whole_word_only(self) -> None:
         self.assertIsNone(UNACCENTED_ACTIVEE.search("var active = document.activeElement;"))
-        for bad in ("Notification activee", "ACTIVEE !", "<p>Alerte activee.</p>"):
-            self.assertIsNotNone(UNACCENTED_ACTIVEE.search(bad), bad)
+        for bad in (
+            "Notification activee",
+            "Alertes activees.",
+            "Alerte desactivee",
+            "<p>Alertes desactivees</p>",
+            "ACTIVEE !",
+            "Désactivee",
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNotNone(UNACCENTED_ACTIVEE.search(bad))
 
 
 class WaitingButtonJsTests(AlertFixture):
