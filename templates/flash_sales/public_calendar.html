@@ -29,12 +29,12 @@
   /* En direct : rouge-orange de la marque, point qui pulse (urgence) */
   .hfc-group--live .hfc-group-title { color: #D93A1C; }
   .hfc-group--live .hfc-count { background: #FFE4DE; color: #B42D12; }
-  .hfc-group--live .hfc-row { border-left-color: #FF4D2E; }
+  .hfc-group--live .hfc-row { border-left-color: var(--hf-rouge); }
   .hfc-group--live .hfc-av { background: #FFE4DE; color: #D93A1C; }
-  .hfc-group--live .hfc-pill { background: #FF4D2E; color: #fff; }
-  .hfc-dot { width: 8px; height: 8px; border-radius: 50%; background: #FF4D2E; box-shadow: 0 0 0 0 rgba(255,77,46,.6);
+  .hfc-group--live .hfc-pill { background: var(--hf-rouge-fonce); color: #fff; }
+  .hfc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hf-rouge); box-shadow: 0 0 0 0 rgba(var(--hf-rouge-rgb),.6);
     animation: hfc-pulse 1.6s infinite; }
-  @keyframes hfc-pulse { 70% { box-shadow: 0 0 0 8px rgba(255,77,46,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,46,0); } }
+  @keyframes hfc-pulse { 70% { box-shadow: 0 0 0 8px rgba(var(--hf-rouge-rgb),0); } 100% { box-shadow: 0 0 0 0 rgba(var(--hf-rouge-rgb),0); } }
   /* Bientot (< 1 h) : ambre, anticipation */
   .hfc-group--soon .hfc-group-title { color: #B45309; }
   .hfc-group--soon .hfc-count { background: #FEF3C7; color: #92400E; }
@@ -58,7 +58,7 @@
   .hfc-tk a { color: #fff; text-decoration: none; font-size: 13px; white-space: nowrap; }
   .hfc-tk b { font-weight: 700; }
   .hfc-tk-tag { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: #F59E0B; color: #1A1A2E; margin-right: 4px; }
-  .hfc-tk-tag--live { background: #FF4D2E; color: #fff; }
+  .hfc-tk-tag--live { background: var(--hf-rouge-fonce); color: #fff; }
   @keyframes hfc-marquee { to { transform: translateX(-50%); } }
   .hfc-stats { margin-bottom: 18px; }
   .hfc-tiles { display: grid; grid-template-columns: 1fr; gap: 8px; }
@@ -69,13 +69,13 @@
   .hfc-tile-rank { margin: 2px 0 0; padding-left: 20px; font-size: 15px; font-weight: 700; color: #1A1A2E; }
   .hfc-spark { margin-top: 8px; padding: 10px 14px 8px; background: #fff; border: 1px solid #EEF0F3; border-radius: 14px; }
   .hfc-spark svg { display: block; width: 100%; height: 56px; }
-  .hfc-spark-line { stroke: #E63946; stroke-width: 2; stroke-linejoin: round; }
+  .hfc-spark-line { stroke: var(--hf-rouge); stroke-width: 2; stroke-linejoin: round; }
   .hfc-spark-area { fill: rgba(230,57,70,.12); }
   .hfc-spark-caption { margin: 4px 0 0; font-size: 11.5px; color: #6B7280; }
   .hfc-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
   .hfc-chip { flex-shrink: 0; border: 1px solid #E5E7EB; background: #fff; color: #374151; border-radius: 999px;
     padding: 7px 14px; min-height: 36px; font-size: 13px; font-weight: 700; cursor: pointer; }
-  .hfc-chip--on { background: #E63946; border-color: #E63946; color: #fff; }
+  .hfc-chip--on { background: var(--hf-rouge-fonce); border-color: var(--hf-rouge-fonce); color: #fff; }
   .hfc-grid { grid-template-columns: 1fr; gap: 10px; }
   @media (min-width: 640px) { .hfc-grid { grid-template-columns: repeat(2, 1fr); } }
   @media (min-width: 960px) { .hfc-grid { grid-template-columns: repeat(3, 1fr); } }
@@ -99,7 +99,7 @@
   .hfc-card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
   .hfc-btn { display: inline-block; border: 1px solid #E5E7EB; background: #fff; color: #1A1A2E; border-radius: 999px;
     padding: 10px 18px; min-height: 44px; font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer; box-sizing: border-box; }
-  .hfc-btn--primary { background: #E63946; border-color: #E63946; color: #fff; }
+  .hfc-btn--primary { background: var(--hf-rouge); border-color: var(--hf-rouge); color: #fff; }
   .hfc-btn--small { padding: 6px 12px; min-height: 36px; font-size: 12.5px; }
   .hfc-hero { text-align: center; padding: 22px 16px; margin-bottom: 20px; border-radius: 18px; background: #fff; border: 1px solid #FDE68A; }
   .hfc-hero-kicker { margin: 0 0 10px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #B45309; }
@@ -116,7 +116,7 @@
   @keyframes hfc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   /* ── Vitrine : cartes visuelles, vignettes, carrousel « Produits du moment » ── */
   .hfc-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; color: rgba(255,255,255,.92); font-size: 28px; letter-spacing: .02em; }
-  .hfc-ph-0 { background: #E63946; } .hfc-ph-1 { background: #2563EB; } .hfc-ph-2 { background: #15803D; }
+  .hfc-ph-0 { background: var(--hf-rouge); } .hfc-ph-1 { background: #2563EB; } .hfc-ph-2 { background: #15803D; }
   .hfc-ph-3 { background: #7C3AED; } .hfc-ph-4 { background: #C2410C; } .hfc-ph-5 { background: #0891B2; }
   .hfc-off { position: absolute; top: 6px; right: 6px; background: #FFB800; color: #1A1A2E; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; line-height: 1.3; }
   .hfc-off--inline { position: static; display: inline-block; margin-left: 4px; }

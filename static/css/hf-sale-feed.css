@@ -52,7 +52,7 @@
   100% { opacity: 0; transform: translateY(-175px); filter: blur(5px); }
 }
 
-.hf-feed-msg--stock, .hf-feed-msg--time { --hf-feed-accent: #E63946; }
+.hf-feed-msg--stock, .hf-feed-msg--time { --hf-feed-accent: var(--hf-rouge); }
 .hf-feed-msg--promo { --hf-feed-accent: #FFB800; }
 .hf-feed-msg--orders { --hf-feed-accent: #22C55E; }
 

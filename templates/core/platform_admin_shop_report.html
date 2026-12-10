@@ -159,7 +159,7 @@
         <svg viewBox="0 0 300 125" class="w-full max-w-md" role="img" aria-label="CA réalisé par mois">
             <line x1="20" y1="100" x2="290" y2="100" stroke="#d1d5db" stroke-width="1"/>
             {% for b in bilan.trend.bars %}
-            <rect x="{{ b.x }}" y="{{ b.y }}" width="60" height="{{ b.h }}" rx="4" fill="#E63946"/>
+            <rect x="{{ b.x }}" y="{{ b.y }}" width="60" height="{{ b.h }}" rx="4" style="fill: var(--hf-rouge)"/>
             <text x="{{ b.label_x }}" y="{{ b.value_y }}" text-anchor="middle" font-size="9" fill="#374151">{{ b.revenue|floatformat:"0g" }}</text>
             <text x="{{ b.label_x }}" y="116" text-anchor="middle" font-size="10" fill="#6b7280">{{ b.short }}</text>
             {% endfor %}
