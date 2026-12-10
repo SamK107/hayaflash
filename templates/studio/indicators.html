@@ -2,7 +2,8 @@
 {% block title %}Indicateurs HayaStudio{% endblock %}
 {% block content %}
 <div class="max-w-xl mx-auto px-4 py-6">
-  <h1 class="text-xl font-bold text-gray-900 mb-4">HayaStudio : {{ s.days }} derniers jours</h1>
+  <a href="{% url 'studio:home' %}" class="text-sm text-gray-500">← HayaStudio</a>
+  <h1 class="text-xl font-bold text-gray-900 mt-1 mb-4">HayaStudio : {{ s.days }} derniers jours</h1>
   <dl class="bg-white rounded-xl border divide-y text-sm">
     <div class="flex justify-between p-3"><dt>Boutiques actives</dt><dd class="font-semibold">{{ s.active_shops }}</dd></div>
     <div class="flex justify-between p-3"><dt>Traitements</dt><dd class="font-semibold">{{ s.jobs }}</dd></div>

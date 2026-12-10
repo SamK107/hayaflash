@@ -549,7 +549,8 @@ class StatsAndDownloadTests(StudioBase):
         self.client.force_login(self.ua)
         self.assertNotEqual(self.client.get(reverse("studio:indicators")).status_code, 200)
         self.client.force_login(self.staff)
-        self.assertEqual(self.client.get(reverse("studio:indicators")).status_code, 200)
+        response = self.client.get(reverse("studio:indicators"))
+        self.assertContains(response, f'href="{reverse("studio:home")}"')
 
     def test_download_jpg_and_webp(self):
         c = _creation(self.a)
