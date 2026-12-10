@@ -22,6 +22,7 @@
       {% if current %}Numéro actuel : <strong>{{ current }}</strong>
       {% else %}Aucun numéro de paiement indiqué : aucun numéro n'est affiché à tes clientes.{% endif %}
     </p>
+    {% if current %}{% include "accounts/_payment_phone_preview.html" with number=current %}{% endif %}
     <p class="text-xs text-gray-400">Pour les produits d'un grossiste, c'est le numéro du grossiste qui est affiché. Les commandes déjà passées gardent leur numéro.</p>
 
     <form method="post" class="space-y-4">
