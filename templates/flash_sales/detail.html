@@ -79,7 +79,12 @@
             <i data-lucide="package" class="w-5 h-5 text-gray-400"></i>
             Produits ({{ products|length }})
           </h2>
-          {% if sale.status == "scheduled" %}
+          {% if sale.seller_state == "live" %}
+          <a href="{% url 'products:quick_publish' sale.pk %}"
+             class="flex items-center gap-1.5 text-sm text-primary font-semibold hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i>Augmenter le stock
+          </a>
+          {% elif sale.seller_state == "upcoming" %}
           <div class="flex items-center gap-2">
             <a href="{% url 'products:quick_publish' sale.pk %}"
                class="flex items-center gap-1.5 text-sm text-primary font-semibold hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors">
@@ -92,6 +97,11 @@
           </div>
           {% endif %}
         </div>
+        {% if sale.seller_state == "live" %}
+        <p class="px-6 py-2 text-xs text-amber-800 bg-amber-50">Vente en cours : les prix et la liste des produits sont figés. Le stock peut seulement augmenter.</p>
+        {% elif sale.seller_state != "upcoming" %}
+        <p class="px-6 py-2 text-xs text-gray-500 bg-gray-50">Vente terminée : lecture seule.</p>
+        {% endif %}
 
         {% if products %}
         <div class="divide-y divide-gray-50">
@@ -122,7 +132,7 @@
                      style="width: {{ product.stock_percentage }}%"></div>
               </div>
             </div>
-            {% if sale.status == "scheduled" %}
+            {% if sale.seller_state == "upcoming" or sale.seller_state == "live" %}
             <a href="{% url 'products:edit' sale.pk product.pk %}"
                class="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors">
               <i data-lucide="pencil" class="w-4 h-4"></i>
@@ -135,7 +145,7 @@
         <div class="text-center py-10 text-gray-400">
           <i data-lucide="package-open" class="w-10 h-10 mx-auto mb-2 opacity-30"></i>
           <p class="text-sm">Aucun produit ajouté.</p>
-          {% if sale.status == "scheduled" %}
+          {% if sale.seller_state == "upcoming" %}
           <a href="{% url 'products:create' sale.pk %}"
              class="inline-flex items-center gap-1.5 mt-3 text-sm text-primary font-semibold hover:underline">
             <i data-lucide="plus" class="w-4 h-4"></i>Ajouter le premier produit
@@ -201,16 +211,10 @@
             <i data-lucide="square" class="w-4 h-4"></i>{% if st == "ended" %}Clôturer la vente{% else %}Fermer la vente{% endif %}
           </button>
         </form>
+        {% if st == "ended" %}{% include "flash_sales/_duplicate_button.html" %}{% endif %}
 
         {% else %}
-        <form method="post" action="{% url 'flash_sales:clone' sale.pk %}">
-          {% csrf_token %}
-          <button type="submit"
-                  class="w-full flex items-center justify-center gap-2 bg-primary text-white py-3 rounded-xl font-semibold hover:bg-red-700 transition-colors"
-                  data-hf-confirm="Reprendre cette vente ? Une copie sera créée avec les mêmes produits.">
-            <i data-lucide="copy-plus" class="w-5 h-5"></i>Reprendre cette vente
-          </button>
-        </form>
+        {% include "flash_sales/_duplicate_button.html" %}
         <a href="{% url 'orders:seller_dashboard' %}?flash_sale_id={{ sale.pk }}"
            class="w-full flex items-center justify-center gap-2 border border-gray-200 text-gray-600 py-2.5 rounded-xl font-medium hover:bg-gray-50 transition-colors">
           <i data-lucide="list" class="w-4 h-4"></i>Voir les commandes

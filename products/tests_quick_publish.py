@@ -35,6 +35,14 @@ def _valid_delivery(**overrides):
     return base
 
 
+def _make_upcoming(sale):
+    """F-192 : une vente en cours est figee ; ces tests editent une vente a venir."""
+    sale.status = FlashSaleStatus.SCHEDULED
+    sale.start_time = timezone.now() + timedelta(days=1)
+    sale.end_time = sale.start_time + timedelta(hours=1)
+    sale.save(update_fields=["status", "start_time", "end_time"])
+
+
 class CatalogBaseTestCase(TestCase):
     def setUp(self) -> None:
         self.seller_user = User.objects.create_user(
@@ -147,6 +155,7 @@ class CloneFlashSaleTests(CatalogBaseTestCase):
 class BulkUpdateAPITests(CatalogBaseTestCase):
     def setUp(self) -> None:
         super().setUp()
+        _make_upcoming(self.sale)
         self.api.force_authenticate(user=self.seller_user)
         self.url = reverse(
             "flashsaleproduct-bulk-update", kwargs={"flash_sale_pk": self.sale.pk}
@@ -331,6 +340,7 @@ class ArchiveAndDeleteProductAPITests(CatalogBaseTestCase):
 class DuplicateFromAPITests(CatalogBaseTestCase):
     def setUp(self) -> None:
         super().setUp()
+        _make_upcoming(self.sale)
         self.api.force_authenticate(user=self.seller_user)
         self.product = create_product(owner=self.seller, name="Dup", price=Decimal("500"), stock=10)
         attach_product_to_sale(

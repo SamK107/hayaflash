@@ -194,7 +194,8 @@ def test_matrice_api_bulk_update(monde, role, attendu):
     client = _client_for(role, monde, api=True)
     body = {
         "mutations": [
-            {"product_id": monde["product_a"].pk, "stock": 2, "display_order": 0}
+            # En hausse : sur une vente en cours le stock ne peut pas baisser (F-192).
+            {"product_id": monde["product_a"].pk, "stock": 8, "display_order": 0}
         ]
     }
     response = client.post(_bulk_url(monde), body, format="json")

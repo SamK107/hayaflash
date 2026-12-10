@@ -497,7 +497,7 @@ function quickPublishApp() {
             this.setMessage('Publication annulée : aucun prix modifié.', 'error');
             return;
           }
-          const moved = (data.errors || []).find(e => e.code === 'stock_changed');
+          const moved = (data.errors || []).find(e => e.code === 'stock_changed' || e.code === 'sale_locked');
           const detail = (moved && moved.error) || data.detail || 'Certaines lignes sont invalides.';
           this.setMessage(detail, 'error');
           return;

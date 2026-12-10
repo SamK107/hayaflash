@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
+from flash_sales.models import FlashSaleStatus
 from products.models import Product
 from products.tests_adjust_stock_concurrency import AdjustStockFixture
 from products.services.crud import create_product
@@ -16,6 +19,11 @@ from products.services.crud import create_product
 class StaleStockTests(AdjustStockFixture, TestCase):
     def setUp(self):
         self.make_fixture()
+        # F-192 : une vente en cours n'accepte pas de nouveau produit.
+        self.sale.status = FlashSaleStatus.SCHEDULED
+        self.sale.start_time = timezone.now() + timedelta(days=1)
+        self.sale.end_time = self.sale.start_time + timedelta(hours=1)
+        self.sale.save(update_fields=["status", "start_time", "end_time"])
         self.bag = create_product(owner=self.seller, name="Sac", price=Decimal("3000"), stock=10)
         self.api = APIClient()
         self.api.force_authenticate(user=self.seller.user)

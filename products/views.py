@@ -10,6 +10,7 @@ from flash_sales.models import FlashSale
 
 from .forms import ProductForm
 from .models import FlashSaleProduct
+from .services import sale_lock
 from .services.crud import (
     add_product_image,
     attach_product_to_sale,
@@ -22,10 +23,18 @@ def _get_seller(request):
     return request.user.seller_profile
 
 
+def _refuse(request, sale, message: str):
+    messages.error(request, message)
+    return redirect("flash_sales:detail", pk=sale.pk)
+
+
 @seller_required
 def product_create_view(request, sale_pk: int):
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=sale_pk, owner=seller)
+    mode = sale_lock.edit_mode(sale)  # F-192
+    if mode != sale_lock.OPEN:
+        return _refuse(request, sale, sale_lock.MSG_LOCKED if mode == sale_lock.LOCKED else sale_lock.MSG_NO_ADD)
     form = ProductForm(request.POST or None, request.FILES or None)
 
     if request.method == "POST" and form.is_valid():
@@ -66,12 +75,17 @@ def product_edit_view(request, sale_pk: int, pk: int):
         product_id=pk,
         product__owner=seller,
     )
+    if sale_lock.edit_mode(sale) == sale_lock.LOCKED:  # F-192
+        return _refuse(request, sale, sale_lock.MSG_LOCKED)
     product = fsp.product
     old_price = product.price  # lu avant la validation, qui modifie l'instance
     form = ProductForm(request.POST or None, request.FILES or None, instance=product)
     price_alert = None
 
     valid = request.method == "POST" and form.is_valid()
+    if valid and form.cleaned_data["price"] != old_price and sale_lock.in_live_sale(product):
+        form.add_error("price", sale_lock.MSG_PRICE)  # F-192
+        valid = False
     if valid and form.cleaned_data["price"] != old_price:  # F-195
         alert = product_price_alert(product, form.cleaned_data["price"])
         if alert and request.POST.get("price_confirm") != alert["level"]:
@@ -116,12 +130,16 @@ def quick_publish_view(request, flash_sale_pk: int):
 
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=flash_sale_pk, owner=seller)
+    mode = sale_lock.edit_mode(sale)  # F-192
+    if mode == sale_lock.LOCKED:
+        return _refuse(request, sale, sale_lock.MSG_LOCKED)
 
     return render(
         request,
         "products/quick_publish.html",
         {
             "flash_sale": sale,
+            "is_live_sale": mode == sale_lock.LIVE,
             "api_catalog_url": reverse(
                 "flashsaleproduct-catalog", kwargs={"flash_sale_pk": sale.pk}
             ),
