@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -17,6 +18,9 @@ from flash_sales.models import FlashSale, FlashSaleStatus
 from products.models import FlashSaleProduct, Product
 
 User = get_user_model()
+
+# Mot entier : « document.activeElement » (JavaScript) ne doit pas être signalé.
+UNACCENTED_ACTIVEE = re.compile(r"\bactivee\b", re.IGNORECASE)
 
 
 def _static_text(path: str) -> str:
@@ -102,9 +106,14 @@ class AlertTextsTests(AlertFixture):
         base = settings.BASE_DIR
         offenders = []
         for path in list((base / "templates").rglob("*.html")) + list((base / "static" / "js").rglob("*.js")):
-            if "activee" in path.read_text(encoding="utf-8").lower():
+            if UNACCENTED_ACTIVEE.search(path.read_text(encoding="utf-8")):
                 offenders.append(str(path.relative_to(base)))
         self.assertEqual(offenders, [])
+
+    def test_activee_is_matched_as_a_whole_word_only(self) -> None:
+        self.assertIsNone(UNACCENTED_ACTIVEE.search("var active = document.activeElement;"))
+        for bad in ("Notification activee", "ACTIVEE !", "<p>Alerte activee.</p>"):
+            self.assertIsNotNone(UNACCENTED_ACTIVEE.search(bad), bad)
 
 
 class WaitingButtonJsTests(AlertFixture):
