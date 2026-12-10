@@ -630,6 +630,22 @@ class DownloadNameTests(StudioBase):
             self.assertEqual(self.filename(c), f"hayastudio-{c.pk}.jpg")
 
 
+class EntryPointTests(StudioBase):
+    """Acces a Studio sans taper l'adresse : tableau de bord et menu mobile."""
+
+    def links(self):
+        self.client.force_login(self.ua)
+        html = self.client.get(reverse("seller_home")).content.decode()
+        return html.count(f'href="{reverse("studio:home")}"')
+
+    def test_dashboard_button_and_mobile_menu_entry(self):
+        self.assertEqual(self.links(), 2)
+
+    @override_settings(STUDIO_ENABLED=False)
+    def test_nothing_when_studio_is_off(self):
+        self.assertEqual(self.links(), 0)
+
+
 class FlowTest(StudioBase):
     """Parcours complet : import -> detourage -> affiche -> appliquer au produit (equivalent client de l'E2E)."""
 
