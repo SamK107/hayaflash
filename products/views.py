@@ -5,6 +5,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.access import seller_required
+from distrib.services.pricing import product_price_alert
 from flash_sales.models import FlashSale
 
 from .forms import ProductForm
@@ -66,9 +67,17 @@ def product_edit_view(request, sale_pk: int, pk: int):
         product__owner=seller,
     )
     product = fsp.product
+    old_price = product.price  # lu avant la validation, qui modifie l'instance
     form = ProductForm(request.POST or None, request.FILES or None, instance=product)
+    price_alert = None
 
-    if request.method == "POST" and form.is_valid():
+    valid = request.method == "POST" and form.is_valid()
+    if valid and form.cleaned_data["price"] != old_price:  # F-195
+        alert = product_price_alert(product, form.cleaned_data["price"])
+        if alert and request.POST.get("price_confirm") != alert["level"]:
+            price_alert, valid = alert, False
+
+    if valid:
         data = form.cleaned_data
         image = data.pop("image", None)
         data.pop("stock_initial", None)
@@ -91,6 +100,7 @@ def product_edit_view(request, sale_pk: int, pk: int):
             "form": form,
             "sale": sale,
             "product": product,
+            "price_alert": price_alert,
         },
     )
 

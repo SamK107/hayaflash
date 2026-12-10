@@ -23,6 +23,7 @@ from rest_framework.response import Response
 
 from core.models import audit
 from core.validators import MAX_IMAGE_BYTES, validate_file_field
+from distrib.services.pricing import product_price_alert
 
 from .mixins import SellerOwnershipMixin
 from .models import FlashSaleProduct, Product, ProductMedia
@@ -165,6 +166,18 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                             product = Product.objects.get(
                                 pk=mutation["product_id"], owner=seller
                             )
+                            alert = _price_alert_for_mutation(sale, product, mutation)
+                            if alert and mutation.get("price_confirm") != alert["level"]:
+                                errors.append(
+                                    {
+                                        "index": index,
+                                        "product_id": product.pk,
+                                        "code": "price_confirm",
+                                        "level": alert["level"],
+                                        "error": alert["message"],
+                                    }
+                                )
+                                continue
                             new_stock = mutation.get("stock")
                             # Produit importe d'un grossiste (Distrib) : son stock vient
                             # uniquement de l'allocation (allocate / take_back). La grille
@@ -215,6 +228,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                             actor=request.user,
                             request=request,
                             operation="create" if product_new else "update",
+                            price_confirmed=mutation.get("price_confirm", ""),
                             product_id=product.pk,
                             flash_sale_id=sale.pk,
                             is_admin_action=request.user.is_staff,
@@ -613,6 +627,16 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
             acting_for_seller_id=seller.pk,
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _price_alert_for_mutation(sale, product, mutation) -> dict | None:
+    """F-195 : alerte sur le prix que la cliente paiera (promo, sinon prix normal).
+    Un prix déjà enregistré pour cette vente n'est pas redemandé."""
+    promo = mutation.get("promo_price")
+    link = FlashSaleProduct.objects.filter(flash_sale=sale, product=product).first()
+    if link is not None and link.promo_price == promo:
+        return None
+    return product_price_alert(product, promo if promo is not None else product.price)
 
 
 def _lock_existing_products_ascending(seller, mutations) -> None:

@@ -96,6 +96,8 @@ class FlashSaleProductMutationSerializer(serializers.Serializer):
     # Stock affiche quand le vendeur a saisi `stock` (F-183) : refus si une commande
     # l'a change entre-temps.
     stock_seen = serializers.IntegerField(required=False, allow_null=True)
+    # F-195 : niveau d'alerte de prix que le vendeur a confirmé ("below_advised" ou "loss").
+    price_confirm = serializers.CharField(required=False, allow_blank=True, max_length=20)
     display_order = serializers.IntegerField(required=False, default=0)
     is_active = serializers.BooleanField(required=False, default=True)
 

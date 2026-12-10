@@ -128,6 +128,7 @@ function quickPublishApp() {
     // aucune interpolation Django dans le JS).
     apiCatalogUrl: cfg.catalogUrl,
     apiBulkUpdateUrl: cfg.bulkUpdateUrl,
+    priceConfirms: {},
     apiBulkUploadUrl: cfg.bulkUploadUrl,
     apiAssignImageUrl: cfg.assignImageUrl,
     apiDuplicateUrl: cfg.duplicateUrl,
@@ -464,6 +465,7 @@ function quickPublishApp() {
             };
           } else {
             base.product_id = r.product_id;
+            if (this.priceConfirms[r.product_id]) base.price_confirm = this.priceConfirms[r.product_id];
             // Stock envoye seulement s'il a ete modifie, avec la valeur vue au
             // chargement : sinon les ventes passees entre-temps seraient effacees.
             if (r.stock !== r.loadedStock && r.stock !== '' && r.stock !== null) {
@@ -481,6 +483,20 @@ function quickPublishApp() {
         });
         const data = await res.json();
         if (!res.ok) {
+          // F-195 : prix sous le prix conseille ou a perte, le vendeur confirme puis on renvoie.
+          const prices = (data.errors || []).filter(e => e.code === 'price_confirm');
+          if (prices.length && prices.length === data.errors.length) {
+            const question = prices.some(e => e.level === 'loss')
+              ? 'ATTENTION, VENTE À PERTE. Confirmer quand même ?'
+              : 'Publier quand même à ce prix ?';
+            if (window.confirm(prices.map(e => e.error).join('\n\n') + '\n\n' + question)) {
+              prices.forEach(e => { this.priceConfirms[e.product_id] = e.level; });
+              setTimeout(() => this.publish(), 0);
+              return;
+            }
+            this.setMessage('Publication annulée : aucun prix modifié.', 'error');
+            return;
+          }
           const moved = (data.errors || []).find(e => e.code === 'stock_changed');
           const detail = (moved && moved.error) || data.detail || 'Certaines lignes sont invalides.';
           this.setMessage(detail, 'error');
