@@ -1,10 +1,29 @@
 /* HayaStudio : agrandissement des photos au toucher, et pas de double envoi des formulaires de traitement.
- *   <form data-studio-submit="Envoi…"> : a l'envoi, le bouton est desactive et son libelle devient « Envoi… ».
+ *   <form data-studio-submit="Envoi…"> : a l'envoi, le bouton est desactive, affiche un spinner et « Envoi… ».
+ *   Choisir une couleur passe la liste « Fond » sur « Couleur ».
  * Pas de script inline (CSP). Le bouton est restaure si la page revient du cache (bouton « retour »). */
 (function () {
   "use strict";
+  var SVG = "http://www.w3.org/2000/svg";
+  function spinner() {
+    var svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("class", "animate-spin h-5 w-5 mr-2 inline-block align-middle");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("data-studio-button-spinner", "");
+    [["circle", { "class": "opacity-25", cx: "12", cy: "12", r: "10", stroke: "currentColor", "stroke-width": "4" }],
+     ["path", { "class": "opacity-75", fill: "currentColor", d: "M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" }]
+    ].forEach(function (part) {
+      var node = document.createElementNS(SVG, part[0]);
+      Object.keys(part[1]).forEach(function (name) { node.setAttribute(name, part[1][name]); });
+      svg.appendChild(node);
+    });
+    return svg;
+  }
   function restore(btn) {
     btn.disabled = false;
+    btn.removeAttribute("aria-busy");
     if (btn.dataset.studioLabel) btn.textContent = btn.dataset.studioLabel;
   }
   document.addEventListener("submit", function (e) {
@@ -17,9 +36,17 @@
     setTimeout(function () {
       btn.dataset.studioLabel = btn.textContent;
       btn.textContent = form.getAttribute("data-studio-submit") || "Envoi…";
+      btn.insertBefore(spinner(), btn.firstChild);
       btn.disabled = true;
       btn.setAttribute("aria-busy", "true");
     }, 0);
+  });
+  // Choisir une couleur n'a d'effet qu'avec « Fond : Couleur » : on le selectionne.
+  document.addEventListener("input", function (e) {
+    var input = e.target;
+    if (!input || input.type !== "color" || input.name !== "color" || !input.form) return;
+    var background = input.form.elements.namedItem("background");
+    if (background) background.value = "color";
   });
   // Un toucher sur <button data-studio-zoom> ouvre sa photo en plein ecran (visionneuse de hf-base.js).
   document.addEventListener("click", function (e) {
