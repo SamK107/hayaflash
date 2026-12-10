@@ -64,7 +64,9 @@
   </div>
 
   <!-- Plans disponibles -->
-  {% if not sub.is_pro %}
+  {% if request.user.seller_profile.is_house_shop %}
+  {% include "subscriptions/_house_plan.html" %}
+  {% elif not sub.is_pro %}
   <div>
     <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-1">Passer à un plan supérieur</p>
     <div class="grid gap-4 sm:grid-cols-2">
@@ -161,7 +163,7 @@
   </div>
   {% endif %}
 
-  <p class="text-center text-xs text-gray-400 pb-4">Paiement sécurisé via Orange Money &middot; Sans engagement mensuel</p>
+  {% if not request.user.seller_profile.is_house_shop %}<p class="text-center text-xs text-gray-400 pb-4">Paiement sécurisé via Orange Money &middot; Sans engagement mensuel</p>{% endif %}
 </div>
 </div>
 {% endblock %}

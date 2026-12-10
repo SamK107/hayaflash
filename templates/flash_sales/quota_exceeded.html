@@ -20,6 +20,9 @@
   </div>
 
   <!-- Plans disponibles -->
+  {% if request.user.seller_profile.is_house_shop %}
+  {% include "subscriptions/_house_plan.html" %}
+  {% else %}
   <div>
     <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-1">Choisir un plan</p>
     <div class="grid gap-4 sm:grid-cols-2">
@@ -91,6 +94,7 @@
       {% endfor %}
     </div>
   </div>
+  {% endif %}
 
   <p class="text-center text-xs text-gray-400 pb-4">
     <a href="{% url 'flash_sales:list' %}" class="underline hover:text-gray-600">Retour a mes ventes</a>

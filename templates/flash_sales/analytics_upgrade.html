@@ -5,6 +5,9 @@
 <div class="max-w-md mx-auto px-4 py-16 text-center">
     <i data-lucide="bar-chart-2" class="w-12 h-12 text-gray-300 mx-auto mb-4"></i>
     <h1 class="text-xl font-bold text-gray-900 mb-2">Statistiques avancées</h1>
+    {% if request.user.seller_profile.is_house_shop %}
+    {% include "subscriptions/_house_plan.html" %}
+    {% else %}
     <p class="text-gray-500 mb-6 text-sm">
         Accédez au reporting complet avec les plans MEDIUM ou PRO.
     </p>
@@ -13,5 +16,6 @@
               rounded-xl hover:bg-red-700 transition-colors">
         Voir les offres
     </a>
+    {% endif %}
 </div>
 {% endblock %}
