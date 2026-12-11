@@ -699,6 +699,49 @@ class MyLotsTests(StudioBase):
         self.assertEqual(self.home().content.decode().count("data-studio-lot"), 20)
 
 
+class KeepFeedbackTests(StudioBase):
+    """Apres « Garder » ou « Ignorer », la vendeuse voit clairement ce qui s'est passe."""
+
+    def lot_page(self, c):
+        return self.client.get(reverse("studio:batch", args=[c.asset.batch]))
+
+    def make(self):
+        token = uuid.uuid4()
+        asset = StudioAsset.objects.create(shop=self.a, original=_jpeg(), original_name="p.jpg", batch=token)
+        return _creation(self.a, asset=asset)
+
+    def post(self, c, **data):
+        self.client.force_login(self.ua)
+        return self.client.post(
+            reverse("studio:review", args=[c.pk]), {"back": reverse("studio:batch", args=[c.asset.batch]), **data}, follow=True)
+
+    def test_keep_without_product_says_so_and_still_offers_the_product(self):
+        c = self.make()
+        _product(self.a, "Robe wax")
+        r = self.post(c, decision="keep")
+        self.assertContains(r, "Photo gardée dans HayaStudio")  # message
+        self.assertContains(r, "Gardée, pas encore dans un produit")  # etat de la carte
+        self.assertContains(r, "Ajouter au produit")  # on peut encore la rattacher
+        self.assertNotContains(r, ">Garder<")
+
+    def test_keep_with_product_shows_the_product(self):
+        c = self.make()
+        prod = _product(self.a, "Robe wax")
+        r = self.post(c, decision="keep", product=prod.pk)
+        self.assertContains(r, "Ajoutée à « Robe wax »")
+        self.assertNotContains(r, "pas encore dans un produit")
+
+    def test_ignore_is_announced(self):
+        c = self.make()
+        r = self.post(c, decision="ignore")
+        self.assertContains(r, "Photo ignorée")
+
+    def test_no_product_in_the_shop_explains_what_to_do(self):
+        c = self.make()
+        self.client.force_login(self.ua)
+        self.assertContains(self.lot_page(c), "pas encore de produit")
+
+
 class FlowTest(StudioBase):
     """Parcours complet : import -> detourage -> affiche -> appliquer au produit (equivalent client de l'E2E)."""
 

@@ -325,9 +325,12 @@ def review_creation(request, pk: int):
         else:
             c.review, c.reviewed_at = StudioCreation.Review.IGNORED, timezone.now()
             c.save(update_fields=["review", "reviewed_at"])
+            messages.info(request, "Photo ignorée.")
         return redirect(_safe_back(request, default))
     c.review, c.reviewed_at = StudioCreation.Review.KEPT, timezone.now()
     c.save(update_fields=["review", "reviewed_at"])
+    if not request.POST.get("product"):
+        messages.success(request, "Photo gardée dans HayaStudio.")
     if request.POST.get("product"):
         product = get_object_or_404(apply.shop_products(shop), pk=request.POST["product"])
         try:
