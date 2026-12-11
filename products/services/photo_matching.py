@@ -25,6 +25,18 @@ def _key(name: str) -> str:
     return slugify(name.replace("_", " "))
 
 
+product_key = _key  # nom public : HayaStudio produit ces noms, ce module les lit
+
+
+def build_name(product_name: str, role: str) -> str:
+    """``produit__vue`` (sans extension) : l'inverse exact de ``parse_studio_name``.
+    Chaine vide si le produit n'a pas de nom utilisable ou si la vue est inconnue."""
+    key = _key(product_name or "")
+    if not key or role not in ProductMedia.Role.values:
+        return ""
+    return f"{key}{SEPARATOR}{role}"
+
+
 def parse_studio_name(filename: str) -> tuple[str, str] | None:
     """``(produit, vue)`` si le fichier suit la convention, sinon None."""
     stem = posixpath.splitext(filename.replace("\\", "/").rsplit("/", 1)[-1])[0]

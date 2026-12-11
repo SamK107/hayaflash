@@ -40,6 +40,7 @@ urlpatterns = [
     path("billing/", include("subscriptions.billing_urls")),
     path("platform-admin/saisie/", include("assist.urls")),
     path("distrib/", include("distrib.urls")),
+    path("studio/", include("studio.urls")),
     path("", include("partners.urls")),
     path("", include("accounts.report_urls")),
     path("", include("orders.public_urls")),
