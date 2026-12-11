@@ -8,12 +8,12 @@
 
   {% if b.open_lines %}<h3 class="dx-name" style="margin-top:1rem;">Ventes en cours</h3>
   {% for row in b.open_lines %}<div class="dx-row"><div class="dx-grow"><div class="dx-name">{{ row.line.imported_product.wholesale_product.name }} × {{ row.line.quantity }}</div>
-    <div class="dx-meta">{{ row.line.get_status_display }} · marge {{ row.line.reseller_margin|floatformat:0 }} FCFA
+    <div class="dx-meta">{{ row.line.get_status_display }} · marge {{ row.line.reseller_margin|floatformat:0 }} FCFA{% if row.line.is_loss %} {% include "distrib/_loss_flag.html" %}{% endif %}
       · {% include "distrib/_countdown.html" with countdown=row.countdown %}</div></div></div>{% endfor %}{% endif %}
 
   {% if b.waiting %}<h3 class="dx-name" style="margin-top:1rem;">Confirmées, relevé de lundi à venir</h3>
   {% for line in b.waiting %}<div class="dx-row"><div class="dx-grow"><div class="dx-name">{{ line.imported_product.wholesale_product.name }} × {{ line.quantity }}</div>
-    <div class="dx-meta">Confirmée le {{ line.paid_confirmed_at|date:"d/m H:i" }}</div></div><span class="dx-badge">{{ line.reseller_margin|floatformat:0 }} FCFA</span></div>{% endfor %}{% endif %}
+    <div class="dx-meta">Confirmée le {{ line.paid_confirmed_at|date:"d/m H:i" }}</div></div><span class="dx-badge{% if line.is_loss %} dx-badge-bad{% endif %}">{{ line.reseller_margin|floatformat:0 }} FCFA</span>{% if line.is_loss %} {% include "distrib/_loss_flag.html" %}{% endif %}</div>{% endfor %}{% endif %}
 
   {% for st in b.statements %}
   <div style="border-top:1px solid #F3F4F6;margin-top:1rem;padding-top:1rem;">

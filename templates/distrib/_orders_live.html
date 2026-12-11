@@ -15,6 +15,7 @@
   {% if row.confirmation.send_url %}<a href="{{ row.confirmation.send_url }}" target="_blank" rel="noopener" class="dx-btn dx-btn-block" style="margin-top:.5rem;">Envoyer la demande de confirmation</a>{% endif %}
   {% endif %}
   {% include "distrib/_countdown.html" with countdown=row.countdown %}
+  {% if line.is_loss %}<p class="dx-meta">{% include "distrib/_loss_flag.html" %} Marge du revendeur {{ line.reseller_margin|floatformat:0 }} FCFA : le prix de vente est sous votre prix de gros.</p>{% endif %}
   {% if line.status == 'paid_confirmed' %}
   <p class="dx-meta">Confirmée le {{ line.paid_confirmed_at|date:"d/m/Y H:i" }}{% if line.confirmation_source %} ({{ line.get_confirmation_source_display|lower }}){% endif %}.
     Marge du revendeur {{ line.reseller_margin|floatformat:0 }} FCFA ·
