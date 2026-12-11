@@ -78,7 +78,7 @@ class ImportTests(Base):
         self.assertEqual(AllocationMovement.objects.get().quantity_change, 5)
         self.assertEqual(available_qty(self.wp), 15)
 
-    def test_price_below_minimum_is_refused(self):
+    def test_low_or_invalid_price_is_not_imported_without_confirmation(self):
         for price in (4499, 1, 0, "abc", "4500.5", -5):
             with self.assertRaises(ValidationError, msg=str(price)):
                 self.do_import(price=price)
@@ -450,8 +450,8 @@ class StockViewTests(Base):
         self.assertContains(resp, "Alloué 5")
 
     def test_below_minimum_warning_is_displayed(self):
-        Product.objects.filter(pk=self.imported.product_id).update(price=Decimal("1000"))
-        self.assertContains(self.client.get("/distrib/stock/"), "prix sous le minimum")
+        Product.objects.filter(pk=self.imported.product_id).update(price=Decimal("4000"))
+        self.assertContains(self.client.get("/distrib/stock/"), "prix sous le prix conseillé")
 
     def test_get_is_not_allowed(self):
         self.assertEqual(self.client.get(f"/distrib/stock/{self.imported.pk}/allouer/").status_code, 405)
@@ -496,7 +496,7 @@ class ResellerImportViewTests(Base):
         self.assertEqual((imported.product.price, imported.product.owner), (Decimal("5000"), self.invite.seller))
         self.assertContains(self.client.get(self.url), "En attente d'allocation")
 
-    def test_price_below_minimum_is_refused_with_a_message(self):
+    def test_low_price_without_confirmation_shows_the_page_again(self):
         resp = self.client.post(f"{self.url}importer/{self.wp.pk}/", {"retail_price": "4000"}, follow=True)
         self.assertEqual(ImportedProduct.objects.count(), 0)
         self.assertEqual(resp.status_code, 200)

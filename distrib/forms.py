@@ -116,7 +116,7 @@ class WholesaleProductForm(forms.Form):
         widget=forms.NumberInput(attrs={**_INPUT, "inputmode": "numeric"}),
     )
     min_retail_price = forms.IntegerField(
-        label="Prix de vente minimum (FCFA)", min_value=1,
+        label="Prix de vente conseillé (FCFA)", min_value=1,
         widget=forms.NumberInput(attrs={**_INPUT, "inputmode": "numeric"}),
         help_text="Le revendeur ne pourra pas vendre en dessous.",
     )

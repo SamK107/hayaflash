@@ -77,6 +77,8 @@ def checkout_view(request, plan: str):
         return redirect("subscriptions:subscription")
 
     seller = _get_seller(request)
+    if seller.is_house_shop and request.method != "POST":  # F-190 ; le POST est refuse au paiement
+        return redirect("subscriptions:subscription")
     sub = get_or_create_subscription(seller)
     amount, override = get_price_quote(plan, seller)
     expires = sub.expires_at

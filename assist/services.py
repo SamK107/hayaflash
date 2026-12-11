@@ -12,6 +12,7 @@ from django.db.models import Max
 
 from core.models import audit
 from products.models import FlashSaleProduct
+from products.services import sale_lock
 from products.services.crud import add_product_image, attach_product_to_sale, create_product
 
 MAX_PRODUCTS_PER_BATCH = 20
@@ -107,6 +108,7 @@ def row_errors(rows: list[ProductRow]) -> list[str]:
 
 def create_products(*, request, seller, sale, rows: list[ProductRow], photos, whatsapp_ref: str):
     """Tout ou rien : une seule erreur annule l'ensemble du lot."""
+    sale_lock.assert_can_add_products(sale)  # F-201 : meme regle que le vendeur
     start_order = (
         FlashSaleProduct.objects.filter(flash_sale=sale).aggregate(m=Max("display_order"))["m"]
         or 0

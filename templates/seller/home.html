@@ -11,6 +11,15 @@
     <a href="{% url 'seller_payment_phone' %}" class="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold">Ajouter mon numéro</a>
   </div>
   {% endif %}
+  {% if payment_phone_current and not shop_suspended %}
+  <div class="mb-6 bg-white border border-gray-100 shadow-sm rounded-xl p-4" data-testid="payment-phone-card">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <p class="text-sm text-gray-700">Tes clientes te paient sur <strong class="text-base text-gray-900">{{ payment_phone_current }}</strong></p>
+      <a href="{% url 'seller_payment_phone' %}" class="px-4 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50">Modifier</a>
+    </div>
+    {% include "accounts/_payment_phone_preview.html" with number=payment_phone_current %}
+  </div>
+  {% endif %}
 
   <!-- En-tete : pastille d'initiales, ligne d'etat, bouton principal -->
   <div class="flex flex-wrap items-center justify-between gap-4 mb-8">

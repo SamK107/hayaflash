@@ -7,12 +7,13 @@
 <h1 class="dx-h1">{{ statement.invite.display_name }}</h1>
 <p class="dx-sub">Semaine du {{ statement.period_start|date:"d/m" }} au {{ statement.period_end|date:"d/m/Y" }} · {{ statement.get_status_display }} · <strong>{{ statement.amount|floatformat:0 }} FCFA</strong></p>
 
+{% if loss_count %}<div class="dx-alert dx-alert-bad" role="alert">{% include "distrib/_loss_flag.html" %} {{ loss_count }} vente{{ loss_count|pluralize }} de ce relevé {{ loss_count|pluralize:"est,sont" }} sous votre prix de gros : {{ loss_count|pluralize:"sa marge est négative et vient,leur marge est négative et vient" }} en déduction du total.</div>{% endif %}
 <div class="dx-card">
   {% for line in lines %}
   <div class="dx-row">
     <div class="dx-grow"><div class="dx-name">{{ line.imported_product.wholesale_product.name }} × {{ line.quantity }}</div>
       <div class="dx-meta">Commande n° {{ line.order_id }} · confirmée le {{ line.paid_confirmed_at|date:"d/m H:i" }}</div></div>
-    <span class="dx-badge">{{ line.reseller_margin|floatformat:0 }} FCFA</span>
+    <span class="dx-badge{% if line.is_loss %} dx-badge-bad{% endif %}">{{ line.reseller_margin|floatformat:0 }} FCFA</span>{% if line.is_loss %} {% include "distrib/_loss_flag.html" %}{% endif %}
   </div>
   {% empty %}<p class="dx-meta">Aucune vente.</p>{% endfor %}
 </div>

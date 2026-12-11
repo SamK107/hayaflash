@@ -1,0 +1,8 @@
+        <form method="post" action="{% url 'flash_sales:clone' sale.pk %}">
+          {% csrf_token %}
+          <button type="submit"
+                  class="w-full flex items-center justify-center gap-2 bg-primary text-white py-3 rounded-xl font-semibold hover:bg-red-700 transition-colors"
+                  data-hf-confirm="Dupliquer cette vente ? Une copie sera créée avec les mêmes produits.">
+            <i data-lucide="copy-plus" class="w-5 h-5"></i>Dupliquer dans une nouvelle vente
+          </button>
+        </form>

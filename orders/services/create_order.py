@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from collections.abc import Iterable
 from decimal import Decimal
@@ -9,12 +10,27 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import F
 
+from distrib.services.pricing import advised_prices
 from flash_sales.models import FlashSale
 from flash_sales.services.ordering import assert_flash_sale_accepts_orders
 from orders.models import Order, OrderItem, OrderStatus
 from orders.services.client_confirmation import prepare_new_order
 from orders.services.dashboard import invalidate_seller_kpi_cache
 from products.models import FlashSaleProduct, Product
+
+
+logger = logging.getLogger(__name__)
+
+
+def _advised_prices(product_ids) -> dict:
+    """Prix conseilles a figer sur les lignes. Jamais bloquant : une commande
+    n'echoue pas a cause de Distrib."""
+    try:
+        with transaction.atomic():
+            return advised_prices(product_ids)
+    except Exception:
+        logger.exception("Prix conseillé non enregistré")
+        return {}
 
 
 def _require_str(value: Any, field: str) -> str:
@@ -143,6 +159,7 @@ def _create_order_transactional(data: dict[str, Any]) -> Order:
         client_request_id=client_request_id,
     )
 
+    advised = _advised_prices(totals_by_product)
     for row in items:
         pid = int(row["product_id"])
         qty = int(row["quantity"])
@@ -152,6 +169,7 @@ def _create_order_transactional(data: dict[str, Any]) -> Order:
             product=product,
             product_name_snapshot=product.name,
             price_snapshot=Decimal(prices[pid]),
+            advised_price_snapshot=advised.get(pid),
             quantity=qty,
         )
 

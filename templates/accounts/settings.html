@@ -3,6 +3,8 @@
 {% block title %}Paramètres — HayaFlash{% endblock %}
 {% block navbar %}{% include "partials/_nav_seller.html" %}{% endblock %}
 
+{% block extra_head %}{% include "partials/_hf_form_styles.html" %}{% endblock %}
+
 {% block content %}
 <div class="max-w-2xl mx-auto px-4 py-8">
 
@@ -60,7 +62,9 @@
             {% endif %}
           </div>
 
-          {% if not sub.is_pro %}
+          {% if request.user.seller_profile.is_house_shop %}
+          <p class="text-sm font-semibold text-green-700">Plan inclus : boutique maison</p>
+          {% elif not sub.is_pro %}
           <a href="{% url 'subscriptions:subscription' %}" class="flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl
                              text-sm font-semibold hover:bg-primary-dark transition-colors shadow-sm">
             <i data-lucide="zap" class="w-4 h-4"></i>Passer au plan Pro
@@ -236,7 +240,7 @@
       <div class="flex items-center justify-between">
         <div>
           <p class="text-sm font-medium text-gray-700">Déconnexion de tous les appareils</p>
-          <p class="text-xs text-gray-400 mt-0.5">Invalide toutes vos sessions actives</p>
+          <p class="text-xs text-gray-400 mt-0.5">Tu restes connecté sur cet appareil</p>
         </div>
         <button type="button" @click="confirm = !confirm"
                 class="px-4 py-2 border border-red-200 text-red-600 rounded-xl text-sm font-medium
@@ -252,8 +256,9 @@
                   class="flex-1 py-2.5 border border-gray-200 text-gray-600 rounded-xl text-sm font-medium">
             Annuler
           </button>
-          <form method="post" action="{% url 'logout' %}" class="flex-1">
+          <form method="post" action="{% url 'seller_settings' %}" class="flex-1">
             {% csrf_token %}
+            <input type="hidden" name="action" value="logout_others">
             <button type="submit"
                     class="w-full bg-red-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors">
               Confirmer

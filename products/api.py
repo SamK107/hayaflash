@@ -18,11 +18,13 @@ from django.db.models import Prefetch, Q
 from django.db.models.deletion import ProtectedError
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import APIException
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
 from core.models import audit
 from core.validators import MAX_IMAGE_BYTES, validate_file_field
+from distrib.services.pricing import product_price_alert
 
 from .mixins import SellerOwnershipMixin
 from .models import FlashSaleProduct, Product, ProductMedia
@@ -31,6 +33,7 @@ from .serializers import (
     FlashSaleProductSerializer,
     ProductCatalogSerializer,
 )
+from .services import sale_lock
 from .services.crud import (
     add_product_image,
     adjust_stock,
@@ -62,6 +65,13 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
 
     def _sale(self, flash_sale_pk):
         return self.get_owned_flash_sale(flash_sale_pk)
+
+    def _writable_sale(self, flash_sale_pk):
+        """Vente du vendeur, refusee (409) si elle est en lecture seule (F-192)."""
+        sale = self._sale(flash_sale_pk)
+        if sale_lock.edit_mode(sale) == sale_lock.LOCKED:
+            raise _SaleLocked(sale_lock.MSG_LOCKED)
+        return sale
 
     @action(detail=False, methods=["get"], url_path="catalog")
     def catalog(self, request, flash_sale_pk=None):
@@ -127,7 +137,8 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         Transaction atomique : soit tout passe, soit rien n'est ecrit.
         """
         seller = self.get_seller_profile()
-        sale = self._sale(flash_sale_pk)
+        sale = self._writable_sale(flash_sale_pk)
+        is_live = sale_lock.edit_mode(sale) == sale_lock.LIVE
 
         payload = FlashSaleProductBulkUpdateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -165,12 +176,56 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                             product = Product.objects.get(
                                 pk=mutation["product_id"], owner=seller
                             )
+                            refusal = _live_refusal(sale, product, mutation) if is_live else None
+                            if refusal:
+                                errors.append(_locked_error(index, product.pk, refusal))
+                                continue
+                            alert = _price_alert_for_mutation(sale, product, mutation)
+                            if alert and mutation.get("price_confirm") != alert["level"]:
+                                errors.append(
+                                    {
+                                        "index": index,
+                                        "product_id": product.pk,
+                                        "code": "price_confirm",
+                                        "level": alert["level"],
+                                        "error": alert["message"],
+                                    }
+                                )
+                                continue
                             new_stock = mutation.get("stock")
                             # Produit importe d'un grossiste (Distrib) : son stock vient
                             # uniquement de l'allocation (allocate / take_back). La grille
                             # ne peut pas le modifier, sinon "stock affiche" > "alloue".
                             if hasattr(product, "distrib_import"):
                                 new_stock = None
+                            # F-183 : `product` est relu sous verrou. Un stock saisi sur une
+                            # valeur perimee effacerait les ventes passees entre-temps.
+                            seen = mutation.get("stock_seen")
+                            if (
+                                new_stock is not None
+                                and seen is not None
+                                and seen != product.stock_available
+                            ):
+                                errors.append(
+                                    {
+                                        "index": index,
+                                        "product_id": product.pk,
+                                        "code": "stock_changed",
+                                        "error": (
+                                            f"« {product.name} » : le stock a changé pendant ta "
+                                            f"saisie (il en reste {product.stock_available}). "
+                                            "Recharge la page puis recommence."
+                                        ),
+                                    }
+                                )
+                                continue
+                            if (
+                                new_stock is not None
+                                and new_stock < product.stock_available
+                                and sale_lock.in_live_sale(product)
+                            ):
+                                errors.append(_locked_error(index, product.pk, sale_lock.MSG_STOCK))
+                                continue
                             if new_stock is not None:
                                 adjust_stock(
                                     product=product, new_stock_available=new_stock
@@ -194,6 +249,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                             actor=request.user,
                             request=request,
                             operation="create" if product_new else "update",
+                            price_confirmed=mutation.get("price_confirm", ""),
                             product_id=product.pk,
                             flash_sale_id=sale.pk,
                             is_admin_action=request.user.is_staff,
@@ -251,7 +307,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         liste de produits (+ prix promo) d'une vente precedente du meme
         vendeur comme point de depart pour la vente courante."""
         seller = self.get_seller_profile()
-        sale = self._sale(flash_sale_pk)
+        sale = self._writable_sale(flash_sale_pk)
 
         previous_sale_id = request.data.get("previous_sale_id")
         if not previous_sale_id:
@@ -320,7 +376,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         l'auto-assignation par nom (bulk-upload-images) ne trouve pas de
         correspondance."""
         seller = self.get_seller_profile()
-        self._sale(flash_sale_pk)  # verifie juste l'ownership de la vente
+        self._writable_sale(flash_sale_pk)
 
         product_id = request.data.get("product_id")
         file = request.FILES.get("file")
@@ -400,7 +456,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         import os
 
         seller = self.get_seller_profile()
-        self._sale(flash_sale_pk)  # verifie juste l'ownership de la vente
+        self._writable_sale(flash_sale_pk)
 
         files = request.FILES.getlist("files")
         if not files:
@@ -521,7 +577,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         plus par defaut dans la grille Publication rapide (cf. `catalog`),
         mais reste visible/reactivable via `?include_archived=1`."""
         seller = self.get_seller_profile()
-        self._sale(flash_sale_pk)  # verifie juste l'ownership de la vente
+        self._writable_sale(flash_sale_pk)
 
         product_id = request.data.get("product_id")
         is_active = request.data.get("is_active", False)
@@ -534,6 +590,9 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 {"detail": "Produit introuvable pour ce vendeur."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
+        if not is_active and sale_lock.ordered_in_live_sale(product):
+            raise _SaleLocked(sale_lock.MSG_KEEP)
 
         product.is_active = bool(is_active)
         product.save(update_fields=["is_active"])
@@ -557,7 +616,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         commande existe pour ce produit -- dans ce cas, on renvoie une
         erreur explicite invitant a masquer plutot que supprimer."""
         seller = self.get_seller_profile()
-        self._sale(flash_sale_pk)  # verifie juste l'ownership de la vente
+        self._writable_sale(flash_sale_pk)
 
         product_id = request.data.get("product_id")
         try:
@@ -567,6 +626,11 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 {"detail": "Produit introuvable pour ce vendeur."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
+        if sale_lock.ordered_in_live_sale(product):
+            raise _SaleLocked(sale_lock.MSG_KEEP)
+        if sale_lock.in_live_sale(product):
+            raise _SaleLocked(sale_lock.MSG_NO_DELETE)
 
         try:
             with transaction.atomic():
@@ -594,6 +658,34 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+def _live_refusal(sale, product, mutation) -> str | None:
+    """F-192 : sur une vente en cours, un produit deja en vente garde son prix, et
+    reste visible s'il a ete commande. Un ajout est libre."""
+    link = FlashSaleProduct.objects.filter(flash_sale=sale, product=product).first()
+    if link is None:
+        return None
+    if mutation.get("promo_price") != link.promo_price:
+        return sale_lock.MSG_PRICE
+    hides = link.is_active and not mutation.get("is_active", True)
+    if hides and sale_lock.ordered_in_live_sale(product):
+        return sale_lock.MSG_KEEP
+    return None
+
+
+def _locked_error(index: int, product_id, message: str) -> dict:
+    return {"index": index, "product_id": product_id, "code": "sale_locked", "error": message}
+
+
+def _price_alert_for_mutation(sale, product, mutation) -> dict | None:
+    """F-195 : alerte sur le prix que la cliente paiera (promo, sinon prix normal).
+    Un prix déjà enregistré pour cette vente n'est pas redemandé."""
+    promo = mutation.get("promo_price")
+    link = FlashSaleProduct.objects.filter(flash_sale=sale, product=product).first()
+    if link is not None and link.promo_price == promo:
+        return None
+    return product_price_alert(product, promo if promo is not None else product.price)
+
+
 def _lock_existing_products_ascending(seller, mutations) -> None:
     """Verrouille (select_for_update) les produits existants du vendeur vises par le lot,
     par identifiants croissants -- l'ordre de `create_order`, qui verrouille les produits
@@ -610,6 +702,14 @@ def _lock_existing_products_ascending(seller, mutations) -> None:
             .order_by("pk")
             .values_list("pk", flat=True)
         )
+
+
+class _SaleLocked(APIException):
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self, message: str):
+        # Chaine simple sous `detail` : c'est ce que lit la page Publication rapide.
+        self.detail = {"detail": message}
 
 
 class _BulkValidationFailed(Exception):

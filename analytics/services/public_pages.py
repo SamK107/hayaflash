@@ -27,6 +27,7 @@ from analytics.services.share_links import (
 )
 from flash_sales.models import FlashSale, FlashSaleStatus
 from flash_sales.services.ordering import ORDERABLE_STATUSES, live_now_q, upcoming_q
+from flash_sales.services.refresh import shop_refresh
 
 
 def _seller_display_name(profile: SellerProfile) -> str:
@@ -166,6 +167,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "seller_id": seller.pk,
         "active_sales": active_sales,
         "upcoming_sales": upcoming_sales,
+        "refresh": shop_refresh(active_sales, upcoming_sales),
         "total_orders": stats["total_orders"],
         "products_sold": stats["products_sold"],
         "seller_url": seller_url,

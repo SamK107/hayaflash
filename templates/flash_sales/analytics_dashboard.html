@@ -80,6 +80,8 @@
         </div>
         <canvas id="chartYear" height="180" data-hf-chart="bar" data-hf-chart-data="hf-data-year" data-hf-chart-x="month" data-hf-chart-label="CA mensuel (FCFA)" data-hf-chart-color="#FFB800"></canvas>
     </div>
+    {% elif request.user.seller_profile.is_house_shop %}
+    {% include "subscriptions/_house_plan.html" %}
     {% else %}
     <!-- Upgrade PRO -->
     <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-center">

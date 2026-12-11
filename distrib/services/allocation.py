@@ -28,7 +28,7 @@ from distrib.models import (
     ResellerInvite,
     WholesaleProduct,
 )
-from distrib.services import ceilings
+from distrib.services import ceilings, pricing
 from distrib.services.catalog import available_qty
 from products.models import Product, StockMovement
 from products.services.crud import add_product_image, create_product
@@ -96,6 +96,7 @@ def import_product(
     retail_price,
     actor=None,
     quantity: int = 0,
+    price_confirm: str = "",
 ) -> ImportedProduct:
     """Cree dans la boutique du revendeur un produit lie au catalogue de gros.
 
@@ -115,11 +116,9 @@ def import_product(
         _assert_new_stock_allowed(invite)
         if not wp.is_active:
             raise ValidationError("Ce produit n'est plus proposé par le grossiste.")
-        if retail < wp.min_retail_price:
-            raise ValidationError(
-                "Le prix de vente ne peut pas être inférieur au minimum du grossiste "
-                f"({int(wp.min_retail_price)} FCFA)."
-            )
+        alert = pricing.price_alert(wp, retail)
+        if alert and price_confirm != alert["level"]:
+            raise pricing.PriceNeedsConfirmation(alert)
         if ImportedProduct.objects.filter(wholesale_product=wp, invite=invite).exists():
             raise ValidationError("Ce produit est déjà dans votre boutique.")
         if quantity > available_qty(wp):
@@ -230,7 +229,7 @@ def _move_stock(*, imported: ImportedProduct, delta: int, actor, reason: str) ->
     )
 
 
-# ── Lecture : alertes de prix minimum (§5.3) ──────────────────────────────
+# ── Lecture : alertes de prix conseille (§5.3) ──────────────────────────────
 
 
 def imports_below_minimum(distributor):

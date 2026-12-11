@@ -174,6 +174,11 @@ class BulkUpdateLockOrderTests(AdjustStockFixture, TestCase):
 
     def setUp(self):
         self.make_fixture()
+        # F-192 : une vente en cours n'accepte ni baisse de stock ni nouveau produit.
+        self.sale.status = FlashSaleStatus.SCHEDULED
+        self.sale.start_time = timezone.now() + timedelta(days=1)
+        self.sale.end_time = self.sale.start_time + timedelta(hours=1)
+        self.sale.save(update_fields=["status", "start_time", "end_time"])
         self.a = self.product
         self.b = create_product(owner=self.seller, name="Sac", price=Decimal("3000"), stock=10)
         self.c = create_product(owner=self.seller, name="Pagne", price=Decimal("2000"), stock=10)
