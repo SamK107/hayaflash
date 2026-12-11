@@ -646,6 +646,59 @@ class EntryPointTests(StudioBase):
         self.assertEqual(self.links(), 0)
 
 
+class MyLotsTests(StudioBase):
+    """« Mes lots » : retrouver un lot deja importe depuis l'accueil."""
+
+    def lot(self, shop, photos=3, **kw):
+        token = uuid.uuid4()
+        assets = [StudioAsset.objects.create(shop=shop, original=_jpeg(), original_name=f"p{i}.jpg", batch=token) for i in range(photos)]
+        return token, assets
+
+    def home(self, user=None, **params):
+        self.client.force_login(user or self.ua)
+        return self.client.get(reverse("studio:home"), params)
+
+    def test_lot_is_listed_with_a_link_and_what_is_left_to_sort(self):
+        token, assets = self.lot(self.a, photos=3)
+        _creation(self.a, asset=assets[0], review="kept")
+        _creation(self.a, asset=assets[1], review="pending")
+        r = self.home()
+        self.assertContains(r, "Mes lots")
+        self.assertContains(r, f'href="{reverse("studio:batch", args=[token])}"')
+        self.assertContains(r, "3 photos")
+        self.assertContains(r, "2 à trier")
+
+    def test_a_fully_sorted_lot_says_so(self):
+        _, assets = self.lot(self.a, photos=2)
+        _creation(self.a, asset=assets[0], review="kept")
+        _creation(self.a, asset=assets[1], review="ignored")
+        self.assertContains(self.home(), "tout est trié")
+
+    def test_a_poster_does_not_hide_a_photo_still_to_sort(self):
+        _, assets = self.lot(self.a, photos=1)
+        _creation(self.a, asset=assets[0], review="pending")
+        _creation(self.a, asset=assets[0], kind="poster", review="kept")
+        self.assertContains(self.home(), "1 à trier")
+
+    def test_only_the_shop_own_lots_and_only_real_lots(self):
+        other, _ = self.lot(self.b)
+        single = self.asset(self.a)
+        r = self.home()
+        self.assertNotContains(r, "Mes lots")
+        self.assertNotContains(r, reverse("studio:batch", args=[other]))
+        self.assertEqual(single.batch, None)
+
+    def test_staff_link_keeps_the_chosen_shop(self):
+        token, _ = self.lot(self.a)
+        r = self.home(self.staff, shop=self.a.pk)
+        self.assertContains(r, f'href="{reverse("studio:batch", args=[token])}?shop={self.a.pk}"')
+
+    def test_only_the_twenty_most_recent_lots(self):
+        for _ in range(22):
+            self.lot(self.a, photos=1)
+        self.assertEqual(self.home().content.decode().count("data-studio-lot"), 20)
+
+
 class FlowTest(StudioBase):
     """Parcours complet : import -> detourage -> affiche -> appliquer au produit (equivalent client de l'E2E)."""
 

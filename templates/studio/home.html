@@ -26,6 +26,24 @@
     <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Importer</button>
   </form>
 
+  {% if lots %}
+  <section class="mb-6" aria-labelledby="studio-lots-title">
+    <h2 id="studio-lots-title" class="font-semibold text-gray-900 mb-2">Mes lots</h2>
+    <ul class="bg-white rounded-xl border divide-y">
+      {% for lot in lots %}
+      <li data-studio-lot><a href="{% url 'studio:batch' lot.token %}{{ shop_qs }}" class="flex items-center justify-between gap-3 px-4 min-h-[56px] text-sm">
+        <span class="min-w-0">
+          <span class="block font-medium text-gray-900">Lot du {{ lot.created_at|date:"d/m à H:i" }}</span>
+          <span class="block text-xs text-gray-500">{{ lot.total }} photo{{ lot.total|pluralize }}</span>
+        </span>
+        {% if lot.to_sort %}<span class="shrink-0 text-xs font-semibold text-primary">{{ lot.to_sort }} à trier</span>
+        {% else %}<span class="shrink-0 text-xs text-gray-500">tout est trié</span>{% endif %}
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if assets %}
   <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
     {% for a in assets %}

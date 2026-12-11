@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from .forms import BrandKitForm, PosterForm, ProcessForm
 from .models import ShopBrandKit, StudioAsset, StudioCreation, StudioJob, StudioSettings
-from .services import access, apply, dispatch, limits, naming, posters, processing, stats
+from .services import access, apply, dispatch, limits, lots, naming, posters, processing, stats
 
 CONTENT_TYPES = {".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
@@ -78,7 +78,7 @@ def pick(request):
 def home(request):
     shop = request.studio_shop
     assets = StudioAsset.objects.filter(shop=shop).prefetch_related("creations")[:60]
-    return render(request, "studio/home.html", _ctx(request, assets=assets))
+    return render(request, "studio/home.html", _ctx(request, assets=assets, lots=lots.recent_lots(shop)))
 
 
 @studio_view
