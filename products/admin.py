@@ -14,7 +14,7 @@ from products.models import (
 class ProductMediaInline(admin.TabularInline):
     model = ProductMedia
     extra = 1
-    fields = ("media_type", "file", "video_url", "alt_text", "order")
+    fields = ("media_type", "file", "video_url", "alt_text", "role", "is_primary", "order")
 
 
 class ProductVariantInline(admin.TabularInline):

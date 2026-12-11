@@ -20,6 +20,12 @@ BASE="${1:-http://127.0.0.1:${HAYAFLASH_HTTP_PORT:-8020}}"
 PASS=0
 FAIL=0
 
+# Un fichier PAR execution : avec un nom fixe, deux smoke tests simultanes
+# (staging et prod sur le meme hote, ou les tests en parallele) lisaient la
+# reponse l'un de l'autre.
+BODY=$(mktemp)
+trap 'rm -f "$BODY"' EXIT
+
 # Le Nginx de l'hote (qui termine TLS en production) pose X-Forwarded-Proto ;
 # sans lui, Django (SECURE_SSL_REDIRECT) repondrait 301 vers https.
 CURL_ARGS=(-H "X-Forwarded-Proto: https")
@@ -34,7 +40,7 @@ check() {
   # `|| echo 000` d'avant l'ajoutait au code (« 500000 », « 000000 »), jamais
   # egal a « 000 ». Ici le code vient de -w seul ; `|| true` ne change rien a
   # la sortie (curl n'imprime « 000 » que si aucune reponse n'est recue).
-  http_code=$(curl -s -o /tmp/hf_smoke_body -w "%{http_code}" --max-time 15 \
+  http_code=$(curl -s -o "$BODY" -w "%{http_code}" --max-time 15 \
     "${CURL_ARGS[@]}" "$url" 2>/dev/null) || true
   if [ -z "$http_code" ] || [ "$http_code" = "000" ]; then
     echo "FAIL [$desc] — connexion impossible à $url"
@@ -46,7 +52,7 @@ check() {
     FAIL=$((FAIL+1))
     return
   fi
-  if [ -n "$pattern" ] && ! grep -q "$pattern" /tmp/hf_smoke_body 2>/dev/null; then
+  if [ -n "$pattern" ] && ! grep -q "$pattern" "$BODY" 2>/dev/null; then
     echo "FAIL [$desc] — HTTP $http_code mais pattern '$pattern' absent"
     FAIL=$((FAIL+1))
     return

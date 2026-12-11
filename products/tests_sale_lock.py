@@ -164,7 +164,10 @@ class EndedSaleTests(Fixture):
             "archive-product": {"product_id": self.other.pk, "is_active": False},
             "delete-product": {"product_id": self.other.pk},
             "assign-image": {"product_id": self.other.pk},
-            "bulk-upload-images": {},
+            # L'ancien envoi groupe (bulk-upload-images) est retire (410) :
+            # ses remplacants doivent eux aussi refuser une vente terminee.
+            "add-image": {"product_id": self.other.pk},
+            "preview-images": {"filenames": []},
         }
         for name, data in calls.items():
             res = self.call(name, self.over, data)

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load hf_images %}
 {% block title %}Ma commande — HayaFlash{% endblock %}
 {% block meta_description %}Confirmation d'une commande HayaFlash.{% endblock %}
 {# Lien privé : aucune balise canonique ni Open Graph (elles reprendraient le jeton). #}
@@ -39,7 +40,7 @@
       {% for row in items %}
       <div class="flex items-start gap-3">
         {% if row.photo %}
-        <img src="{{ row.photo.file.url }}" alt="{{ row.item.product_name_snapshot }}" class="w-20 h-20 rounded-xl object-cover shrink-0" decoding="async">
+        <img {% photo_attrs row.photo "80px" %} alt="{{ row.item.product_name_snapshot }}" class="w-20 h-20 rounded-xl object-cover shrink-0" decoding="async">
         {% endif %}
         <div class="flex-1">
           <p class="font-semibold text-gray-900">{{ row.item.product_name_snapshot }}</p>

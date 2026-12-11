@@ -37,14 +37,18 @@
       <p class="text-sm text-gray-400 mt-1">Pour la vente : {{ sale.title }}</p>
     </div>
 
+    {% if product %}{% include "products/_photo_gallery.html" %}{% endif %}
+
     <form method="post" enctype="multipart/form-data" data-hf-file-fallback="image" data-hf-file-var="__hfProductFile" class="px-6 py-6 space-y-5"
           x-data="{
-            preview: '{% if product and product.media.all.0 %}{{ product.media.all.0.file.url }}{% endif %}',
+            preview: '',
+            picked: 0,
             camOpen: false,
             stream: null,
             camError: null,
             onGalleryChange(e) {
               const f = e.target.files[0];
+              this.picked = e.target.files.length;
               if (!f) return;
               this.preview = URL.createObjectURL(f);
               this.camError = null;
@@ -84,21 +88,22 @@
                   this.$refs.imgInput.files = dt.files;
                 } catch(e) { window.__hfProductFile = file; }
                 this.preview = URL.createObjectURL(blob);
+                this.picked = 1;
                 this.stopCamera();
               }, 'image/jpeg', 0.92);
             }
           }">
       {% csrf_token %}
 
-      <!-- Photo principale -->
+      <!-- Photos à ajouter -->
       <div>
-        <label class="hf-label">Photo principale</label>
+        <label class="hf-label">{% if product %}Ajouter des photos{% else %}Photos{% endif %}</label>
         <div class="relative">
           <!-- Prévisualisation -->
           <div class="rounded-2xl overflow-hidden bg-gray-100 mb-2 relative"
                style="aspect-ratio:4/3" x-show="preview && !camOpen">
             <img :src="preview" alt="" class="w-full h-full object-cover">
-            <button type="button" @click="preview = null; $refs.imgInput.value = ''"
+            <button type="button" @click="preview = null; picked = 0; $refs.imgInput.value = ''"
                     class="absolute top-2 right-2 p-1.5 bg-black/50 text-white rounded-full">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
@@ -107,7 +112,7 @@
           <div class="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 flex flex-col items-center justify-center py-8 mb-2"
                x-show="!preview && !camOpen">
             <i data-lucide="image" class="w-8 h-8 text-gray-300 mb-1"></i>
-            <p class="text-sm text-gray-400">Aucune photo</p>
+            <p class="text-sm text-gray-400">{% if product %}Choisissez une ou plusieurs photos{% else %}La première sera la photo principale{% endif %}</p>
           </div>
           <!-- Boutons -->
           <div class="flex gap-2" x-show="!camOpen">
@@ -121,7 +126,8 @@
             </button>
           </div>
           <p class="text-xs text-red-500 mt-1" x-show="camError" x-text="camError" x-cloak></p>
-          <input type="file" accept="image/*" name="image" class="hidden" x-ref="imgInput"
+          <p class="text-xs text-gray-500 mt-1" x-show="picked > 1" x-cloak><span x-text="picked"></span> photos sélectionnées</p>
+          <input type="file" accept="image/*" name="image" multiple data-hf-shrink class="hidden" x-ref="imgInput"
                  @change="onGalleryChange($event)">
         </div>
 

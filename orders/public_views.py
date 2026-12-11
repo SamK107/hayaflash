@@ -58,7 +58,7 @@ def _page(request, order: Order, *, error: str = "", status: int = 200) -> HttpR
     items = [
         {
             "item": item,
-            "photo": next((m for m in item.product.media.all() if m.file), None),
+            "photo": item.product.primary_image,
             "line_total": item.price_snapshot * item.quantity,
         }
         for item in order.items.all()

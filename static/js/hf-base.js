@@ -124,7 +124,7 @@
   window.hfZoom = function (imgEl) {
     buildOverlay();
     var img = document.getElementById('hf-zoom-ov-img');
-    img.src = imgEl.src;
+    img.src = imgEl.dataset.full || imgEl.src;
     img.alt = imgEl.alt || '';
     ov.style.display = 'flex';
     document.body.style.overflow = 'hidden';
@@ -138,6 +138,17 @@
     var img = e.target.closest && e.target.closest('img[data-zoom]');
     if (img) window.hfZoom(img);
   });
+
+  /* ── Carrousel de photos : points = position (plein ecran : hf-gallery.js) ── */
+  // `scroll` ne remonte pas : ecoute en phase de capture.
+  document.addEventListener('scroll', function (e) {
+    var track = e.target;
+    if (!track.hasAttribute || !track.hasAttribute('data-hf-track')) return;
+    var current = Math.round(track.scrollLeft / (track.clientWidth || 1));
+    track.parentNode.querySelectorAll('[data-hf-dot]').forEach(function (dot, i) {
+      dot.style.opacity = i === current ? '1' : '.45';
+    });
+  }, true);
 
   /* ── Actions declaratives data-hf-* ── */
   function flashCopied(btn) {
