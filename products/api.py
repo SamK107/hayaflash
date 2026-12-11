@@ -163,9 +163,6 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                     try:
                         product_new = mutation.get("product_new")
                         if product_new:
-                            if is_live:
-                                errors.append(_locked_error(index, None, sale_lock.MSG_NO_ADD))
-                                continue
                             product = create_product(
                                 owner=seller,
                                 name=product_new["name"],
@@ -311,8 +308,6 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
         vendeur comme point de depart pour la vente courante."""
         seller = self.get_seller_profile()
         sale = self._writable_sale(flash_sale_pk)
-        if sale_lock.edit_mode(sale) == sale_lock.LIVE:
-            raise _SaleLocked(sale_lock.MSG_NO_ADD)
 
         previous_sale_id = request.data.get("previous_sale_id")
         if not previous_sale_id:
@@ -596,7 +591,7 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if not is_active and sale_lock.in_live_sale(product):
+        if not is_active and sale_lock.ordered_in_live_sale(product):
             raise _SaleLocked(sale_lock.MSG_KEEP)
 
         product.is_active = bool(is_active)
@@ -632,8 +627,10 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if sale_lock.in_live_sale(product):
+        if sale_lock.ordered_in_live_sale(product):
             raise _SaleLocked(sale_lock.MSG_KEEP)
+        if sale_lock.in_live_sale(product):
+            raise _SaleLocked(sale_lock.MSG_NO_DELETE)
 
         try:
             with transaction.atomic():
@@ -662,13 +659,15 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
 
 
 def _live_refusal(sale, product, mutation) -> str | None:
-    """F-192 : sur une vente en cours, la ligne doit garder son produit et son prix."""
+    """F-192 : sur une vente en cours, un produit deja en vente garde son prix, et
+    reste visible s'il a ete commande. Un ajout est libre."""
     link = FlashSaleProduct.objects.filter(flash_sale=sale, product=product).first()
     if link is None:
-        return sale_lock.MSG_NO_ADD
+        return None
     if mutation.get("promo_price") != link.promo_price:
         return sale_lock.MSG_PRICE
-    if mutation.get("is_active", True) != link.is_active:
+    hides = link.is_active and not mutation.get("is_active", True)
+    if hides and sale_lock.ordered_in_live_sale(product):
         return sale_lock.MSG_KEEP
     return None
 

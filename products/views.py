@@ -34,9 +34,8 @@ def _refuse(request, sale, message: str):
 def product_create_view(request, sale_pk: int):
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=sale_pk, owner=seller)
-    mode = sale_lock.edit_mode(sale)  # F-192
-    if mode != sale_lock.OPEN:
-        return _refuse(request, sale, sale_lock.MSG_LOCKED if mode == sale_lock.LOCKED else sale_lock.MSG_NO_ADD)
+    if not sale_lock.can_add_products(sale):  # F-192
+        return _refuse(request, sale, sale_lock.MSG_LOCKED)
     form = ProductForm(request.POST or None, request.FILES or None)
 
     if request.method == "POST" and form.is_valid():
@@ -144,7 +143,7 @@ def quick_publish_view(request, flash_sale_pk: int):
             "is_live_sale": mode == sale_lock.LIVE,
             # F-193 : acces direct au catalogue de ses grossistes.
             "wholesaler_invites": accepted_invites_for(seller)
-            if settings.DISTRIB_ENABLED and mode == sale_lock.OPEN
+            if settings.DISTRIB_ENABLED
             else [],
             "api_catalog_url": reverse(
                 "flashsaleproduct-catalog", kwargs={"flash_sale_pk": sale.pk}

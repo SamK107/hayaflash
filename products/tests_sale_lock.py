@@ -1,4 +1,5 @@
-"""F-192 : vente en cours = stock en hausse seulement ; vente terminee = lecture seule.
+"""F-192 : vente en cours = ajout permis, prix figes, stock en hausse, pas de retrait d'un
+produit commande ; vente terminee = lecture seule.
 
 Tous les refus sont verifies par les adresses directes (vues et API), pas par les boutons.
 """
@@ -8,13 +9,17 @@ from __future__ import annotations
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from assist.services import create_products
 from distrib.tests_models import make_seller
 from flash_sales.models import FlashSale, FlashSaleStatus
+from orders.models import Order, OrderStatus
+from orders.services.create_order import create_order
 from products.models import FlashSaleProduct, Product
 from products.services.crud import attach_product_to_sale, create_product
 
@@ -68,26 +73,71 @@ class LiveSaleTests(Fixture):
             self.assertIn("prix ne peut pas être modifié", res.data["errors"][0]["error"])
         self.assertEqual(FlashSaleProduct.objects.get(flash_sale=self.live).promo_price, Decimal("4000"))
 
-    def test_product_cannot_be_hidden(self) -> None:
-        res = self.update(self.live, self.bag, promo_price="4000", is_active=False)
-        self.assertEqual(res.status_code, 400, res.data)
+    def order_bag(self) -> None:
+        create_order(
+            {
+                "flash_sale_id": self.live.pk, "customer_name": "Cliente",
+                "customer_phone": "+22376000001", "client_request_id": "lock-1",
+                "items": [{"product_id": self.bag.pk, "quantity": 1}],
+                "delivery": {"address_text": "Hamdallaye ACI, Bamako", "geo_method": "manual"},
+            }
+        )
+
+    def archive(self, sale: FlashSale = None):
+        return self.call("archive-product", sale or self.live, {"product_id": self.bag.pk, "is_active": False})
+
+    def test_an_ordered_product_cannot_be_removed(self) -> None:
+        self.order_bag()
+        hide_line = self.update(self.live, self.bag, promo_price="4000", is_active=False)
+        self.assertEqual(hide_line.status_code, 400, hide_line.data)
+        self.assertIn("déjà été commandé", hide_line.data["errors"][0]["error"])
+        for res in (self.archive(), self.archive(self.later)):
+            self.assertEqual(res.status_code, 409)
+            self.assertIn("déjà été commandé", res.data["detail"])
+        self.assertEqual(self.call("delete-product", self.live, {"product_id": self.bag.pk}).status_code, 409)
+        self.assertTrue(Product.objects.get(pk=self.bag.pk).is_active)
         self.assertTrue(FlashSaleProduct.objects.get(flash_sale=self.live).is_active)
 
-    def test_no_product_can_be_added(self) -> None:
-        count = Product.objects.count()
-        existing = self.update(self.live, self.other)
-        new = self.call("bulk-update", self.live, {"mutations": [{"product_new": {"name": "X", "price": "100", "stock": 1}}]})
-        copy = self.call("duplicate-from", self.live, {"previous_sale_id": self.over.pk})
-        self.assertEqual([existing.status_code, new.status_code, copy.status_code], [400, 400, 409])
-        self.assertEqual(FlashSaleProduct.objects.filter(flash_sale=self.live).count(), 1)
-        self.assertEqual(Product.objects.count(), count)
+    def test_a_product_without_order_can_be_hidden(self) -> None:
+        res = self.update(self.live, self.bag, promo_price="4000", is_active=False)
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertFalse(FlashSaleProduct.objects.get(flash_sale=self.live).is_active)
+        self.assertEqual(self.archive().status_code, 200)
+        self.assertFalse(Product.objects.get(pk=self.bag.pk).is_active)
 
-    def test_add_page_is_refused_even_by_direct_address(self) -> None:
+    def test_a_cancelled_order_does_not_block_hiding(self) -> None:
+        self.order_bag()
+        Order.service_objects.update(status=OrderStatus.CANCELLED)
+        self.assertEqual(self.archive().status_code, 200)
+
+    def test_a_product_of_a_live_sale_cannot_be_deleted(self) -> None:
+        res = self.call("delete-product", self.later, {"product_id": self.bag.pk})
+        self.assertEqual(res.status_code, 409)
+        self.assertIn("Masque-le", res.data["detail"])
+        self.assertTrue(Product.objects.filter(pk=self.bag.pk).exists())
+
+    def linked(self) -> set:
+        return set(FlashSaleProduct.objects.filter(flash_sale=self.live).values_list("product__name", flat=True))
+
+    def test_products_can_be_added_during_the_live(self) -> None:
+        existing = self.update(self.live, self.other, promo_price="6500")
+        new = self.call("bulk-update", self.live, {"mutations": [{"product_new": {"name": "Pagne", "price": "100", "stock": 1}}]})
+        self.assertEqual([existing.status_code, new.status_code], [200, 200], (existing.data, new.data))
+        self.assertEqual(self.linked(), {"Sac", "Robe", "Pagne"})
+        # Une fois ajoute, son prix est fige comme les autres.
+        self.assertEqual(self.update(self.live, self.other, promo_price="100").status_code, 400)
+
+    def test_a_previous_sale_can_be_taken_over_during_the_live(self) -> None:
+        res = self.call("duplicate-from", self.live, {"previous_sale_id": self.over.pk})
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(self.linked(), {"Sac", "Robe"})
+
+    def test_add_page_works_during_the_live(self) -> None:
         url = reverse("products:create", args=[self.live.pk])
-        data = {"name": "X", "price": "100", "stock_initial": "1", "unit": "piece", "display_order": "0"}
-        for response in (self.client.get(url), self.client.post(url, data)):
-            self.assertRedirects(response, reverse("flash_sales:detail", args=[self.live.pk]), fetch_redirect_response=False)
-        self.assertEqual(FlashSaleProduct.objects.filter(flash_sale=self.live).count(), 1)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        data = {"name": "Pagne", "price": "100", "stock_initial": "1", "unit": "piece", "display_order": "0"}
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(self.linked(), {"Sac", "Pagne"})
 
     def edit(self, sale: FlashSale, price: str, name: str = "Sac"):
         data = {"name": name, "price": price, "stock_initial": "10", "unit": "piece", "display_order": "0"}
@@ -104,12 +154,6 @@ class LiveSaleTests(Fixture):
         self.assertContains(self.edit(self.later, "1000"), "prix ne peut pas être modifié")
         self.assertEqual(self.update(self.later, self.bag, stock=1).status_code, 400)
         self.assertEqual(self.stock(self.bag), 10)
-
-    def test_product_cannot_be_hidden_or_deleted_from_the_catalog(self) -> None:
-        hide = self.call("archive-product", self.later, {"product_id": self.bag.pk, "is_active": False})
-        delete = self.call("delete-product", self.later, {"product_id": self.bag.pk})
-        self.assertEqual([hide.status_code, delete.status_code], [409, 409])
-        self.assertTrue(Product.objects.get(pk=self.bag.pk).is_active)
 
 
 class EndedSaleTests(Fixture):
@@ -156,8 +200,49 @@ class UpcomingAndLiveScreensTests(Fixture):
         self.assertEqual(self.update(self.later, self.other, promo_price="6000", stock=1).status_code, 200)
         self.assertEqual(self.stock(self.other), 1)
 
-    def test_live_detail_offers_to_raise_stock_but_not_to_add(self) -> None:
+    def test_live_detail_offers_to_raise_stock_and_to_add(self) -> None:
         html = self.client.get(reverse("flash_sales:detail", args=[self.live.pk])).content.decode()
         self.assertIn("Augmenter le stock", html)
         self.assertIn(reverse("products:quick_publish", args=[self.live.pk]), html)
-        self.assertNotIn(reverse("products:create", args=[self.live.pk]), html)
+        self.assertIn(reverse("products:create", args=[self.live.pk]), html)
+
+
+class OneRuleForEveryEntryTests(Fixture):
+    """F-201 : vendeur, API et saisie assistee de l'equipe suivent la meme regle d'ajout."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.staff = make_seller("+22370000009", "Equipe").user
+        self.staff.is_staff = True
+        self.staff.save(update_fields=["is_staff"])
+
+    def entries(self, sale: FlashSale) -> dict:
+        """True = l'entree accepte l'ajout d'un produit a cette vente."""
+        seller_page = self.client.get(reverse("products:create", args=[sale.pk])).status_code == 200
+        api = self.call("bulk-update", sale, {"mutations": [{"product_new": {"name": "Pagne", "price": "100", "stock": 1}}]})
+        self.client.force_login(self.staff)
+        assist_page = self.client.get(reverse("assist:products", args=[self.seller.pk, sale.pk])).status_code == 200
+        self.client.force_login(self.seller.user)
+        try:
+            create_products(request=None, seller=self.seller, sale=sale, rows=[], photos=[], whatsapp_ref="WA")
+            assist_service = True
+        except ValidationError:
+            assist_service = False
+        return {"vendeur": seller_page, "api": api.status_code == 200, "equipe": assist_page, "service equipe": assist_service}
+
+    def assert_all(self, sale: FlashSale, allowed: bool) -> None:
+        self.assertEqual(set(self.entries(sale).values()), {allowed}, self.entries(sale))
+
+    def test_upcoming_and_live_accept_additions(self) -> None:
+        self.assert_all(self.later, True)
+        self.assert_all(self.live, True)
+
+    def test_every_ended_state_refuses_additions(self) -> None:
+        for status in (FlashSaleStatus.CLOSED, FlashSaleStatus.COMPLETED, FlashSaleStatus.CANCELLED, FlashSaleStatus.EXECUTING):
+            FlashSale.objects.filter(pk=self.over.pk).update(status=status)
+            self.over.refresh_from_db()
+            self.assert_all(self.over, False)
+        # Fin depassee mais statut pas encore bascule.
+        FlashSale.objects.filter(pk=self.over.pk).update(status=FlashSaleStatus.LIVE)
+        self.over.refresh_from_db()
+        self.assert_all(self.over, False)

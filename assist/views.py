@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from accounts.models import SellerProfile
 from core.models import audit
+from products.services import sale_lock
 from flash_sales.models import FlashSale
 from flash_sales.services.crud import create_flash_sale
 from flash_sales.services.ordering import ORDERABLE_STATUSES
@@ -34,10 +35,6 @@ def _open_sales(seller):
     return FlashSale.objects.filter(
         owner=seller, status__in=ORDERABLE_STATUSES, end_time__gt=timezone.now()
     ).order_by("start_time")
-
-
-def _is_open(sale: FlashSale) -> bool:
-    return sale.status in ORDERABLE_STATUSES and sale.end_time > timezone.now()
 
 
 def _shop_name(seller) -> str:
@@ -99,7 +96,7 @@ def assist_start(request, seller_id: int):
 def assist_products(request, seller_id: int, sale_pk: int):
     seller = _seller(seller_id)
     sale = get_object_or_404(FlashSale, pk=sale_pk, owner=seller)
-    if not _is_open(sale):
+    if not sale_lock.can_add_products(sale):  # F-201 : meme regle que le vendeur
         messages.warning(
             request,
             f"La vente « {sale.title} » est terminée ou annulée : on ne peut plus y "
@@ -173,7 +170,7 @@ def assist_done(request, seller_id: int, sale_pk: int):
             "shop_name": _shop_name(seller),
             "sale": sale,
             "lines": lines,
-            "sale_open": _is_open(sale),
+            "sale_open": sale_lock.can_add_products(sale),
             "public_url": public_url,
             "wa_url": wa_url,
         },

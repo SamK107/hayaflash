@@ -79,16 +79,11 @@
             <i data-lucide="package" class="w-5 h-5 text-gray-400"></i>
             Produits ({{ products|length }})
           </h2>
-          {% if sale.seller_state == "live" %}
-          <a href="{% url 'products:quick_publish' sale.pk %}"
-             class="flex items-center gap-1.5 text-sm text-primary font-semibold hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors">
-            <i data-lucide="plus" class="w-4 h-4"></i>Augmenter le stock
-          </a>
-          {% elif sale.seller_state == "upcoming" %}
+          {% if sale.seller_state == "upcoming" or sale.seller_state == "live" %}
           <div class="flex items-center gap-2">
             <a href="{% url 'products:quick_publish' sale.pk %}"
                class="flex items-center gap-1.5 text-sm text-primary font-semibold hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors">
-              <i data-lucide="zap" class="w-4 h-4"></i>Publication rapide
+              <i data-lucide="zap" class="w-4 h-4"></i>{% if sale.seller_state == "live" %}Augmenter le stock{% else %}Publication rapide{% endif %}
             </a>
             <a href="{% url 'products:create' sale.pk %}"
                class="flex items-center gap-1.5 text-sm text-primary font-semibold hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors">
@@ -98,7 +93,7 @@
           {% endif %}
         </div>
         {% if sale.seller_state == "live" %}
-        <p class="px-6 py-2 text-xs text-amber-800 bg-amber-50">Vente en cours : les prix et la liste des produits sont figés. Le stock peut seulement augmenter.</p>
+        <p class="px-6 py-2 text-xs text-amber-800 bg-amber-50">Vente en cours : tu peux ajouter des produits et augmenter le stock. Les prix déjà en vente sont figés.</p>
         {% elif sale.seller_state != "upcoming" %}
         <p class="px-6 py-2 text-xs text-gray-500 bg-gray-50">Vente terminée : lecture seule.</p>
         {% endif %}
@@ -145,7 +140,7 @@
         <div class="text-center py-10 text-gray-400">
           <i data-lucide="package-open" class="w-10 h-10 mx-auto mb-2 opacity-30"></i>
           <p class="text-sm">Aucun produit ajouté.</p>
-          {% if sale.seller_state == "upcoming" %}
+          {% if sale.seller_state == "upcoming" or sale.seller_state == "live" %}
           <a href="{% url 'products:create' sale.pk %}"
              class="inline-flex items-center gap-1.5 mt-3 text-sm text-primary font-semibold hover:underline">
             <i data-lucide="plus" class="w-4 h-4"></i>Ajouter le premier produit
