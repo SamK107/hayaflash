@@ -17,13 +17,14 @@ FONT_FILES = {
     "display": ("poppins-black", "poppins-black"),
 }
 POSTER_SIZES = {"price": (1080, 1350), "promo": (1080, 1350), "flash": (1080, 1350), "new": (1080, 1350), "grid": (1080, 1920)}
+BRAND_RGB = (255, 77, 46)  # rouge de marque : meme valeur que --hf-rouge (#FF4D2E) de templates/base.html
 INK = (28, 28, 30)
 WHITE = (255, 255, 255)
 
 
 @dataclass
 class Brand:
-    color: tuple = (230, 57, 70)
+    color: tuple = BRAND_RGB
     font: str = "poppins"
     shop_name: str = ""
     logo: Image.Image | None = None

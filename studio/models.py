@@ -51,7 +51,7 @@ class ShopBrandKit(models.Model):
     shop = models.OneToOneField(
         "accounts.SellerProfile", on_delete=models.CASCADE, related_name="studio_brand"
     )
-    primary_color = models.CharField(max_length=7, default="#E63946", verbose_name="Couleur principale")
+    primary_color = models.CharField(max_length=7, default="#FF4D2E", verbose_name="Couleur principale")
     logo = models.ImageField(
         upload_to=RandomUploadPath("studio/logos"),
         validators=IMAGE_VALIDATORS,

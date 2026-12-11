@@ -51,6 +51,8 @@
   <link rel="stylesheet" href="{% static 'fonts/inter/inter.css' %}">
 
   <style>
+    /* Rouge de marque : valeur unique. --hf-rouge-fonce = fond des petits textes blancs (contraste 4,6:1). */
+    :root { --hf-rouge: #FF4D2E; --hf-rouge-rgb: 255,77,46; --hf-rouge-fonce: #D93A1C; }
     [x-cloak] { display: none !important; }
     body { font-family: 'Inter', system-ui, sans-serif; background: #F5F5F5; }
 
@@ -121,7 +123,7 @@
     .hf-p-btn { display: inline-flex; align-items: center; gap: .375rem; min-height: 2.5rem; padding: .5rem .875rem;
       border-radius: .75rem; border: 1px solid #e5e7eb; background: #fff; color: #111827; font-size: .875rem;
       font-weight: 600; cursor: pointer; text-decoration: none; }
-    .hf-p-btn--primary { background: #E63946; border-color: #E63946; color: #fff; }
+    .hf-p-btn--primary { background: var(--hf-rouge); border-color: var(--hf-rouge); color: #fff; }
     .hf-p-btn--danger { background: #fff; border-color: #fca5a5; color: #b91c1c; }
     .hf-p-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0; }
     .hf-p-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }

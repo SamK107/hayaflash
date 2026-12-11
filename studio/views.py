@@ -451,7 +451,7 @@ def _make_poster(request, shop, d):
 
     kit = ShopBrandKit.objects.filter(shop=shop).first()
     brand = posters.Brand(
-        color=posters.images.parse_hex(kit.primary_color) if kit else (230, 57, 70),
+        color=posters.images.parse_hex(kit.primary_color) if kit else posters.BRAND_RGB,
         font=kit.font if kit else "poppins",
         shop_name=access.shop_label(shop),
         logo=_logo(kit),
