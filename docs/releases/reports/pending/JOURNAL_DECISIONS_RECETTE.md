@@ -17,6 +17,17 @@ Aperçu local (base jetable) : accueil vendeur, confirmation de prix (400 puis 2
 
 Anciens tests adaptés : ceux qui modifiaient une vente en cours pour vérifier autre chose (verrous, droits, copie) portent maintenant sur une vente à venir.
 
+## Ajustements du 11/12/2026
+
+| Sujet | Commit | Effet |
+|---|---|---|
+| F-192 ajusté, F-201 | `ec59253` | En direct : ajout permis, produit commandé non retirable, « Masquer » permis sans commande ; une seule règle (`products/services/sale_lock.py`) pour vendeur, API et saisie assistée |
+| Prix conseillé | `d22f3c9` | `OrderItem.advised_price_snapshot` (migration `orders/0009`, champ vide pour un produit de la boutique) rempli par `create_order`, jamais bloquant, seulement si `DISTRIB_ENABLED` |
+| F-199 | `f8a22bb` | Marge négative affichée et signalée « Vente à perte » ; décision du mainteneur notée au suivi |
+| F-200 | `69c7934` | Plus de « 12/8 » après une hausse de stock |
+
+Les commandes passées avant la migration n'ont pas de prix conseillé figé : le futur rapport devra les ignorer (ou les compléter par une migration de données séparée, si tu le décides).
+
 Nouveaux findings : F-199 à F-202.
 
 ## Proposition (non codée) : rapport grossiste « Ventes sous le prix conseillé »
