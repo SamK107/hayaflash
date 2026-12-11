@@ -49,6 +49,19 @@ def product_price_alert(product, price) -> dict | None:
     return price_alert(imported.wholesale_product, price)
 
 
+def advised_prices(product_ids) -> dict:
+    """{product_id: prix conseille} pour les produits importes d'un grossiste."""
+    if not getattr(settings, "DISTRIB_ENABLED", False):
+        return {}
+    from distrib.models import ImportedProduct
+
+    return dict(
+        ImportedProduct.objects.filter(product_id__in=list(product_ids)).values_list(
+            "product_id", "wholesale_product__min_retail_price"
+        )
+    )
+
+
 class PriceNeedsConfirmation(ValidationError):
     def __init__(self, alert: dict):
         self.alert = alert

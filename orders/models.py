@@ -136,6 +136,11 @@ class OrderItem(models.Model):
     )
     product_name_snapshot = models.CharField(max_length=255)
     price_snapshot = models.DecimalField(max_digits=12, decimal_places=0)  # FCFA entiers
+    # Prix conseille par le grossiste au moment de la vente ; vide pour un produit de la boutique.
+    advised_price_snapshot = models.DecimalField(
+        max_digits=12, decimal_places=0, null=True, blank=True,
+        verbose_name="Prix conseillé au moment de la vente (FCFA)",
+    )
     quantity = models.PositiveIntegerField()
 
     class Meta:
