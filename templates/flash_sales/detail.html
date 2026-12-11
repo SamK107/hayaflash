@@ -118,7 +118,7 @@
             </div>
             <!-- Barre de stock -->
             <div class="text-right flex-shrink-0">
-              <p class="text-sm font-semibold text-gray-700">{{ product.stock_available }}/{{ product.stock_initial }}</p>
+              <p class="text-sm font-semibold text-gray-700">{{ product.stock_available }}/{{ product.stock_capacity }}</p>
               <div class="w-20 h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
                 <div class="h-full rounded-full transition-all
                   {% if product.stock_percentage > 50 %}bg-green-400

@@ -86,10 +86,16 @@ class Product(models.Model):
         return self.is_active and self.stock_available > 0
 
     @property
+    def stock_capacity(self):
+        """Denominateur affiche : le stock initial, sauf apres une hausse de stock
+        (le stock disponible depasse alors le stock initial)."""
+        return max(self.stock_initial, self.stock_available)
+
+    @property
     def stock_percentage(self):
         if self.stock_initial == 0:
             return 0
-        return int((self.stock_available / self.stock_initial) * 100)
+        return int((self.stock_available / self.stock_capacity) * 100)
 
 
 class ProductMedia(models.Model):
