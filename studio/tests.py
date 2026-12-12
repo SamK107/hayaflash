@@ -580,6 +580,24 @@ class StatsAndDownloadTests(StudioBase):
         self.assertEqual(self.client.get(reverse("studio:file", args=["creation", other.pk]), {"dl": "jpg"}).status_code, 404)
 
 
+class OldBrandRedDataMigrationTests(StudioBase):
+    """studio.0005 : seule la couleur restee sur l'ancien defaut exact change."""
+
+    def test_only_the_exact_old_default_is_replaced(self):
+        import importlib
+
+        from django.apps import apps
+
+        from studio.models import ShopBrandKit
+
+        old = ShopBrandKit.objects.create(shop=self.a, primary_color="#E63946")
+        chosen = ShopBrandKit.objects.create(shop=self.b, primary_color="#E63947")
+        importlib.import_module("studio.migrations.0005_reprise_ancien_rouge").reprendre(apps, None)
+        old.refresh_from_db()
+        chosen.refresh_from_db()
+        self.assertEqual((old.primary_color, chosen.primary_color), ("#FF4D2E", "#E63947"))
+
+
 class NamingConventionRoundTripTests(StudioBase):
     """Studio PRODUIT « produit__vue », photo_matching le LIT : un seul format (fusion multi-images)."""
 

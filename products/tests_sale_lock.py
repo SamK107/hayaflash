@@ -6,13 +6,17 @@ Tous les refus sont verifies par les adresses directes (vues et API), pas par le
 
 from __future__ import annotations
 
+import io
+import tempfile
 from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APIClient
 
 from assist.services import create_products
@@ -20,7 +24,7 @@ from distrib.tests_models import make_seller
 from flash_sales.models import FlashSale, FlashSaleStatus
 from orders.models import Order, OrderStatus
 from orders.services.create_order import create_order
-from products.models import FlashSaleProduct, Product
+from products.models import FlashSaleProduct, Product, StockMovement
 from products.services.crud import attach_product_to_sale, create_product
 
 
@@ -55,6 +59,25 @@ class Fixture(TestCase):
 
 
 class LiveSaleTests(Fixture):
+    def test_adding_a_photo_is_allowed_and_touches_neither_price_nor_stock(self) -> None:
+        def state():
+            product = Product.objects.get(pk=self.bag.pk)
+            link = FlashSaleProduct.objects.get(flash_sale=self.live, product=product)
+            return (product.price, product.stock_available, product.stock_initial, link.promo_price,
+                    StockMovement.objects.filter(product=product).count())
+
+        before = state()
+        png = io.BytesIO()
+        Image.new("RGB", (40, 40), (10, 120, 10)).save(png, format="PNG")
+        photo = SimpleUploadedFile("sac__dos.png", png.getvalue(), content_type="image/png")
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            res = self.api.post(
+                reverse("flashsaleproduct-add-image", kwargs={"flash_sale_pk": self.live.pk}),
+                {"product_id": self.bag.pk, "file": photo}, format="multipart")
+            self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(Product.objects.get(pk=self.bag.pk).media.count(), 1)
+        self.assertEqual(state(), before)
+
     def test_stock_can_go_up(self) -> None:
         res = self.update(self.live, self.bag, promo_price="4000", stock=15, stock_seen=10)
         self.assertEqual(res.status_code, 200, res.data)
