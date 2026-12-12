@@ -356,7 +356,7 @@ Après une restauration, le code doit être celui qui correspond à la base : re
 ## 10. Après les tests 11 et 12 : mettre les fusions sur le staging
 
 > Ajouté le 12/12/2026. À ne commencer que si les tests 11 et 12 sont ✅ sur `6980e9a`
-> **et** si F-203 est corrigé (sinon le déploiement construit la mauvaise image).
+> F-203 (mauvaise image construite) est corrigé dans la branche, à vérifier au § 10.3.
 > `main` ne bouge pas. Rien sur la production.
 
 ### 10.1 Sur le PC : avancer l'intégration en fast-forward
@@ -385,7 +385,7 @@ bash /srv/hayaflash/infra/scripts/deploy_vps.sh /srv/hayaflash --ref origin/inte
 | Actuel | `6980e9a` |
 | Cible | `<cible>` |
 | Migrations | `products/0012`, `products/0013` (reprise de la photo principale), `subscriptions/0013`, `studio/0001` à `0005` |
-| Autres changements sensibles | `Dockerfile`, `docker-compose.yml`, `docker-compose.production.yml`, `requirements-studio.txt`, `infra/scripts/smoke_test.sh`, et la correction F-203 |
+| Autres changements sensibles | `Dockerfile`, `docker-compose.yml`, `docker-compose.production.yml`, `requirements-studio.txt`, `infra/scripts/smoke_test.sh`, `.github/workflows/deploy.yml`, `infra/scripts/deploy_vps.sh` (correction F-203) |
 
 Toute autre ligne sensible = on s'arrête et on lit.
 
@@ -395,7 +395,17 @@ Toute autre ligne sensible = on s'arrête et on lit.
 bash /srv/hayaflash/infra/scripts/deploy_vps.sh /srv/hayaflash --ref origin/integration/spec06-fil
 ```
 
-Refaire les contrôles du § 2. HayaStudio reste **coupé** tant que ce qui suit n'est pas fait
+Refaire les contrôles du § 2, puis vérifier que le site tourne bien sur son image (F-203) :
+
+```bash
+$HF exec -T web python -c "import importlib.util as u; print(u.find_spec('rembg'))"
+```
+
+Attendu : `None`. Toute autre réponse = le site tourne sur l'image de HayaStudio : revenir en
+arrière (§ 10.5). Au premier déploiement, c'est encore l'ancien script qui construit l'image ;
+le dernier étage du `Dockerfile` (`site`) est là pour ce cas.
+
+HayaStudio reste **coupé** tant que ce qui suit n'est pas fait
 (le VPS héberge aussi la production et `services.symain.africa` : vérifier la mémoire libre,
 et choisir un moment sans vente en cours).
 

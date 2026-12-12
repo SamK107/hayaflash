@@ -100,3 +100,10 @@ RUN pip install --no-cache-dir -r /tmp/requirements-studio.txt && \
     python -c "import os; from rembg import new_session; new_session(os.environ['STUDIO_REMBG_MODEL'])" && \
     chown -R hayaflash:hayaflash /models
 USER hayaflash
+
+
+# ── Stage 4 : site (etage par defaut, F-203) ───────────────────────────────────
+# Doit rester le DERNIER : un `docker build` sans `--target` construit le dernier etage.
+# Le script de deploiement deja present sur le serveur est celui qui construit la
+# version suivante : sans cet etage, il produirait l'image studio pour le site.
+FROM runtime AS site
