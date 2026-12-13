@@ -481,8 +481,8 @@
           <i data-lucide="check-circle" class="w-8 h-8 text-green-600"></i>
         </div>
         <h3 class="text-lg font-black text-gray-900 mb-1">Commande envoyée !</h3>
-        <p class="text-sm text-gray-500 mb-1">Vous serez contacte au <span class="font-bold text-gray-700" x-text="submittedPhone"></span></p>
-        <p class="text-xs text-gray-400 mb-4">Le vendeur vous appellera pour confirmer la livraison.</p>
+        <p class="text-sm text-gray-500 mb-1">Tu seras contacté au <span class="font-bold text-gray-700" x-text="submittedPhone"></span></p>
+        <p class="text-xs text-gray-400 mb-4">La boutique t'appellera pour confirmer la livraison.</p>
         {% if client_confirmation_enabled %}
         <div x-show="orderResult && orderResult.confirmation_url" x-cloak class="mb-4 space-y-2" data-testid="drawer-confirmation">
           <p class="text-sm text-gray-800">Récapitulatif : <span x-text="qty"></span> × <span x-text="productName"></span></p>
