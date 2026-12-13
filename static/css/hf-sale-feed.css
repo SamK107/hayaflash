@@ -1,13 +1,13 @@
 /* Fil de vente anime (templates/analytics/partials/_sale_feed.html).
    Feuille dediee, independante du build Tailwind fige. */
-.hf-feed-spacer { height: calc(130px + env(safe-area-inset-bottom, 0px)); }  /* zone + marge du bas */
+.hf-feed-spacer { height: calc(232px + env(safe-area-inset-bottom, 0px)); }  /* zone + marge du bas */
 
 .hf-feed {
   position: fixed;
   left: 10px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
   width: min(70vw, 250px);
-  height: 118px;
+  height: 220px;
   /* Sous les tiroirs, la visionneuse et l'ecran de fin (z-index >= 9997), au-dessus du contenu. */
   z-index: 40;
   overflow: hidden;
@@ -19,10 +19,8 @@
 /* Pastille claire : photo cerclee de la couleur du message, deux lignes courtes. */
 .hf-feed-msg,
 .hf-feed-welcome {
-  position: absolute;
-  left: 0;
-  bottom: 0;
   display: flex;
+  width: max-content;
   align-items: center;
   gap: 8px;
   max-width: 100%;
@@ -57,14 +55,25 @@
 .hf-feed-title { font-size: 13px; font-weight: 700; }
 .hf-feed-detail { font-size: 11px; font-weight: 500; color: #4B5563; }
 
-/* La nouvelle pastille entre par la gauche ; la precedente (--up, posee par
-   static/js/hf-sale-feed.js) monte au meme moment d'un cran puis s'efface.
-   La position depend de l'etat, pas d'une minuterie CSS : jamais de chevauchement. */
-.hf-feed-msg { transition: transform .3s ease-out; animation: hf-feed-in .4s cubic-bezier(.22, .7, .3, 1) .2s both; }
-.hf-feed-msg--up { transform: translateY(-54px); animation: hf-feed-out .7s ease-in 2.6s forwards; }
-@keyframes hf-feed-out {
-  from { opacity: 1; }
-  to   { opacity: 0; transform: translateY(-74px) scale(.96); }
+/* Chaque pastille occupe un cran (--0 en bas), donne par son age dans
+   static/js/hf-sale-feed.js. A chaque nouveau message toute la pile glisse d'un
+   cran ; les plus anciennes palissent puis se floutent. La position depend de
+   l'etat, pas d'une minuterie CSS : jamais de chevauchement. */
+.hf-feed-slot,
+.hf-feed-welcome { position: absolute; left: 0; bottom: 0; }
+.hf-feed-slot {
+  width: 100%;
+  transition: transform 1s cubic-bezier(.45, .05, .25, 1), opacity 1s ease, filter 1s ease;
+}
+.hf-feed-slot--1 { transform: translateY(-53px); }
+.hf-feed-slot--2 { transform: translateY(-106px); opacity: .85; }
+.hf-feed-slot--3 { transform: translateY(-159px); opacity: .55; filter: blur(.6px); }
+.hf-feed-slot--4 { transform: translateY(-205px); opacity: 0; filter: blur(5px); }
+/* La nouvelle pousse la pile par le bas : meme duree et meme courbe, pour monter ensemble. */
+.hf-feed-msg { animation: hf-feed-push 1s cubic-bezier(.45, .05, .25, 1) both; }
+@keyframes hf-feed-push {
+  from { opacity: 0; transform: translateY(53px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 .hf-feed-msg--stock, .hf-feed-msg--time { --hf-feed-accent: var(--hf-rouge); }
@@ -82,11 +91,12 @@
 .hf-feed--paused .hf-feed-welcome { animation-play-state: paused; }
 
 .hf-feed--reduced { transition: none; }
+.hf-feed--reduced .hf-feed-slot,
 .hf-feed--reduced .hf-feed-msg,
 .hf-feed--reduced .hf-feed-welcome { animation: none; transition: none; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .hf-feed { transition: none; }
-  .hf-feed-msg, .hf-feed-welcome { animation: none; transition: none; opacity: 1; }
+  .hf-feed-slot, .hf-feed-msg, .hf-feed-welcome { animation: none; transition: none; opacity: 1; }
 }
 
 @media print {

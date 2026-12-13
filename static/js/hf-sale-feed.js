@@ -16,8 +16,8 @@
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
   var STALE_MS = 90000;      // au-dela, des messages non rafraichis ne sont plus montres
-  var SPAWN_MS = 3500;       // un nouveau message ; une pastille reste LIFE x SPAWN_MS = 7 s
-  var LIFE = 2;              // deux pastilles au plus
+  var SPAWN_MS = 3000;       // un nouveau message ; une pastille reste VISIBLE x SPAWN_MS = 12 s
+  var VISIBLE = 4;           // quatre pastilles au plus ; la cinquieme s'efface en sortant
   var REDUCED_MS = 6000;
   var WELCOME_MS = 4500;
 
@@ -201,7 +201,7 @@
         }
         var kept = this.reduced ? [] : this.items.filter(function (m) {
           m.age += 1;
-          return m.age < LIFE;
+          return m.age <= VISIBLE;
         });
         var previous = this.items.length ? this.items[this.items.length - 1].id : null;
         for (var i = 0; i < list.length; i++) {
@@ -209,6 +209,7 @@
           cursor += 1;
           // Jamais deux fois le meme message, ni deux fois la meme photo, a l'ecran.
           if (kept.some(function (m) {
+            if (m.age >= VISIBLE) return false;  // en train de disparaitre
             return m.id === next.id || (next.image && m.image === next.image);
           })) continue;
           if (this.reduced && list.length > 1 && next.id === previous) continue;
