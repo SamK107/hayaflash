@@ -33,6 +33,8 @@ MAX_MESSAGES = 30
 NAME_MAX_LENGTH = 60
 COLOR_TYPES = ("couleur", "couleurs", "coloris", "color")
 TIME_TEMPLATE = "Il te reste {min} min pour commander"
+TIME_TITLE = "{min} min restantes"
+TIME_DETAIL = "pour commander"
 
 # Huit chiffres ou plus, meme separes par des espaces ou de la ponctuation : un
 # numero tape dans un nom de produit ou de boutique. Volontairement large (mieux
@@ -51,8 +53,23 @@ def _clean_name(text: str, fallback: str) -> str:
     return cleaned or fallback
 
 
-def _message(kind: str, key: Any, text: str) -> dict[str, str]:
-    return {"id": f"{kind}-{key}", "kind": kind, "text": text}
+def _message(
+    kind: str, key: Any, text: str, title: str, detail: str, image: str = ""
+) -> dict[str, str]:
+    """``text`` : la phrase entiere ; ``title``/``detail`` : les deux lignes de la pastille."""
+    return {
+        "id": f"{kind}-{key}",
+        "kind": kind,
+        "text": text,
+        "title": title,
+        "detail": detail,
+        "image": image,
+    }
+
+
+def _photo_url(product) -> str:
+    photo = product.primary_image
+    return photo.file.url if photo and photo.file else ""
 
 
 def _colors_by_product(product_ids: list[int]) -> dict[int, list[str]]:
@@ -88,9 +105,11 @@ def _build_messages(flash_sale) -> tuple[list[dict[str, str]], bool]:
     stock, promo, product = [], [], []
     for item in available:
         name = _clean_name(item.name, "un article")
+        image = _photo_url(item)
         if item.stock_available <= LOW_STOCK_MAX:
+            left = f"Plus que {item.stock_available}"
             stock.append(
-                _message("stock", item.pk, f"Plus que {item.stock_available} en stock : {name}")
+                _message("stock", item.pk, f"{left} en stock : {name}", left, name, image)
             )
         # promo_discount : None sans vraie promo ou si HAYAFLASH_PROMO_DISPLAY est coupe.
         if item.promo_discount:
@@ -100,6 +119,9 @@ def _build_messages(flash_sale) -> tuple[list[dict[str, str]], bool]:
                     item.pk,
                     f"Prix promo : {name} à {thousands(item.price)} FCFA "
                     f"au lieu de {thousands(item.catalog_price)} FCFA",
+                    f"{thousands(item.price)} FCFA · −{item.promo_discount} %",
+                    name,
+                    image,
                 )
             )
         values = colors.get(item.pk)
@@ -107,9 +129,11 @@ def _build_messages(flash_sale) -> tuple[list[dict[str, str]], bool]:
             listed = ", ".join(values[:MAX_COLORS])
             more = " et plus" if len(values) > MAX_COLORS else ""
             text = f"{name} disponible en {listed}{more}"
+            title = f"En {listed}{more}"
         else:
             text = f"Disponible : {name}"
-        product.append(_message("product", item.pk, text))
+            title = "Disponible"
+        product.append(_message("product", item.pk, text, title, name, image))
 
     orders = []
     total = (
@@ -118,7 +142,15 @@ def _build_messages(flash_sale) -> tuple[list[dict[str, str]], bool]:
         .count()
     )
     if total >= MIN_ORDERS:
-        orders.append(_message("orders", "total", f"{total} commandes déjà passées sur cette vente"))
+        orders.append(
+            _message(
+                "orders",
+                "total",
+                f"{total} commandes déjà passées sur cette vente",
+                f"{total} commandes",
+                "sur cette vente",
+            )
+        )
 
     # Alternance des genres : deux messages voisins ne disent pas la meme chose.
     mixed = [m for row in zip_longest(orders, stock, promo, product) for m in row if m]
@@ -152,6 +184,8 @@ def get_sale_feed(flash_sale) -> dict[str, Any]:
         "state": "live",
         "seconds_left": max(0, int((flash_sale.end_time - timezone.now()).total_seconds())),
         "time_template": TIME_TEMPLATE if content["has_stock"] else "",
+        "time_title": TIME_TITLE,
+        "time_detail": TIME_DETAIL,
         "messages": content["messages"],
         "shop_name": content["shop_name"],
         "shop_key": flash_sale.owner.public_slug,

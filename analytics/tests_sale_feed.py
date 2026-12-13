@@ -17,7 +17,7 @@ from analytics.tests import ViralGrowthFixture
 from flash_sales.models import FlashSale, FlashSaleStatus, SaleInterest
 from orders.models import Order, OrderStatus
 from orders.services.create_order import create_order
-from products.models import FlashSaleProduct, Product, ProductVariant
+from products.models import FlashSaleProduct, Product, ProductMedia, ProductVariant
 
 # Huit chiffres ou plus, meme separes : ce qui ressemble a un numero.
 PHONE_RE = re.compile(r"(?:\d[\s.\-_/()]*){8,}")
@@ -68,8 +68,34 @@ class SaleFeedContentTests(SaleFeedFixture):
         self.assertIn({"code": "223", "length": 8}, data["countries"])
         self.assertEqual(
             data["messages"],
-            [{"id": f"product-{self.product.pk}", "kind": "product", "text": "Disponible : Sac wax"}],
+            [
+                {
+                    "id": f"product-{self.product.pk}",
+                    "kind": "product",
+                    "text": "Disponible : Sac wax",
+                    "title": "Disponible",
+                    "detail": "Sac wax",
+                    "image": "",
+                }
+            ],
         )
+        self.assertEqual(data["time_title"], "{min} min restantes")
+        self.assertEqual(data["time_detail"], "pour commander")
+
+    def test_pill_title_and_detail_per_kind(self) -> None:
+        self._promo(Decimal("12000"))
+        for _ in range(3):
+            create_order(self._payload())
+        self._stock(2)
+        pills = {m["kind"]: (m["title"], m["detail"]) for m in self._feed()["messages"]}
+        self.assertEqual(pills["stock"], ("Plus que 2", "Sac wax"))
+        self.assertEqual(pills["promo"], ("12 000 FCFA · −20 %", "Sac wax"))
+        self.assertEqual(pills["orders"], ("3 commandes", "sur cette vente"))
+
+    def test_pill_shows_the_product_photo(self) -> None:
+        ProductMedia.objects.create(product=self.product, file="products/images/sac.jpg")
+        message = self._feed()["messages"][0]
+        self.assertTrue(message["image"].endswith("products/images/sac.jpg"), message["image"])
 
     def test_low_stock_only_at_three_or_less(self) -> None:
         self._stock(4)
