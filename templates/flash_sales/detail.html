@@ -13,7 +13,8 @@
     <span class="text-gray-700 font-medium truncate max-w-xs">{{ sale.title }}</span>
   </nav>
 
-  <div class="grid lg:grid-cols-3 gap-6">
+  {# grid-cols-1 : sans lui, la colonne prend la largeur de son plus long contenu et deborde sur mobile. #}
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
     <!-- Colonne principale -->
     <div class="lg:col-span-2 space-y-5">
@@ -28,7 +29,7 @@
         {% endif %}
         <div class="p-6">
           <div class="flex items-start justify-between gap-4">
-            <div>
+            <div class="min-w-0">
               <h1 class="text-xl font-bold text-gray-900">{{ sale.title }}</h1>
               {% if sale.description %}
               <p class="text-gray-500 text-sm mt-1">{{ sale.description }}</p>
@@ -75,7 +76,7 @@
 
       <!-- Produits -->
       <div class="bg-white rounded-2xl border border-gray-100 shadow-sm">
-        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-50">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-gray-50">
           <h2 class="font-bold text-gray-900 flex items-center gap-2">
             <i data-lucide="package" class="w-5 h-5 text-gray-400"></i>
             Produits ({{ products|length }})
@@ -102,7 +103,7 @@
         {% if products %}
         <div class="divide-y divide-gray-50">
           {% for product in products %}
-          <div class="flex items-center gap-4 px-6 py-4 hover:bg-gray-50/50 transition-colors">
+          <div class="flex items-center gap-3 px-4 py-4 hover:bg-gray-50/50 transition-colors">
             {% with img=product.primary_image %}
             {% if img %}
             <img {% photo_attrs img "48px" %} alt="{{ product.name }}"
@@ -116,7 +117,7 @@
             {% endif %}
             {% endwith %}
             <div class="flex-1 min-w-0">
-              <p class="font-medium text-gray-900 truncate">{{ product.name }}</p>
+              <p class="font-medium text-gray-900 leading-snug">{{ product.name }}</p>
               <p class="text-sm text-gray-400">{{ product.price|floatformat:"0g" }} FCFA · {{ product.unit }}</p>
             </div>
             <!-- Barre de stock -->
