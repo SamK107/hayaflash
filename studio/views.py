@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import wraps
 from pathlib import PurePosixPath
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.contrib import messages
@@ -15,6 +15,7 @@ from datetime import timedelta
 
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.html import strip_tags
 from django.views.decorators.http import require_POST, require_safe
 
@@ -293,8 +294,14 @@ def _pending_jobs(qs):
 @studio_view
 def creation_detail(request, pk: int):
     c = get_object_or_404(StudioCreation.objects.select_related("asset", "product"), pk=pk, shop=request.studio_shop)
+    source = None
+    if c.kind == StudioCreation.Kind.POSTER:
+        source = StudioCreation.objects.filter(
+            shop=request.studio_shop, asset_id=c.asset_id, kind=StudioCreation.Kind.PHOTO,
+        ).exclude(review=StudioCreation.Review.IGNORED).values_list("pk", flat=True).first()
     return render(request, "studio/creation.html", _ctx(
         request, c=c, products=apply.shop_products(request.studio_shop) if not c.applied_media_id else [],
+        source_photo=source,
     ))
 
 
@@ -319,6 +326,12 @@ def review_creation(request, pk: int):
     shop = request.studio_shop
     c = get_object_or_404(StudioCreation, pk=pk, shop=shop)
     default = _url("studio:creation", request, pk)
+    if request.POST.get("decision") == "restore":
+        if c.review == StudioCreation.Review.IGNORED:
+            c.review, c.reviewed_at = StudioCreation.Review.PENDING, None
+            c.save(update_fields=["review", "reviewed_at"])
+            messages.info(request, "Photo remise dans « À trier ».")
+        return redirect(_safe_back(request, default))
     if request.POST.get("decision") == "ignore":
         if c.applied_media_id:
             messages.error(request, "Cette image est déjà dans un produit : elle est gardée.")
@@ -341,6 +354,67 @@ def review_creation(request, pk: int):
     return redirect(_safe_back(request, default))
 
 
+@studio_view
+@require_POST
+def unapply_creation(request, pk: int):
+    """« Retirer du produit » : la photo quitte le produit et revient dans « À trier »."""
+    shop = request.studio_shop
+    c = get_object_or_404(StudioCreation.objects.select_related("product"), pk=pk, shop=shop)
+    name = c.product.name if c.product_id else ""
+    try:
+        apply.remove_from_product(c)
+        messages.success(request, f"Photo retirée de « {name} ». Elle est de retour dans « À trier ».")
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect(_safe_back(request, _url("studio:creation", request, pk)))
+
+
+TABS = ("trier", "ajoutees", "ignorees")
+
+
+def _bucket(asset) -> str:
+    """Onglet d'une photo du lot : ajoutee a un produit, ignoree, ou encore a trier."""
+    c = next(iter(asset.creations.all()), None)
+    if c and c.applied_media_id:
+        return "ajoutees"
+    if c and c.review == StudioCreation.Review.IGNORED:
+        return "ignorees"
+    return "trier"  # y compris « pas encore traitee » et « echec » : elles demandent encore une action
+
+
+def _tab_context(request, assets) -> dict:
+    tab = request.GET.get("onglet")
+    tab = tab if tab in TABS else "trier"
+    groups = {key: [] for key in TABS}
+    for a in assets:
+        groups[_bucket(a)].append(a)
+
+    def query(key):
+        params = {"onglet": key}
+        if request.user.is_staff:
+            params["shop"] = request.studio_shop.pk
+        return "?" + urlencode(params)
+
+    return {
+        "tab": tab, "shown": groups[tab], "tab_qs": query(tab),
+        "counts": {key: len(items) for key, items in groups.items()},
+        "tab_links": {key: query(key) for key in TABS},
+    }
+
+
+def _new_product_target(request):
+    """Ou creer un produit depuis un lot : la vente la plus recente qui accepte encore des produits."""
+    if request.user.is_staff:
+        return None
+    from flash_sales.models import FlashSale
+    from products.services import sale_lock
+
+    for sale in FlashSale.objects.filter(owner=request.studio_shop).order_by("-created_at")[:10]:
+        if sale_lock.can_add_products(sale):
+            return {"url": reverse("products:create", args=[sale.pk]), "sale": sale}
+    return {"url": reverse("flash_sales:create"), "sale": None}
+
+
 def _batch_assets(request, token):
     try:
         token = uuid.UUID(str(token))
@@ -360,6 +434,8 @@ def batch(request, token):
         request, token=token, assets=assets, form=ProcessForm(initial=processing.default_params(request.studio_shop)),
         products=apply.shop_products(request.studio_shop), waiting=_waiting(assets),
         progress=_progress(assets), slow=_is_slow(j for a in assets for j in a.jobs.all()),
+        new_product=_new_product_target(request), **_tab_context(request, assets),
+        to_process=any(not a.creations.all() for a in assets),
     ))
 
 
@@ -373,7 +449,8 @@ def batch_list(request, token):
     token, assets = _batch_assets(request, token)
     resp = render(request, "studio/_batch_list.html", _ctx(
         request, token=token, assets=assets, products=apply.shop_products(request.studio_shop), waiting=_waiting(assets),
-        progress=_progress(assets), slow=_is_slow(j for a in assets for j in a.jobs.all())))
+        progress=_progress(assets), slow=_is_slow(j for a in assets for j in a.jobs.all()),
+        new_product=_new_product_target(request), **_tab_context(request, assets)))
     resp["Cache-Control"] = "no-store"
     return resp
 
@@ -425,9 +502,17 @@ def poster_new(request):
         if form.is_valid():
             c = _make_poster(request, shop, form.cleaned_data)
             return redirect(_url("studio:creation", request, c.pk))
+        # Page re-affichee avec des erreurs : on garde le modele et les photos deja choisis.
+        selected = {int(v) for v in request.POST.getlist("creations") if v.isdigit()}
+        current = request.POST.get("template")
     else:
         form = PosterForm(initial=_poster_prefill(shop, request.GET.get("creation")), shop=shop)
-    return render(request, "studio/poster.html", _ctx(request, form=form, creations=creations, sales=sales))
+        selected = {form.initial["creation"]} if form.initial.get("creation") else set()
+        current = None
+    valid = {value for value, _label in form.fields["template"].choices}
+    return render(request, "studio/poster.html", _ctx(
+        request, form=form, creations=creations, sales=sales, selected=selected,
+        current_template=current if current in valid else StudioCreation.Poster.PRICE))
 
 
 def _open_sales(shop):

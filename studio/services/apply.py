@@ -13,7 +13,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 
 from products.models import Product, ProductMedia
-from products.services.images import add_product_image
+from products.services.images import add_product_image, delete_product_image
 
 from ..models import StudioCreation
 from .naming import view_from_filename
@@ -42,3 +42,23 @@ def apply_to_product(creation: StudioCreation, product: Product, *, primary: boo
     creation.review = StudioCreation.Review.KEPT
     creation.save(update_fields=["product", "applied_media", "review"])
     return media
+
+
+@transaction.atomic
+def remove_from_product(creation: StudioCreation) -> None:
+    """« Retirer du produit » : supprime la seule photo creee par `apply_to_product`.
+
+    Les autres photos du produit ne sont pas touchees ; si la photo retiree etait la principale,
+    la suivante la remplace (service `delete_product_image`). La creation redevient « a trier ».
+    """
+    media = creation.applied_media
+    if media is None:
+        raise ValidationError("Cette image n'est dans aucun produit.")
+    if media.product.owner_id != creation.shop_id:
+        raise ValidationError("Ce produit n'est pas dans ta boutique.")
+    delete_product_image(media)
+    creation.product = None
+    creation.applied_media = None
+    creation.review = StudioCreation.Review.PENDING
+    creation.reviewed_at = None
+    creation.save(update_fields=["product", "applied_media", "review", "reviewed_at"])

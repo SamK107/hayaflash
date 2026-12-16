@@ -11,6 +11,9 @@
     <a class="bg-primary text-white px-4 py-2 rounded-xl font-semibold" href="{% url 'studio:file' 'creation' c.pk %}?dl=jpg{% if shop_qs %}&amp;shop={{ shop.pk }}{% endif %}">Télécharger JPG (réseaux)</a>
     <a class="bg-gray-800 text-white px-4 py-2 rounded-xl font-semibold" href="{% url 'studio:file' 'creation' c.pk %}?dl=webp{% if shop_qs %}&amp;shop={{ shop.pk }}{% endif %}">Télécharger WebP (site)</a>
   </div>
+  {% if source_photo %}
+  <p class="mb-4"><a data-studio-another-poster class="inline-flex items-center min-h-[44px] border border-primary text-primary font-semibold rounded-xl px-4" href="{% url 'studio:poster' %}?creation={{ source_photo }}{% if shop_qs %}&amp;shop={{ shop.pk }}{% endif %}">Créer une autre affiche avec cette photo</a></p>
+  {% endif %}
   {% if c.applied_media_id %}
     <p class="text-sm text-green-700">✓ Ajoutée aux photos de « {{ c.product.name }} ».</p>
   {% else %}

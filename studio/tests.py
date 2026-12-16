@@ -1084,7 +1084,7 @@ class BatchMobileTests(StudioBase):
         self.client.force_login(self.ua)
         html = self.client.get(reverse("studio:batch", args=[token])).content.decode()
         self.assertEqual(html.count("data-studio-zoom class="), 2)  # original et résultat
-        self.assertEqual(html.count("min-h-[44px]"), 3)  # liste, Garder, Ignorer
+        self.assertEqual(html.count("min-h-[44px]"), 8)  # liste, Garder, Ignorer + 3 onglets + « Créer une vente » + réglages repliables
         self.assertNotIn("w-24 h-24", html)
         self.assertIn('hx-preserve="true"', html)  # le choix survit au rafraîchissement
 
@@ -1102,3 +1102,201 @@ class BatchPhotoSpinnerTests(StudioBase):
         html = self.client.get(reverse("studio:batch_list", args=[token])).content.decode()
         self.assertEqual(html.count("data-studio-photo-spinner"), 2)
         self.assertEqual(html.count("Pas encore traitée"), 1)
+
+
+class LotTabsTests(StudioBase):
+    """Le lot est trie en trois onglets : « À trier », « Ajoutées », « Ignorées »."""
+
+    def setUp(self):
+        super().setUp()
+        token = uuid.uuid4()
+        self.lot = [
+            _creation(self.a, asset=StudioAsset.objects.create(
+                shop=self.a, original=_jpeg(), original_name=f"p{i}.jpg", batch=token))
+            for i in range(3)
+        ]
+        self.token = token
+        self.prod = _product(self.a, "Robe wax")
+        self.client.force_login(self.ua)
+
+    def page(self, tab=None):
+        data = {"onglet": tab} if tab else {}
+        return self.client.get(reverse("studio:batch", args=[self.token]), data)
+
+    def test_counts_follow_the_photos(self):
+        apply.apply_to_product(self.lot[0], self.prod)
+        self.lot[1].review = StudioCreation.Review.IGNORED
+        self.lot[1].save()
+        r = self.page()
+        self.assertContains(r, "À trier (1)")
+        self.assertContains(r, "Ajoutées (1)")
+        self.assertContains(r, "Ignorées (1)")
+
+    def test_added_photo_leaves_the_to_sort_tab(self):
+        apply.apply_to_product(self.lot[0], self.prod)
+        self.assertEqual(len(self.page().context["shown"]), 2)
+        shown = self.page("ajoutees").context["shown"]
+        self.assertEqual([a.pk for a in shown], [self.lot[0].asset_id])
+        self.assertContains(self.page("ajoutees"), "Retirer du produit")
+
+    def test_ignored_photo_moves_to_its_tab_and_can_come_back(self):
+        self.client.post(reverse("studio:review", args=[self.lot[1].pk]), {
+            "decision": "ignore", "back": reverse("studio:batch", args=[self.token])})
+        self.assertEqual(len(self.page().context["shown"]), 2)
+        self.assertEqual(len(self.page("ignorees").context["shown"]), 1)
+        self.client.post(reverse("studio:review", args=[self.lot[1].pk]), {"decision": "restore"})
+        self.lot[1].refresh_from_db()
+        self.assertEqual(self.lot[1].review, StudioCreation.Review.PENDING)
+        self.assertEqual(len(self.page().context["shown"]), 3)
+
+    def test_unknown_tab_falls_back_to_to_sort(self):
+        self.assertEqual(self.page("n-importe-quoi").context["tab"], "trier")
+
+    def test_action_returns_to_the_same_tab(self):
+        apply.apply_to_product(self.lot[0], self.prod)
+        r = self.page("ajoutees")
+        self.assertContains(r, f'value="{reverse("studio:batch", args=[self.token])}?onglet=ajoutees"')
+
+    def test_empty_tab_says_so(self):
+        self.assertContains(self.page("ajoutees"), "Aucune photo n'est encore dans un produit")
+
+
+class RemoveFromProductTests(StudioBase):
+    """« Retirer du produit » ne supprime que la photo ajoutee par HayaStudio."""
+
+    def setUp(self):
+        super().setUp()
+        self.prod = _product(self.a, "Robe wax")
+        self.own = ProductMedia.objects.create(
+            product=self.prod, media_type="image", file=_jpeg(name="own.jpg"), order=0, is_primary=True)
+        self.c = _creation(self.a)
+        self.media = apply.apply_to_product(self.c, self.prod)
+        self.client.force_login(self.ua)
+
+    def test_only_the_studio_photo_is_deleted(self):
+        r = self.client.post(reverse("studio:unapply", args=[self.c.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(list(ProductMedia.objects.filter(product=self.prod)), [self.own])
+        self.own.refresh_from_db()
+        self.assertTrue(self.own.is_primary)
+
+    def test_creation_goes_back_to_the_to_sort_state(self):
+        self.client.post(reverse("studio:unapply", args=[self.c.pk]))
+        self.c.refresh_from_db()
+        self.assertEqual((self.c.product_id, self.c.applied_media_id), (None, None))
+        self.assertEqual(self.c.review, StudioCreation.Review.PENDING)
+        self.assertTrue(StudioAsset.objects.filter(pk=self.c.asset_id).exists())
+
+    def test_it_can_be_added_again(self):
+        self.client.post(reverse("studio:unapply", args=[self.c.pk]))
+        self.c.refresh_from_db()
+        apply.apply_to_product(self.c, self.prod)
+        self.assertEqual(ProductMedia.objects.filter(product=self.prod).count(), 2)
+
+    def test_removing_the_primary_promotes_the_next_photo(self):
+        c2 = _creation(self.a)
+        apply.apply_to_product(c2, self.prod, primary=True)
+        self.client.post(reverse("studio:unapply", args=[c2.pk]))
+        self.assertEqual(ProductMedia.objects.filter(product=self.prod, is_primary=True).count(), 1)
+        self.assertEqual(ProductMedia.objects.filter(product=self.prod).count(), 2)
+
+    def test_other_shop_cannot_remove(self):
+        self.client.force_login(self.ub)
+        self.assertEqual(self.client.post(reverse("studio:unapply", args=[self.c.pk])).status_code, 404)
+        self.assertEqual(ProductMedia.objects.filter(product=self.prod).count(), 2)
+
+    def test_not_applied_is_refused_without_error(self):
+        other = _creation(self.a)
+        r = self.client.post(reverse("studio:unapply", args=[other.pk]), follow=True)
+        self.assertContains(r, "aucun produit")
+        self.assertEqual(ProductMedia.objects.filter(product=self.prod).count(), 2)
+
+    def test_get_is_not_allowed(self):
+        self.assertEqual(self.client.get(reverse("studio:unapply", args=[self.c.pk])).status_code, 405)
+
+    def test_stock_and_orders_are_untouched(self):
+        self.client.post(reverse("studio:unapply", args=[self.c.pk]))
+        self.prod.refresh_from_db()
+        self.assertEqual(self.prod.stock_available, 5)
+
+
+class NewProductButtonTests(StudioBase):
+    def setUp(self):
+        super().setUp()
+        self.token = uuid.uuid4()
+        StudioAsset.objects.create(shop=self.a, original=_jpeg(), original_name="p.jpg", batch=self.token)
+        self.client.force_login(self.ua)
+
+    def test_no_sale_offers_to_create_one(self):
+        r = self.client.get(reverse("studio:batch", args=[self.token]))
+        self.assertContains(r, "Créer une vente")
+        self.assertContains(r, reverse("flash_sales:create"))
+
+    def test_with_a_sale_links_to_its_product_form(self):
+        from datetime import timedelta as td
+
+        from flash_sales.models import FlashSale
+
+        now = timezone.now()
+        sale = FlashSale.objects.create(owner=self.a, title="Collection", start_time=now + td(hours=2), end_time=now + td(hours=4))
+        r = self.client.get(reverse("studio:batch", args=[self.token]))
+        self.assertContains(r, "Créer un produit")
+        self.assertContains(r, reverse("products:create", args=[sale.pk]))
+
+    def test_lot_page_links_back_to_my_lots(self):
+        r = self.client.get(reverse("studio:batch", args=[self.token]))
+        self.assertContains(r, "← Mes lots")
+
+
+class PosterFormFeedbackTests(StudioBase):
+    def setUp(self):
+        super().setUp()
+        self.cs = [_creation(self.a) for _ in range(3)]
+        self.client.force_login(self.ua)
+
+    def test_errors_are_summarised_at_the_top_with_anchors(self):
+        r = self.client.post(reverse("studio:poster"), {
+            "template": "promo", "creations": [c.pk for c in self.cs], "name": "Robe", "price": "9000", "old_price": "5000"})
+        self.assertContains(r, "data-studio-errors")
+        self.assertContains(r, "Corrige 2 points")
+        self.assertContains(r, 'href="#f-creations"')
+        self.assertContains(r, 'href="#f-old_price"')
+        self.assertContains(r, 'id="f-old_price"')
+
+    def test_choices_are_kept_after_an_error(self):
+        r = self.client.post(reverse("studio:poster"), {
+            "template": "promo", "creations": [c.pk for c in self.cs], "price": "9000"})
+        self.assertEqual(r.context["current_template"], "promo")
+        self.assertEqual(r.context["selected"], {c.pk for c in self.cs})
+        self.assertContains(r, 'value="promo" x-model="t" checked')
+
+    def test_photo_count_is_announced(self):
+        r = self.client.get(reverse("studio:poster"))
+        self.assertContains(r, "choisis 4 photos")
+        self.assertContains(r, "choisis 1 photo")
+
+    def test_no_summary_on_a_fresh_form(self):
+        self.assertNotContains(self.client.get(reverse("studio:poster")), "data-studio-errors")
+
+    def test_another_poster_link_after_creation(self):
+        c = self.cs[0]
+        self.client.post(reverse("studio:poster"), {"template": "price", "creations": [c.pk], "name": "Robe", "price": "9000"})
+        poster = StudioCreation.objects.get(kind="poster")
+        r = self.client.get(reverse("studio:creation", args=[poster.pk]))
+        self.assertContains(r, "Créer une autre affiche avec cette photo")
+        self.assertContains(r, f"?creation={c.pk}")
+
+    def test_no_another_poster_link_on_a_plain_photo(self):
+        r = self.client.get(reverse("studio:creation", args=[self.cs[0].pk]))
+        self.assertNotContains(r, "Créer une autre affiche")
+
+
+class BatchSettingsFoldTests(StudioBase):
+    def test_settings_open_only_while_photos_are_left_to_process(self):
+        token = uuid.uuid4()
+        asset = StudioAsset.objects.create(shop=self.a, original=_jpeg(), original_name="p.jpg", batch=token)
+        self.client.force_login(self.ua)
+        url = reverse("studio:batch", args=[token])
+        self.assertContains(self.client.get(url), "data-studio-settings open")
+        _creation(self.a, asset=asset)
+        self.assertNotContains(self.client.get(url), "data-studio-settings open")

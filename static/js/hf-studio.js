@@ -26,6 +26,13 @@
     btn.removeAttribute("aria-busy");
     if (btn.dataset.studioLabel) btn.textContent = btn.dataset.studioLabel;
   }
+  // Formulaire refuse : on amene la vendeuse au recapitulatif des erreurs (sur mobile la page revient en haut
+  // et l'erreur est parfois plus bas).
+  var summary = document.querySelector("[data-studio-errors]");
+  if (summary) {
+    summary.scrollIntoView({ block: "center" });  // « start » le cacherait sous la barre du haut
+    summary.focus({ preventScroll: true });
+  }
   document.addEventListener("submit", function (e) {
     var form = e.target;
     if (!form || !form.hasAttribute || !form.hasAttribute("data-studio-submit")) return;

@@ -2,12 +2,14 @@
 {% block title %}Lot — HayaStudio{% endblock %}
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 py-6">
-  <a href="{% url 'studio:home' %}{{ shop_qs }}" class="text-sm text-gray-500">← HayaStudio</a>
+  <a href="{% url 'studio:home' %}{{ shop_qs }}#studio-lots-title" class="text-sm text-gray-500">← Mes lots</a>
   <h1 class="text-xl font-bold text-gray-900 mt-1 mb-1">Lot de {{ assets|length }} photos</h1>
   {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
-  <form method="post" action="{% url 'studio:batch_process' token %}{{ shop_qs }}" data-studio-submit="Envoi…" class="bg-white rounded-xl border p-4 space-y-3 mb-5">
+  {# Replie une fois tout traite : les onglets restent en haut de l'ecran sur mobile. #}
+  <details class="bg-white rounded-xl border mb-3" data-studio-settings {% if to_process %}open{% endif %}>
+    <summary class="cursor-pointer text-sm font-semibold px-4 py-3 min-h-[44px]">Même réglage pour toutes les photos</summary>
+  <form method="post" action="{% url 'studio:batch_process' token %}{{ shop_qs }}" data-studio-submit="Envoi…" class="px-4 pb-4 space-y-3">
     {% csrf_token %}
-    <p class="text-sm font-semibold">Même réglage pour toutes les photos</p>
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="cutout" checked> Enlever le fond</label>
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="shadow" checked> Ombre douce</label>
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enhance"> Améliorer</label>
@@ -18,6 +20,14 @@
     </div>
     <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Traiter tout le lot</button>
   </form>
+  </details>
+  {% if new_product %}
+  <p class="bg-white rounded-xl border p-3 mb-3 text-sm flex flex-wrap items-center justify-between gap-2" data-studio-new-product>
+    <span class="text-gray-600">{% if products %}Un produit manque ?{% else %}Tu n'as pas encore de produit.{% endif %}{% if not new_product.sale %} Crée d'abord une vente.{% endif %}</span>
+    <a href="{{ new_product.url }}" class="min-h-[44px] inline-flex items-center border border-primary text-primary font-semibold rounded-lg px-4">{% if new_product.sale %}Créer un produit{% else %}Créer une vente{% endif %}</a>
+    {% if new_product.sale %}<span class="w-full text-xs text-gray-500">Dans la vente « {{ new_product.sale.title }} ». Reviens ensuite ici : le produit sera dans la liste.</span>{% endif %}
+  </p>
+  {% endif %}
   <div id="batch-wrap" aria-live="polite">{% include "studio/_batch_list.html" %}</div>
 </div>
 {% endblock %}

@@ -20,6 +20,7 @@ urlpatterns = [
     path("creation/<int:pk>/", views.creation_detail, name="creation"),
     path("creation/<int:pk>/appliquer/", views.apply_creation, name="apply"),
     path("creation/<int:pk>/valider/", views.review_creation, name="review"),
+    path("creation/<int:pk>/retirer/", views.unapply_creation, name="unapply"),
     path("indicateurs/", views.indicators, name="indicators"),
     path("traitement/<int:pk>/", views.job_status, name="job_status"),
     path("fichier/<str:kind>/<int:pk>/", views.file, name="file"),

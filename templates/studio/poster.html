@@ -5,31 +5,37 @@
   <a href="{% url 'studio:home' %}{{ shop_qs }}" class="text-sm text-gray-500">← HayaStudio</a>
   <h1 class="text-xl font-bold text-gray-900 mt-1 mb-4">Créer une affiche</h1>
   {% if not creations %}<p class="text-sm text-gray-500">Traite d'abord une photo : l'affiche est faite à partir d'une photo traitée.</p>{% else %}
-  <form method="post" class="bg-white rounded-xl border p-4 space-y-4" data-studio-submit="Envoi…">
+  <form method="post" class="bg-white rounded-xl border p-4 space-y-4" data-studio-submit="Envoi…" x-data="{ t: '{{ current_template }}' }">
     {% csrf_token %}
+    {% if form.errors %}
+    <div id="studio-form-errors" role="alert" tabindex="-1" data-studio-errors class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      <p class="font-semibold">Corrige {{ form.errors|length }} point{{ form.errors|length|pluralize }} avant de créer l'affiche :</p>
+      <ul class="list-disc pl-5 mt-1">{% for field, errs in form.errors.items %}<li><a class="underline" href="#f-{{ field }}">{{ errs.0 }}</a></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
     {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
     {{ form.non_field_errors }}
     <div>
       <p class="text-sm font-semibold mb-1">Modèle</p>
       <div class="grid grid-cols-2 gap-2 text-sm">
-        {% for v, l in form.fields.template.choices %}<label class="border rounded-lg p-2 flex items-center gap-2"><input type="radio" name="template" value="{{ v }}" {% if forloop.first %}checked{% endif %}> {{ l }}</label>{% endfor %}
+        {% for v, l in form.fields.template.choices %}<label class="border rounded-lg p-2 flex items-center gap-2"><input type="radio" name="template" value="{{ v }}" x-model="t" {% if v == current_template %}checked{% endif %}> {{ l }}</label>{% endfor %}
       </div>
     </div>
-    <div>
-      <p class="text-sm font-semibold mb-1">Photo <span class="font-normal text-gray-500">(4 photos pour la planche)</span></p>
-      {{ form.creations.errors }}
+    <div id="f-creations">
+      <p class="text-sm font-semibold mb-1">Photo <span class="font-normal text-gray-500" x-text="t === 'grid' ? '(choisis 4 photos)' : '(choisis 1 photo)'">(1 photo, ou 4 pour la planche)</span></p>
+      <span class="block text-red-600">{{ form.creations.errors }}</span>
       <div class="grid grid-cols-4 gap-2">
         {% for c in creations %}<label class="block border rounded-lg overflow-hidden text-center text-xs">
           <img loading="lazy" class="w-full aspect-square object-cover" alt="" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}">
-          <input type="checkbox" name="creations" value="{{ c.pk }}" {% if form.initial.creation == c.pk %}checked{% endif %}> choisir</label>{% endfor %}
+          <input type="checkbox" name="creations" value="{{ c.pk }}" {% if c.pk in selected %}checked{% endif %}> choisir</label>{% endfor %}
       </div>
     </div>
     <div class="grid grid-cols-2 gap-3 text-sm">
-      <label class="col-span-2">Nom du produit {{ form.name.errors }}<input name="name" maxlength="80" value="{{ form.name.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
-      <label>Prix (FCFA) {{ form.price.errors }}<input type="number" min="0" name="price" value="{{ form.price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
-      <label>Ancien prix (promo) {{ form.old_price.errors }}<input type="number" min="0" name="old_price" value="{{ form.old_price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label class="col-span-2" id="f-name">Nom du produit <span class="block text-red-600">{{ form.name.errors }}</span><input name="name" maxlength="80" value="{{ form.name.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label>Prix (FCFA) <span class="block text-red-600">{{ form.price.errors }}</span><input type="number" min="0" name="price" value="{{ form.price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label id="f-old_price">Ancien prix (promo) <span class="block text-red-600">{{ form.old_price.errors }}</span><input type="number" min="0" name="old_price" value="{{ form.old_price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
       <label class="col-span-2">Date et heure (vente flash) <input name="subtitle" maxlength="60" placeholder="Samedi 12 déc. à 18 h" value="{{ form.subtitle.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
-      <label class="col-span-2">Vente (QR code) {{ form.sale.errors }}
+      <label class="col-span-2" id="f-sale">Vente (QR code) <span class="block text-red-600">{{ form.sale.errors }}</span>
         <select name="sale" class="border rounded-lg p-2 w-full"><option value="">—</option>{% for s in sales %}<option value="{{ s.pk }}">{{ s.title }}</option>{% endfor %}</select></label>
     </div>
     <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Créer l'affiche</button>
