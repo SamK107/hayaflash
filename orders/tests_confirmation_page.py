@@ -344,3 +344,43 @@ class TokenLogMaskTests(SimpleTestCase):
         self.assertIn("(?<hf_cpfx>/c/)", conf)
         self.assertIn("(?<hf_crpfx>.*?/c/)", conf)
         self.assertIn("location ^~ /c/", conf)
+
+
+@ON
+class ConfirmationProgressTests(ConfirmationBase):
+    """La page de la cliente suit la commande et ramene a la boutique."""
+
+    def page(self, order):
+        return self.client.get(self.url(order))
+
+    def test_link_back_to_the_shop(self) -> None:
+        resp = self.page(self.order())
+        self.assertContains(resp, reverse("public_seller", args=[self.seller.public_slug]))
+        self.assertContains(resp, "Retour à la boutique")
+
+    def test_follows_preparation_and_delivery(self) -> None:
+        order = self.order()
+        self.assertContains(self.page(order), "La boutique a reçu ta commande")
+        self.seller_action(order, "confirm")
+        self.assertContains(self.page(order), "La boutique prépare ta commande")
+        self.seller_action(order, "start_delivery", assigned_to="Moussa")
+        self.assertContains(self.page(order), "en cours de livraison")
+
+    def test_paid_order_hides_the_payment_text(self) -> None:
+        order = self.order()
+        self.seller_action(order, "confirm")
+        self.seller_action(order, "start_delivery", assigned_to="Moussa")
+        self.seller_action(order, "mark_delivered", cod_collected=True)
+        resp = self.page(order)
+        self.assertContains(resp, "Commande livrée et payée")
+        self.assertNotContains(resp, "te contactera pour le paiement")
+        self.assertNotContains(resp, WARNING)
+
+    def test_delivered_but_unpaid_keeps_the_payment_block(self) -> None:
+        order = self.order()
+        self.seller_action(order, "confirm")
+        self.seller_action(order, "start_delivery", assigned_to="Moussa")
+        self.seller_action(order, "mark_delivered", cod_collected=False)
+        resp = self.page(order)
+        self.assertContains(resp, "Le paiement reste à régler")
+        self.assertContains(resp, WARNING)

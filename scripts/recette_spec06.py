@@ -216,12 +216,12 @@ def main() -> int:
             shop_text = text(shop)
             check("5d. boutique : « À relancer » present, aucun bouton d'envoi, mention « part du grossiste »",
                   "À relancer" in shop_text and "part du grossiste" in shop_text
-                  and "Envoyer la demande de confirmation" not in shop_text, shop_text[:400])
+                  and "Relancer sur WhatsApp" not in shop_text, shop_text[:400])
 
             # 6. Bouton d'envoi : seulement chez le grossiste, lien WhatsApp avec le lien de confirmation.
             order2_link = place_order(client, base, slug, "Commander · 15 000 FCFA")
             gros.goto(f"{base}/distrib/commandes/")
-            send = gros.get_by_role("link", name="Envoyer la demande de confirmation").first
+            send = gros.get_by_role("link", name="Relancer sur WhatsApp").first
             href = send.get_attribute("href") or ""
             token2 = order2_link.rstrip("/").rsplit("/", 1)[-1]
             check("6. grossiste : lien wa.me avec le lien de confirmation de la commande",

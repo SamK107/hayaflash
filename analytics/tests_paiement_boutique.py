@@ -97,6 +97,6 @@ class DrawerConfirmationBlockTests(TestCase):
     def test_present_when_flag_on_without_inline_script_or_csrf(self):
         html = self._page()
         self.assertIn("drawer-confirmation", html)
-        self.assertIn("Oui, je confirme ma commande", html)
+        self.assertIn("Voir et confirmer ma commande", html)
         # page servie en cache : aucun jeton CSRF dans son HTML
         self.assertNotIn("csrfmiddlewaretoken", html)

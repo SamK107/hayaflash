@@ -21,6 +21,10 @@
       <p class="text-sm text-gray-500">Boutique : {{ shop_name }}</p>
     </div>
 
+    {% if progress %}
+    <div class="bg-white border border-gray-100 shadow-sm rounded-2xl p-4 text-sm font-semibold text-gray-900" role="status" data-testid="order-progress">{{ progress }}</div>
+    {% endif %}
+
     {% if error %}
     <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
       <p class="font-semibold">{{ error }}</p>
@@ -56,7 +60,7 @@
       {% if delivery_zones %}<p class="text-sm text-gray-600">Zones de livraison de la boutique : {{ delivery_zones }}</p>{% endif %}
     </div>
 
-    {% if not cancelled %}
+    {% if not cancelled and not paid %}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
       {% if payment_phone %}
       <p class="text-sm text-gray-600">Numéro qui recevra le paiement (Orange Money)</p>
@@ -79,6 +83,9 @@
       {% csrf_token %}
       <button type="submit" class="text-sm text-gray-500 underline py-2" data-hf-confirm="Annuler ta commande ?">Annuler ma commande</button>
     </form>
+    {% endif %}
+    {% if shop_slug %}
+    <a href="{% url 'public_seller' shop_slug %}" class="block w-full text-center border border-gray-200 bg-white text-gray-700 font-semibold py-3 rounded-xl text-sm" data-testid="back-to-shop">← Retour à la boutique</a>
     {% endif %}
   </div>
 </div>

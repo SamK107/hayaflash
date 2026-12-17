@@ -486,7 +486,7 @@
         {% if client_confirmation_enabled %}
         <div x-show="orderResult && orderResult.confirmation_url" x-cloak class="mb-4 space-y-2" data-testid="drawer-confirmation">
           <p class="text-sm text-gray-800">Récapitulatif : <span x-text="qty"></span> × <span x-text="productName"></span></p>
-          <a :href="orderResult && orderResult.confirmation_url" class="block w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl text-base text-center">Oui, je confirme ma commande</a>
+          <a :href="orderResult && orderResult.confirmation_url" class="block w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl text-base text-center">Voir et confirmer ma commande</a>
           <p class="text-xs text-gray-600">Garde ce lien pour retrouver ta commande :</p>
           <a :href="orderResult && orderResult.confirmation_url" x-text="orderResult && orderResult.confirmation_url" class="block text-xs underline text-gray-700 truncate"></a>
           <button type="button" :data-hf-copy="orderResult && orderResult.confirmation_url" class="text-xs font-semibold underline text-gray-700">Copier le lien</button>

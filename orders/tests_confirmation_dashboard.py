@@ -15,7 +15,7 @@ from orders.services.client_confirmation import confirm_by_client, decline_by_cl
 from orders.testing_confirmation import make_distrib_product, make_sale, place_order
 
 ON = override_settings(CLIENT_CONFIRMATION_ENABLED=True)
-SEND = "Envoyer la demande de confirmation"
+SEND = "Relancer sur WhatsApp"
 
 
 def message_of(body: str) -> tuple[str, str]:
