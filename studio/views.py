@@ -24,6 +24,7 @@ from core.validators import validate_file_field
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from .forms import BrandKitForm, PosterForm, ProcessForm
 from .models import ShopBrandKit, StudioAsset, StudioCreation, StudioJob, StudioSettings
@@ -532,8 +533,6 @@ def _load(creation):
 
 def _make_poster(request, shop, d):
     from django.core.files.base import ContentFile
-    from django.utils import timezone as tz
-
     kit = ShopBrandKit.objects.filter(shop=shop).first()
     brand = posters.Brand(
         color=posters.images.parse_hex(kit.primary_color) if kit else posters.BRAND_RGB,
@@ -553,10 +552,12 @@ def _make_poster(request, shop, d):
             from analytics.services.sale_source import with_sale_source
             from analytics.services.share_links import flash_sale_public_path, get_public_base_url
 
-            url = with_sale_source(get_public_base_url(request) + flash_sale_public_path(sale.public_slug), "qr")
-            data.qr = posters.make_qr(url)
+            public_url = get_public_base_url(request) + flash_sale_public_path(sale.public_slug)
+            data.qr = posters.make_qr(with_sale_source(public_url, "qr"))
+            data.link = public_url.split("://", 1)[-1]
+            _use_sale_price(data, sale, chosen[0])
             data.name = data.name or sale.title
-            data.subtitle = data.subtitle or tz.localtime(sale.start_time).strftime("%d/%m à %Hh%M")
+            data.subtitle = _sale_moment(sale)
     img = posters.render(d["template"], brand, data, [_load(c) for c in chosen])
     out = StudioCreation(
         shop=shop, asset=chosen[0].asset, kind=StudioCreation.Kind.POSTER, poster=d["template"],
@@ -566,6 +567,30 @@ def _make_poster(request, shop, d):
     out.image.save("a.webp", ContentFile(posters.export(img, "webp")), save=False)
     out.save()
     return out
+
+
+def _use_sale_price(data, sale, creation) -> None:
+    """L'affiche annonce le prix facture dans la vente, sauf si la vendeuse en a saisi un autre."""
+    product = creation.product or creation.asset.product
+    if not product:
+        return
+    link = sale.flash_sale_products.filter(product=product, is_active=True).first()
+    if not link:
+        return
+    catalog = int(product.price)
+    sale_price = int(link.promo_price) if link.promo_price is not None else catalog
+    if data.price is None or data.price == catalog:  # champ vide ou pre-rempli avec le prix catalogue
+        data.price = sale_price
+        if sale_price < catalog and not data.old_price:
+            data.old_price = catalog
+    data.name = data.name or product.name
+
+
+def _sale_moment(sale) -> str:
+    """Date et heures reelles de la vente : « Jeudi 17 décembre, de 08h00 à 10h00 »."""
+    start, end = timezone.localtime(sale.start_time), timezone.localtime(sale.end_time)
+    day = date_format(start, "l j F")
+    return f"{day[:1].upper()}{day[1:]}, de {start:%Hh%M} à {end:%Hh%M}"
 
 
 def _logo(kit):

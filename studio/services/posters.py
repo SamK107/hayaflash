@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from django.conf import settings
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from . import images
 
@@ -37,6 +37,7 @@ class PosterData:
     old_price: int | None = None
     subtitle: str = ""  # ex. « Samedi 12 déc. à 18 h »
     qr: Image.Image | None = None
+    link: str = ""  # adresse ecrite sur l'affiche flash : on ne scanne pas son propre ecran
     items: list = field(default_factory=list)  # planche : [(nom, prix)]
 
 
@@ -183,24 +184,83 @@ def _new(brand, data, photos):
     return canvas
 
 
+def _trim(photo: Image.Image) -> Image.Image:
+    """Rogne les marges blanches d'une photo detouree pour que le produit remplisse le cadre."""
+    rgb = photo.convert("RGB")
+    diff = ImageChops.difference(rgb, Image.new("RGB", rgb.size, WHITE)).convert("L")
+    box = diff.point(lambda v: 255 if v > 18 else 0).getbbox()
+    if not box:
+        return rgb
+    pad = max(rgb.size) // 30
+    return rgb.crop((max(box[0] - pad, 0), max(box[1] - pad, 0),
+                     min(box[2] + pad, rgb.width), min(box[3] + pad, rgb.height)))
+
+
+def _break_chars(draw, text, font, max_w, max_lines=3) -> list[str]:
+    """Coupe une adresse (sans espaces) en lignes ; une adresse trop longue est abregee."""
+    lines, cur = [], ""
+    for ch in text:
+        if cur and draw.textlength(cur + ch, font=font) > max_w:
+            lines.append(cur)
+            cur = ch
+        else:
+            cur += ch
+    lines.append(cur)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1][:-1] + "…"
+    return lines
+
+
 def _flash(brand, data, photos):
     canvas = Image.new("RGB", POSTER_SIZES["flash"], brand.color)
     draw = ImageDraw.Draw(canvas)
     ink = _on_color(brand.color)
-    _header_flash = brand.shop_name or "HayaFlash"
-    draw.text((540, 90), _header_flash, font=_fit(draw, _header_flash, brand, 960, 48, 26), fill=ink, anchor="mm")
-    draw.text((540, 210), "VENTE FLASH", font=_font(brand, 110), fill=ink, anchor="mm")
-    _photo(canvas, photos[0], (90, 330, 990, 880))
-    f = _fit(draw, data.subtitle or " ", brand, 900, 60, 34)
-    draw.text((540, 940), data.subtitle, font=f, fill=ink, anchor="mt")
+    shop = brand.shop_name or "HayaFlash"
+    draw.text((540, 62), shop, font=_fit(draw, shop, brand, 960, 46, 26), fill=ink, anchor="mm")
+    draw.text((540, 160), "VENTE FLASH", font=_font(brand, 108), fill=ink, anchor="mm")
+
+    box = (50, 225, 1030, 755)
+    photo = _trim(photos[0])
+    scale = min((box[2] - box[0]) / photo.width, (box[3] - box[1]) / photo.height)
+    photo = photo.resize((max(int(photo.width * scale), 1), max(int(photo.height * scale), 1)), Image.LANCZOS)
+    _photo(canvas, photo, box)
+    pct = discount_percent(data.price, data.old_price)
+    if pct:
+        _pill(draw, (900, 295), f"-{pct}%", _font(brand, 60), INK, WHITE)
+
+    y = 775
     if data.name:
-        nf = _fit(draw, data.name, brand, 900, 44, 28, strong=False)
-        draw.text((540, 1020), data.name, font=nf, fill=ink, anchor="mt")
+        nf = _fit(draw, data.name, brand, 960, 48, 28)
+        draw.text((540, y), _wrap(draw, data.name, nf, 960, 1)[0], font=nf, fill=ink, anchor="mt")
+        y += 68
+    if data.price is not None:
+        pf = _font(brand, 72)
+        if pct:
+            of = _font(brand, 42, strong=False)
+            old = money(data.old_price)
+            half = draw.textlength(old, font=of) / 2
+            draw.text((540, y), old, font=of, fill=ink, anchor="mt")
+            draw.line((540 - half, y + 25, 540 + half, y + 25), fill=ink, width=3)
+            y += 60
+        y = int(_pill(draw, (540, y + 70), money(data.price), pf, WHITE, INK)[3]) + 18
+    if data.subtitle:
+        f = _fit(draw, data.subtitle, brand, 960, 42, 30)
+        draw.text((540, y), data.subtitle, font=f, fill=ink, anchor="mt")
+
+    # Bas d'affiche : QR avec une marge de 40 px, puis la consigne et l'adresse ecrite.
+    x = 50
     if data.qr is not None:
-        qr = data.qr.convert("RGB").resize((230, 230), Image.NEAREST)
-        draw.rounded_rectangle((90, 1080, 90 + 270, 1080 + 270), radius=24, fill=WHITE)
-        canvas.paste(qr, (110, 1100))
-        draw.text((400, 1215), "Scanne pour\ncommander", font=_font(brand, 44), fill=ink, anchor="lm")
+        draw.rounded_rectangle((x, 1120, x + 190, 1310), radius=20, fill=WHITE)
+        canvas.paste(data.qr.convert("RGB").resize((166, 166), Image.NEAREST), (x + 12, 1132))
+        x += 220
+    if data.link:
+        draw.text((x, 1135), "Scanne ou tape :" if data.qr is not None else "Commande sur :", font=_font(brand, 40), fill=ink)
+        lf = _font(brand, 32, strong=False)
+        for i, line in enumerate(_break_chars(draw, data.link, lf, 1030 - x)):
+            draw.text((x, 1195 + i * 40), line, font=lf, fill=ink)
+    elif data.qr is not None:
+        draw.text((x, 1215), "Scanne pour commander", font=_font(brand, 44), fill=ink, anchor="lm")
     return canvas
 
 

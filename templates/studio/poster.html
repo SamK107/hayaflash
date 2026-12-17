@@ -34,7 +34,7 @@
       <label class="col-span-2" id="f-name">Nom du produit <span class="block text-red-600">{{ form.name.errors }}</span><input name="name" maxlength="80" value="{{ form.name.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
       <label>Prix (FCFA) <span class="block text-red-600">{{ form.price.errors }}</span><input type="number" min="0" name="price" value="{{ form.price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
       <label id="f-old_price">Ancien prix (promo) <span class="block text-red-600">{{ form.old_price.errors }}</span><input type="number" min="0" name="old_price" value="{{ form.old_price.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
-      <label class="col-span-2">Date et heure (vente flash) <input name="subtitle" maxlength="60" placeholder="Samedi 12 déc. à 18 h" value="{{ form.subtitle.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
+      <label class="col-span-2">Date et heure (si aucune vente n'est choisie) <input name="subtitle" maxlength="60" placeholder="Samedi 12 déc. à 18 h" value="{{ form.subtitle.value|default_if_none:'' }}" class="border rounded-lg p-2 w-full"></label>
       <label class="col-span-2" id="f-sale">Vente (QR code) <span class="block text-red-600">{{ form.sale.errors }}</span>
         <select name="sale" class="border rounded-lg p-2 w-full"><option value="">—</option>{% for s in sales %}<option value="{{ s.pk }}">{{ s.title }}</option>{% endfor %}</select></label>
     </div>

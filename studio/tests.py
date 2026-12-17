@@ -1300,3 +1300,46 @@ class BatchSettingsFoldTests(StudioBase):
         self.assertContains(self.client.get(url), "data-studio-settings open")
         _creation(self.a, asset=asset)
         self.assertNotContains(self.client.get(url), "data-studio-settings open")
+
+
+class FlashPosterContentTests(StudioBase):
+    """Affiche « Vente flash » : prix de la vente, date reelle, adresse ecrite, QR avec marge."""
+
+    def setUp(self):
+        super().setUp()
+        from flash_sales.models import FlashSale
+        from products.services.crud import attach_product_to_sale
+
+        self.prod = _product(self.a, "Sandale", 10000)
+        self.c = _creation(self.a, product=self.prod)
+        start = timezone.now() + timedelta(days=1)
+        self.sale = FlashSale.objects.create(owner=self.a, title="Arrivage", start_time=start, end_time=start + timedelta(hours=2))
+        attach_product_to_sale(flash_sale=self.sale, product=self.prod, promo_price=7000)
+        self.client.force_login(self.ua)
+
+    def data(self, **post):
+        with mock.patch.object(posters, "render", wraps=posters.render) as render:
+            self.client.post(reverse("studio:poster"), {"template": "flash", "creations": [self.c.pk], "sale": self.sale.pk, **post})
+        return render.call_args.args[2]
+
+    def test_uses_the_sale_price_even_when_the_form_was_prefilled(self):
+        d = self.data(name="Sandale", price="10000")
+        self.assertEqual((d.price, d.old_price), (7000, 10000))
+
+    def test_a_price_typed_by_the_seller_wins(self):
+        self.assertEqual(self.data(price="6500").price, 6500)
+
+    def test_prints_real_date_hours_and_link(self):
+        d = self.data(subtitle="Samedi 25 decembre")
+        self.assertRegex(d.subtitle, r", de \d\dh\d\d à \d\dh\d\d$")
+        self.assertIn(f"/f/{self.sale.public_slug}/", d.link)
+        self.assertNotIn("://", d.link)
+        self.assertNotIn("?", d.link)
+
+    def test_qr_keeps_a_margin_under_it(self):
+        brand = posters.Brand(color=(200, 30, 30))
+        img = posters.render(
+            "flash", brand, posters.PosterData(name="x", price=5, qr=posters.make_qr("https://x/"), link="x.ml/f/" + "a" * 90),
+            [Image.new("RGB", (300, 300), (10, 10, 10))])
+        for y in (1315, 1349):
+            self.assertEqual(img.getpixel((120, y)), brand.color)
