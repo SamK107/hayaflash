@@ -37,7 +37,7 @@ class PosterData:
     old_price: int | None = None
     subtitle: str = ""  # ex. « Samedi 12 déc. à 18 h »
     qr: Image.Image | None = None
-    link: str = ""  # adresse ecrite sur l'affiche flash : on ne scanne pas son propre ecran
+    link: str = ""  # nom du site ecrit sur l'affiche flash ; le lien complet part en legende au partage
     items: list = field(default_factory=list)  # planche : [(nom, prix)]
 
 
@@ -196,22 +196,6 @@ def _trim(photo: Image.Image) -> Image.Image:
                      min(box[2] + pad, rgb.width), min(box[3] + pad, rgb.height)))
 
 
-def _break_chars(draw, text, font, max_w, max_lines=3) -> list[str]:
-    """Coupe une adresse (sans espaces) en lignes ; une adresse trop longue est abregee."""
-    lines, cur = [], ""
-    for ch in text:
-        if cur and draw.textlength(cur + ch, font=font) > max_w:
-            lines.append(cur)
-            cur = ch
-        else:
-            cur += ch
-    lines.append(cur)
-    if len(lines) > max_lines:
-        lines = lines[:max_lines]
-        lines[-1] = lines[-1][:-1] + "…"
-    return lines
-
-
 def _flash(brand, data, photos):
     canvas = Image.new("RGB", POSTER_SIZES["flash"], brand.color)
     draw = ImageDraw.Draw(canvas)
@@ -255,10 +239,9 @@ def _flash(brand, data, photos):
         canvas.paste(data.qr.convert("RGB").resize((166, 166), Image.NEAREST), (x + 12, 1132))
         x += 220
     if data.link:
-        draw.text((x, 1135), "Scanne ou tape :" if data.qr is not None else "Commande sur :", font=_font(brand, 40), fill=ink)
-        lf = _font(brand, 32, strong=False)
-        for i, line in enumerate(_break_chars(draw, data.link, lf, 1030 - x)):
-            draw.text((x, 1195 + i * 40), line, font=lf, fill=ink)
+        draw.text((x, 1165), "Lien en légende", font=_font(brand, 46), fill=ink)
+        lf = _fit(draw, data.link, brand, 1030 - x, 38, 24, strong=False)
+        draw.text((x, 1232), data.link, font=lf, fill=ink)
     elif data.qr is not None:
         draw.text((x, 1215), "Scanne pour commander", font=_font(brand, 44), fill=ink, anchor="lm")
     return canvas

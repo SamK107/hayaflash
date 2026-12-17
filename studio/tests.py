@@ -1332,14 +1332,33 @@ class FlashPosterContentTests(StudioBase):
     def test_prints_real_date_hours_and_link(self):
         d = self.data(subtitle="Samedi 25 decembre")
         self.assertRegex(d.subtitle, r", de \d\dh\d\d à \d\dh\d\d$")
-        self.assertIn(f"/f/{self.sale.public_slug}/", d.link)
-        self.assertNotIn("://", d.link)
-        self.assertNotIn("?", d.link)
+        self.assertNotIn("/", d.link)  # seul le nom du site est ecrit sur l'image
 
     def test_qr_keeps_a_margin_under_it(self):
         brand = posters.Brand(color=(200, 30, 30))
         img = posters.render(
-            "flash", brand, posters.PosterData(name="x", price=5, qr=posters.make_qr("https://x/"), link="x.ml/f/" + "a" * 90),
+            "flash", brand, posters.PosterData(name="x", price=5, qr=posters.make_qr("https://x/"), link="x.ml"),
             [Image.new("RGB", (300, 300), (10, 10, 10))])
         for y in (1315, 1349):
             self.assertEqual(img.getpixel((120, y)), brand.color)
+
+    def test_creation_page_shares_the_clickable_sale_link(self):
+        self.data()
+        poster = StudioCreation.objects.get(kind="poster")
+        self.assertEqual(poster.sale_id, self.sale.pk)
+        r = self.client.get(reverse("studio:creation", args=[poster.pk]))
+        self.assertContains(r, "Partager avec le lien")
+        self.assertContains(r, f"/f/{self.sale.public_slug}/?s=wa")
+        self.assertContains(r, "https://wa.me/?text=")
+        self.assertNotContains(r, "Cette vente est terminée")
+
+    def test_ended_sale_is_flagged(self):
+        self.data()
+        self.sale.end_time = timezone.now() - timedelta(minutes=1)
+        self.sale.save(update_fields=["end_time"])
+        poster = StudioCreation.objects.get(kind="poster")
+        self.assertContains(self.client.get(reverse("studio:creation", args=[poster.pk])), "Cette vente est terminée")
+
+    def test_other_creations_have_no_share_block(self):
+        r = self.client.get(reverse("studio:creation", args=[self.c.pk]))
+        self.assertNotContains(r, "Partager avec le lien")

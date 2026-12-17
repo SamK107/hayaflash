@@ -70,6 +70,23 @@
       e.preventDefault();
     }
   });
+  // « Partager avec le lien » : image + texte dans la feuille de partage du telephone. Le bouton reste cache
+  // si le navigateur ne sait pas partager un fichier (page en http) ; le lien WhatsApp reste disponible.
+  var share = document.querySelector("[data-studio-share]");
+  if (share && navigator.canShare && window.File) {
+    // Image chargee d'avance : le partage doit partir dans le meme geste que le toucher.
+    fetch(share.getAttribute("data-share-file"), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.blob() : null; })
+      .then(function (blob) {
+        if (!blob) return;
+        var data = { files: [new File([blob], "affiche.jpg", { type: "image/jpeg" })],
+                     text: share.getAttribute("data-share-text") };
+        if (!navigator.canShare(data)) return;
+        share.hidden = false;
+        share.addEventListener("click", function () { navigator.share(data).catch(function () {}); });
+      })
+      .catch(function () {});
+  }
   window.addEventListener("pageshow", function (e) {
     if (!e.persisted) return;
     document.querySelectorAll("form[data-studio-submit] button[type=submit]").forEach(restore);

@@ -301,9 +301,24 @@ def creation_detail(request, pk: int):
             shop=request.studio_shop, asset_id=c.asset_id, kind=StudioCreation.Kind.PHOTO,
         ).exclude(review=StudioCreation.Review.IGNORED).values_list("pk", flat=True).first()
     return render(request, "studio/creation.html", _ctx(
-        request, c=c, products=apply.shop_products(request.studio_shop) if not c.applied_media_id else [],
+        request, share=_share_info(request, c), c=c, products=apply.shop_products(request.studio_shop) if not c.applied_media_id else [],
         source_photo=source,
     ))
+
+
+def _share_info(request, c) -> dict | None:
+    """Texte et lien envoyes avec une affiche « Vente flash » (le lien d'une image ne se touche pas)."""
+    sale = c.sale
+    if not sale or sale.owner_id != c.shop_id:
+        return None
+    from analytics.services.sale_source import with_sale_source
+    from analytics.services.share_links import flash_sale_public_path, get_public_base_url
+
+    url = with_sale_source(get_public_base_url(request) + flash_sale_public_path(sale.public_slug), "wa")
+    shop_name = sale.owner.business_name or sale.owner.user.display_name
+    text = f"{sale.title} chez {shop_name} : {url}"
+    ended = bool(sale.closed_at) or sale.end_time <= timezone.now()
+    return {"url": url, "text": text, "wa_url": f"https://wa.me/?text={quote(text)}", "ended": ended}
 
 
 @studio_view
@@ -554,7 +569,7 @@ def _make_poster(request, shop, d):
 
             public_url = get_public_base_url(request) + flash_sale_public_path(sale.public_slug)
             data.qr = posters.make_qr(with_sale_source(public_url, "qr"))
-            data.link = public_url.split("://", 1)[-1]
+            data.link = public_url.split("://", 1)[-1].split("/", 1)[0]
             _use_sale_price(data, sale, chosen[0])
             data.name = data.name or sale.title
             data.subtitle = _sale_moment(sale)
@@ -562,7 +577,7 @@ def _make_poster(request, shop, d):
     out = StudioCreation(
         shop=shop, asset=chosen[0].asset, kind=StudioCreation.Kind.POSTER, poster=d["template"],
         fmt="9:16" if d["template"] == "grid" else "4:5", review=StudioCreation.Review.KEPT,
-        product=chosen[0].product,
+        product=chosen[0].product, sale=d["sale"] if d["template"] == "flash" else None,
     )
     out.image.save("a.webp", ContentFile(posters.export(img, "webp")), save=False)
     out.save()

@@ -157,6 +157,10 @@ class StudioCreation(models.Model):
     product = models.ForeignKey(
         "products.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
+    sale = models.ForeignKey(
+        "flash_sales.FlashSale", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Vente annoncee par une affiche « Vente flash » : sert a partager son lien.",
+    )
     applied_media = models.ForeignKey(
         "products.ProductMedia", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
