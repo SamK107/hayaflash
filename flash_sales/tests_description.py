@@ -16,6 +16,10 @@ class DescriptionDisplayTests(SimpleTestCase):
             self.assertIn("Voir plus", self.html(text))
             self.assertIn("hf-desc--clamp", self.html(text))
 
+    def test_blank_lines_do_not_use_up_the_folded_lines(self):
+        html = self.html("Titre\n\n\nSuite " + "x" * 150)
+        self.assertNotIn("\n\n", html.split("<p")[1].split("</p>")[0])
+
     def test_short_text_is_shown_whole(self):
         self.assertNotIn("Voir plus", self.html("Robes en wax."))
 

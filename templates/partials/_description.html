@@ -1,5 +1,6 @@
-{% load static %}{% comment %}Description longue repliee. Parametres : text, css (classes du paragraphe).{% endcomment %}
+{% load static hf_filters %}{% comment %}Description longue repliee. Parametres : text, css (classes du paragraphe).{% endcomment %}
 <link rel="stylesheet" href="{% static 'css/hf-description.css' %}">
+{% with text=text|compact_lines %}
 {% if text|length > 120 or text.splitlines|length > 3 %}
 <div x-data="{ open: false }" data-testid="description">
   <p class="hf-desc hf-desc--clamp {{ css }}" :class="{ 'hf-desc--clamp': !open }">{{ text }}</p>
@@ -8,3 +9,4 @@
 {% else %}
 <p class="hf-desc {{ css }}" data-testid="description">{{ text }}</p>
 {% endif %}
+{% endwith %}

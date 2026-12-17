@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from django import template
 
 register = template.Library()
@@ -13,3 +15,10 @@ def thousands(value) -> str:
     except (TypeError, ValueError):
         return value
     return f"{n:,}".replace(",", " ")
+
+
+@register.filter
+def compact_lines(value) -> str:
+    """Supprime les lignes vides d'un texte (sauts de ligne conserves), pour un repli propre."""
+    text = (value or "").replace("\r\n", "\n")
+    return re.sub(r"\n\s*\n+", "\n", text).strip()
