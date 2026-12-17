@@ -20,6 +20,8 @@ DURATION_CHOICES = [
 ]
 
 
+DESCRIPTION_MAX_LENGTH = 500
+
 class FlashSaleForm(forms.ModelForm):
     # Champs virtuels — pas dans le modele
     duration_preset = forms.ChoiceField(
@@ -67,6 +69,7 @@ class FlashSaleForm(forms.ModelForm):
             "description": forms.Textarea(
                 attrs={
                     "rows": 3,
+                    "maxlength": DESCRIPTION_MAX_LENGTH,
                     "placeholder": "Décrivez votre vente : produits, conditions, zone...",
                     "class": "hf-input",
                 }
@@ -155,6 +158,16 @@ class FlashSaleForm(forms.ModelForm):
                 "La date de début ne peut pas être dans le passé."
             )
         return start
+
+    def clean_description(self):
+        """500 caracteres au plus ; une description deja plus longue et non modifiee reste acceptee."""
+        value = (self.cleaned_data.get("description") or "").replace("\r\n", "\n")
+        previous = (self.instance.description or "").replace("\r\n", "\n").strip()
+        if len(value) > DESCRIPTION_MAX_LENGTH and value != previous:
+            raise forms.ValidationError(
+                f"Description trop longue : {len(value)} caractères, {DESCRIPTION_MAX_LENGTH} au maximum."
+            )
+        return value
 
     def clean(self):
         cleaned = super().clean()

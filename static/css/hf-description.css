@@ -1,0 +1,3 @@
+/* Description d'une vente : retours a la ligne conserves, 3 lignes puis « Voir plus ». */
+.hf-desc { white-space: pre-line; overflow-wrap: anywhere; }
+.hf-desc--clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }

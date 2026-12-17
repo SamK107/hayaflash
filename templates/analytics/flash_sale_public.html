@@ -80,7 +80,7 @@
       {% endif %}
       <h1 class="text-2xl font-black text-gray-900 leading-tight mb-2">{{ flash_sale.title }}</h1>
       {% if flash_sale.description %}
-      <p class="text-sm text-gray-600 leading-relaxed">{{ flash_sale.description }}</p>
+      {% include "partials/_description.html" with text=flash_sale.description css="text-sm text-gray-600 leading-relaxed" %}
       {% endif %}
       {% if flash_sale.description_audio or flash_sale.description %}
       <div class="flex items-center gap-2 mt-3 pt-3 border-t border-gray-50">
@@ -310,9 +310,6 @@
         <div class="flex-1 min-w-0">
           <p class="text-xs font-semibold text-primary uppercase tracking-wide">{{ seller_name }}</p>
           <h1 class="text-xl font-black text-gray-900 mt-0.5 leading-tight">{{ flash_sale.title }}</h1>
-          {% if flash_sale.description %}
-          <p class="text-sm text-gray-500 mt-1.5 leading-relaxed">{{ flash_sale.description }}</p>
-          {% endif %}
         </div>
         <div class="flex items-center gap-2 shrink-0">
           {% if flash_sale.description_audio %}
@@ -327,6 +324,9 @@
           {% endif %}
         </div>
       </div>
+      {% if flash_sale.description %}
+      <div class="mt-2">{% include "partials/_description.html" with text=flash_sale.description css="text-sm text-gray-500 leading-relaxed" %}</div>
+      {% endif %}
       <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-gray-400">
         {% if flash_sale.delivery_zone %}
         <span class="flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-primary"></i>{{ flash_sale.delivery_zone }}</span>
