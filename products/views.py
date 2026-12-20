@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.access import seller_required
@@ -161,10 +162,14 @@ def product_photo_view(request, sale_pk: int, pk: int, media_pk: int):
     try:
         if action == "primary":
             set_primary_image(media)
+            messages.success(request, "Photo principale mise à jour.")
         elif action == "delete":
             delete_product_image(media)
+            messages.success(request, "Photo supprimée.")
         elif action == "role":
             set_image_role(media, request.POST.get("role", ""))
+            media.refresh_from_db()
+            messages.success(request, f"Vue enregistrée : {media.get_role_display()}.")
         elif action in ("up", "down"):
             ids = list(photos.values_list("pk", flat=True))
             i = ids.index(media.pk)
@@ -172,9 +177,11 @@ def product_photo_view(request, sale_pk: int, pk: int, media_pk: int):
             if 0 <= j < len(ids):
                 ids[i], ids[j] = ids[j], ids[i]
                 reorder_images(link.product, ids)
+                messages.success(request, "Photo déplacée.")
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
-    return redirect("products:edit", sale_pk=sale.pk, pk=link.product_id)
+    # #photos : la page reste sur la section des photos au lieu de remonter en haut.
+    return redirect(reverse("products:edit", args=[sale.pk, link.product_id]) + "#photos")
 
 
 @seller_required

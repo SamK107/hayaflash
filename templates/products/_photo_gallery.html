@@ -1,5 +1,5 @@
 {% load hf_images %}
-<section class="px-6 pt-6" aria-label="Photos du produit">
+<section id="photos" class="px-6 pt-6" style="scroll-margin-top:5rem" aria-label="Photos du produit">
   <div class="flex items-baseline justify-between mb-2">
     <h2 class="hf-label mb-0">Photos du produit</h2>
     <span class="text-xs text-gray-400">{{ photos|length }}{% if max_photos %} / {{ max_photos }}{% endif %}</span>

@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
+from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -247,6 +248,20 @@ class SellerPhotoScreenTests(ImagesTestCase):
         a.refresh_from_db()
         self.assertTrue(a.is_primary)
         self.assertEqual(self.product.media.count(), 1)
+
+    def test_each_action_confirms_and_stays_on_the_photo_section(self):
+        a, b = (add_product_image(product=self.product, image_file=photo()) for _ in range(2))
+        expected = {
+            "role": "Vue enregistrée : Dos.",
+            "primary": "Photo principale mise à jour.",
+            "up": "Photo déplacée.",
+            "delete": "Photo supprimée.",
+        }
+        for action, text in expected.items():
+            extra = {"role": "dos"} if action == "role" else {}
+            response = self.act(b, action, **extra)
+            self.assertEqual(response["Location"], self.edit_url + "#photos", action)
+            self.assertIn(text, [str(m) for m in get_messages(response.wsgi_request)], action)
 
     def test_get_is_refused(self):
         a = add_product_image(product=self.product, image_file=photo())
