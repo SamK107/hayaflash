@@ -244,13 +244,15 @@
     .nav-actions .hf-nav-dash, .nav-actions .nav-login { padding:.45rem .7rem !important; font-size:.8rem !important; }
   }
 </style>
-<nav style="background:#1A1A2E; position:sticky; top:0; z-index:50; border-bottom:1px solid rgba(255,255,255,.06);">
+<nav style="background:#1A1A2E; position:sticky; top:0; z-index:40; border-bottom:1px solid rgba(255,255,255,.06);">
   <div class="nav-row" style="max-width:72rem; margin:0 auto; padding:0 1rem; height:3.75rem;
-              display:flex; align-items:center; justify-content:space-between;">
+              display:flex; align-items:center; justify-content:{% if user.is_authenticated %}flex-end{% else %}space-between{% endif %};">
+    {% if not user.is_authenticated %}{# connecte : la barre du compte porte deja le logo #}
     <a href="/" class="nav-brand" style="display:flex; align-items:center; gap:.4rem; text-decoration:none;">
       <img src="{% static 'img/brand/bolt.svg' %}" alt="" aria-hidden="true" width="24" height="24">
       <span class="T" style="font-size:1.3rem; color:#fff;">Haya<span style="color:#FF4D2E;">Flash</span></span>
     </a>
+    {% endif %}
     <div class="nav-actions" style="display:flex; align-items:center; gap:.75rem;">
       <a href="{% url 'flash_sale_calendar' %}" class="nav-market nav-market--{{ market_entry.state }}">{% if market_entry.state == 'live' %}<span class="hf-livedot" aria-hidden="true"></span>{% endif %}{{ market_entry.label }}</a>
       {% if user.is_authenticated %}

@@ -32,3 +32,12 @@ class HomeHeaderMobileTests(TestCase):
         self.client.logout()
         html = self.client.get("/").content.decode()
         self.assertNotIn("hf-nav-dash", html.split("</style>")[-1])
+
+    def test_single_logo_and_account_menu_stays_above_the_home_header(self):
+        html = self.client.get("/").content.decode()
+        self.assertNotIn('class="nav-brand"', html)
+        self.assertIn("z-index:40; border-bottom", html)
+
+    def test_anonymous_keeps_the_home_logo(self):
+        self.client.logout()
+        self.assertIn('class="nav-brand"', self.client.get("/").content.decode())
