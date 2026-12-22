@@ -103,6 +103,12 @@ def _ended_sale_context(flash_sale: FlashSale) -> dict[str, Any]:
     }
 
 
+def _initials(name: str) -> str:
+    """« BAMBA DIXER » -> « BD » ; vide si le nom ne commence par aucune lettre."""
+    words = [w for w in name.split() if w[:1].isalpha()]
+    return "".join(w[0] for w in words[:2]).upper()
+
+
 def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any]:
     cleaned = (slug or "").strip().lower()
     if not cleaned or len(cleaned) > 80:
@@ -117,6 +123,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
             "business_name",
             "user__display_name",
             "updated_at",
+            "avatar",
         )
         .first()
     )
@@ -159,7 +166,8 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         slug=cleaned,
         version=version,
         extra=(
-            f"{stats['total_orders']}:{len(active_sales)}:"
+            f"{stats['total_orders']}:{len(active_sales)}:{seller.avatar.name}:"
+            f"{_seller_display_name(seller)}:"
             + ",".join(f"{s.pk}@{s.start_time:%Y%m%d%H%M}" for s in upcoming_sales)
         ),
     )
@@ -169,6 +177,8 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "seller_name": _seller_display_name(seller),
         "seller_slug": seller.public_slug,
         "seller_id": seller.pk,
+        "shop_avatar_url": seller.avatar.url if seller.avatar else "",
+        "shop_initials": _initials(_seller_display_name(seller)),
         "active_sales": active_sales,
         "upcoming_sales": upcoming_sales,
         "refresh": shop_refresh(active_sales, upcoming_sales),

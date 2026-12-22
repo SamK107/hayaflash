@@ -20,9 +20,13 @@
 
     <!-- Profil vendeur -->
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-center">
-      <div class="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-3">
-        <i data-lucide="store" class="w-8 h-8 text-white"></i>
+      {% if shop_avatar_url %}
+      <img src="{{ shop_avatar_url }}" alt="" width="64" height="64" class="w-16 h-16 rounded-full object-cover mx-auto mb-3" data-testid="shop-avatar">
+      {% else %}
+      <div class="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-3" aria-hidden="true">
+        {% if shop_initials %}<span class="text-white font-bold text-xl" data-testid="shop-initials">{{ shop_initials }}</span>{% else %}<i data-lucide="store" class="w-8 h-8 text-white"></i>{% endif %}
       </div>
+      {% endif %}
       <h1 class="text-xl font-bold text-gray-900">{{ seller_name }}</h1>
       <p class="text-gray-500 text-sm mt-1">Boutique officielle sur HayaFlash</p>
 
