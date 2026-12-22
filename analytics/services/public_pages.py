@@ -6,7 +6,11 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from accounts.models import SellerProfile
-from analytics.aggregators.seller_stats import get_seller_public_stats
+from analytics.aggregators.seller_stats import (
+    PUBLIC_COUNT_MIN_ORDERS,
+    get_seller_public_stats,
+    public_order_count,
+)
 from analytics.services.cache import (
     flash_page_version_key,
     get_page_version,
@@ -170,6 +174,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "refresh": shop_refresh(active_sales, upcoming_sales),
         "total_orders": stats["total_orders"],
         "products_sold": stats["products_sold"],
+        "show_counts": stats["total_orders"] >= PUBLIC_COUNT_MIN_ORDERS,
         "seller_url": seller_url,
         "whatsapp_url": whatsapp_tracked,
         "whatsapp_mobile_url": wa["mobile"],
@@ -286,6 +291,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         "seller_name": _seller_display_name(flash_sale.owner),
         "seller_slug": flash_sale.owner.public_slug,
         "seller_id": flash_sale.owner_id,
+        "shop_orders": public_order_count(flash_sale.owner_id),
         "is_live": is_live,
         "client_confirmation_enabled": confirmation_enabled(),
         "page_state": page_state,

@@ -84,8 +84,11 @@
       <button type="submit" class="text-sm text-gray-500 underline py-2" data-hf-confirm="Annuler ta commande ?">Annuler ma commande</button>
     </form>
     {% endif %}
-    {% if shop_slug %}
-    <a href="{% url 'public_seller' shop_slug %}" class="block w-full text-center border border-gray-200 bg-white text-gray-700 font-semibold py-3 rounded-xl text-sm" data-testid="back-to-shop">← Retour à la boutique</a>
+    {% if sale_url %}
+    <a href="{{ sale_url }}" class="block w-full text-center font-semibold py-3 rounded-xl text-sm {% if can_confirm %}border border-gray-200 bg-white text-gray-700{% else %}bg-primary text-white{% endif %}" data-testid="continue-shopping">Continuer mes achats</a>
+    {% if shop_slug %}<p class="text-center"><a href="{% url 'public_seller' shop_slug %}" class="inline-block text-sm text-gray-500 underline py-2" data-testid="back-to-shop">Voir la boutique</a></p>{% endif %}
+    {% elif shop_slug %}
+    <a href="{% url 'public_seller' shop_slug %}" class="block w-full text-center border border-gray-200 bg-white text-gray-700 font-semibold py-3 rounded-xl text-sm" data-testid="back-to-shop">Voir la boutique</a>
     {% endif %}
   </div>
 </div>

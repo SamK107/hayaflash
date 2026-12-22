@@ -353,10 +353,21 @@ class ConfirmationProgressTests(ConfirmationBase):
     def page(self, order):
         return self.client.get(self.url(order))
 
-    def test_link_back_to_the_shop(self) -> None:
-        resp = self.page(self.order())
+    def test_open_sale_leads_back_to_the_sale_and_offers_the_shop(self) -> None:
+        order = self.order()
+        resp = self.page(order)
+        self.assertContains(resp, "Continuer mes achats")
+        self.assertContains(resp, reverse("public_flash_sale", args=[order.flash_sale.public_slug]))
         self.assertContains(resp, reverse("public_seller", args=[self.seller.public_slug]))
-        self.assertContains(resp, "Retour à la boutique")
+
+    def test_closed_sale_only_offers_the_shop(self) -> None:
+        order = self.order()
+        type(order.flash_sale).objects.filter(pk=order.flash_sale_id).update(
+            end_time=timezone.now() - timedelta(minutes=1)
+        )
+        resp = self.page(order)
+        self.assertNotContains(resp, "Continuer mes achats")
+        self.assertContains(resp, "Voir la boutique")
 
     def test_follows_preparation_and_delivery(self) -> None:
         order = self.order()

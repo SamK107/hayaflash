@@ -11,10 +11,12 @@ from functools import wraps
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from core.services import rate_limit
 from distrib.services.phones import display_phone
+from flash_sales.services.ordering import is_orderable_now
 from orders.models import Order, OrderStatus
 from orders.services import client_confirmation as service
 
@@ -99,6 +101,12 @@ def _page(request, order: Order, *, error: str = "", status: int = 200) -> HttpR
             "progress": progress,
             "paid": paid,
             "shop_slug": seller.public_slug,
+            # Vente encore ouverte : la cliente y retourne directement pour continuer ses achats.
+            "sale_url": (
+                reverse("public_flash_sale", args=[order.flash_sale.public_slug])
+                if is_orderable_now(order.flash_sale)
+                else ""
+            ),
             "error": error,
         },
         status=status,

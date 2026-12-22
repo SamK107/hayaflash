@@ -29,3 +29,14 @@ def get_seller_public_stats(seller_id: int) -> dict[str, int]:
     }
     set_cached_stats(key, stats)
     return stats
+
+
+# Sous ce nombre de commandes, aucun compteur n'est montre aux clientes : un petit
+# chiffre dessert la boutique plus qu'un silence.
+PUBLIC_COUNT_MIN_ORDERS = 10
+
+
+def public_order_count(seller_id: int) -> int:
+    """Nombre de commandes a montrer aux clientes ; 0 = ne rien afficher."""
+    total = get_seller_public_stats(seller_id)["total_orders"]
+    return total if total >= PUBLIC_COUNT_MIN_ORDERS else 0
