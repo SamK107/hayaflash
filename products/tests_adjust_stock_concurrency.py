@@ -264,8 +264,8 @@ class BulkUpdateDeadlockTests(AdjustStockFixture, TransactionTestCase):
                 close_old_connections()
                 try:
                     barrier.wait()
-                    # Ordre d'envoi DECROISSANT : B puis A.
-                    res = self.api.post(self.url, _mutations([(self.b, 40), (self.product, 41)]), format="json")
+                    # Ordre d'envoi DECROISSANT : B puis A. En vente en direct, le stock ne peut que monter (F-192).
+                    res = self.api.post(self.url, _mutations([(self.b, 60), (self.product, 61)]), format="json")
                     if res.status_code != 200:
                         failures.append(f"bulk {res.status_code}")
                 except Exception as exc:  # interblocage detecte par PostgreSQL = echec du test

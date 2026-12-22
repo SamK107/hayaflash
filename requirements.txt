@@ -1,6 +1,6 @@
 # Core Django
 asgiref==3.11.1
-Django==5.2.17
+Django==5.2.20
 sqlparse==0.6.0
 
 # Database

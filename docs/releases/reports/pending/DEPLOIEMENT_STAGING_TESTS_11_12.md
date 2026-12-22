@@ -1,5 +1,30 @@
 # Jour de déploiement sur le staging — tests 11 et 12
 
+> ## ⚠️ À lire d'abord : mise à jour du 22/12/2026
+>
+> Les §§ 1 à 10 visaient `6980e9a` puis une fusion en fast-forward. La cible est
+> désormais `try/fusion-dec` **fusionnée par pull request** dans
+> `integration/spec06-fil`, en une seule fois (le § 10 est remplacé). Les
+> commandes des §§ 1.2, 2 à 9 restent valables.
+>
+> **Avant de fusionner** : la CI de `try/fusion-dec` doit être verte (F-222, F-223,
+> F-224 du suivi).
+>
+> **Pull request (depuis le PC, lancée par Alex)** :
+> `gh pr create --repo SamK107/hayaflash --base integration/spec06-fil --head try/fusion-dec`,
+> puis fusion par « Create a merge commit » sur GitHub.
+>
+> **Dry-run sur le VPS** (après `git -C /srv/hayaflash fetch origin`) :
+> `--ref origin/integration/spec06-fil`. Attendu : actuel `c765300` (à confirmer),
+> migrations `orders/0009`, `products/0012`, `products/0013`, `subscriptions/0013`,
+> `studio/0001` à `0006` ; autres changements sensibles : `Dockerfile`, les deux
+> `docker-compose`, `requirements.txt`, `requirements-studio.txt`,
+> `config/settings/`, `infra/scripts/`, `.github/workflows/deploy.yml`.
+>
+> **`.env` du staging (à la main)** : `CLIENT_CONFIRMATION_ENABLED=true`.
+> Laisser `STUDIO_ENABLED` absent (HayaStudio coupé au premier déploiement).
+> Après déploiement : contrôle « `rembg` absent » du § 10.3.
+
 > Rédigé le 11/12/2026. Cible : `integration/spec06-fil` au commit **`6980e9a`**
 > (suite complète verte : 2830 réussis, 9 ignorés, 1 échec attendu ; ruff vert).
 > Le staging est aujourd'hui à **`c765300`** (dernier déploiement connu).
