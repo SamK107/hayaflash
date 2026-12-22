@@ -41,3 +41,13 @@ class HomeHeaderMobileTests(TestCase):
     def test_anonymous_keeps_the_home_logo(self):
         self.client.logout()
         self.assertIn('class="nav-brand"', self.client.get("/").content.decode())
+
+
+class AccountInitialTests(TestCase):
+    def test_initial_is_a_letter_or_nothing(self):
+        from core.templatetags.hf_filters import initial
+
+        self.assertEqual(initial("bamba dixer"), "B")
+        self.assertEqual(initial(" Élise"), "É")
+        for name in ("", None, "+22311223344", "7 Maisons"):
+            self.assertEqual(initial(name), "")

@@ -22,3 +22,10 @@ def compact_lines(value) -> str:
     """Supprime les lignes vides d'un texte (sauts de ligne conserves), pour un repli propre."""
     text = (value or "").replace("\r\n", "\n")
     return re.sub(r"\n\s*\n+", "\n", text).strip()
+
+
+@register.filter
+def initial(name) -> str:
+    """Initiale d'un nom pour la pastille de compte ; vide si ce n'est pas une lettre."""
+    first = str(name or "").strip()[:1]
+    return first.upper() if first.isalpha() else ""
