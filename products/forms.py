@@ -2,6 +2,8 @@ from django import forms
 
 from .models import Product
 
+DESCRIPTION_MAX_LENGTH = 500
+
 
 class ProductForm(forms.ModelForm):
     image = forms.ImageField(required=False, label="Photo principale")
@@ -23,7 +25,9 @@ class ProductForm(forms.ModelForm):
                     "class": "hf-input",
                 }
             ),
-            "description": forms.Textarea(attrs={"rows": 2, "class": "hf-input"}),
+            "description": forms.Textarea(
+                attrs={"rows": 3, "maxlength": DESCRIPTION_MAX_LENGTH, "class": "hf-input"}
+            ),
             "price": forms.NumberInput(
                 attrs={"placeholder": "5000", "min": 0, "step": 1, "class": "hf-input"}
             ),
@@ -43,3 +47,13 @@ class ProductForm(forms.ModelForm):
             "unit": "Unité",
             "display_order": "Ordre d'affichage",
         }
+
+    def clean_description(self):
+        """500 caracteres au plus ; une description deja plus longue et non modifiee reste acceptee."""
+        value = (self.cleaned_data.get("description") or "").replace("\r\n", "\n")
+        previous = (self.instance.description or "").replace("\r\n", "\n").strip()
+        if len(value) > DESCRIPTION_MAX_LENGTH and value != previous:
+            raise forms.ValidationError(
+                f"Description trop longue : {len(value)} caractères, {DESCRIPTION_MAX_LENGTH} au maximum."
+            )
+        return value

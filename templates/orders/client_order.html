@@ -47,7 +47,7 @@
       <div class="p-4">
         <h1 class="text-xl font-bold text-gray-900">{{ product.name }}</h1>
         {% if product.description %}
-        <p class="text-gray-500 text-sm mt-1">{{ product.description }}</p>
+        <div class="mt-1">{% include "partials/_description.html" with text=product.description css="text-gray-500 text-sm" %}</div>
         {% endif %}
         <div class="flex items-center justify-between mt-3">
           <div>

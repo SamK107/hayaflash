@@ -105,7 +105,7 @@ class WholesaleProductForm(forms.Form):
 
     name = forms.CharField(label="Nom du produit", max_length=255, widget=forms.TextInput(attrs=_INPUT))
     description = forms.CharField(
-        label="Description", required=False, widget=forms.Textarea(attrs={**_INPUT, "rows": 3})
+        label="Description", required=False, widget=forms.Textarea(attrs={**_INPUT, "rows": 3, "maxlength": 500})
     )
     category = forms.ChoiceField(
         label="Catégorie", required=False,
