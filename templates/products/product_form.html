@@ -230,12 +230,16 @@
       <!-- Prix + Stock -->
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="hf-label">{{ form.price.label }}</label>
+          <label class="hf-label">{% if sale_price is not None %}Prix normal (FCFA) *{% else %}{{ form.price.label }}{% endif %}</label>
           <div class="relative">
             {{ form.price }}
             <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">FCFA</span>
           </div>
           {% if form.price.errors %}<p class="text-red-500 text-xs mt-1">{{ form.price.errors.0 }}</p>{% endif %}
+          {% if sale_price is not None %}
+          <p class="text-sm font-semibold text-green-700 mt-1">Dans cette vente : {{ sale_price|floatformat:"0g" }} FCFA (promo)</p>
+          {% if can_change_sale_price %}<a href="{% url 'products:quick_publish' sale.pk %}" class="text-sm text-primary font-semibold underline">Changer le prix promo</a>{% endif %}
+          {% endif %}
         </div>
         <div>
           <label class="hf-label">{{ form.stock_initial.label }}</label>

@@ -136,6 +136,9 @@ def product_edit_view(request, sale_pk: int, pk: int):
             "form": form,
             "sale": sale,
             "product": product,
+            # Prix promo de CETTE vente : le formulaire, lui, modifie le prix normal.
+            "sale_price": fsp.promo_price,
+            "can_change_sale_price": sale_lock.edit_mode(sale) != sale_lock.LIVE,
             "price_alert": price_alert,
             "photos": product.media.filter(media_type=ProductMedia.MediaType.IMAGE),
             "roles": ProductMedia.Role.choices,
