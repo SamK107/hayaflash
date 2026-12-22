@@ -1362,3 +1362,27 @@ class FlashPosterContentTests(StudioBase):
     def test_other_creations_have_no_share_block(self):
         r = self.client.get(reverse("studio:creation", args=[self.c.pk]))
         self.assertNotContains(r, "Partager avec le lien")
+
+
+class PosterNotOnProductTests(StudioBase):
+    def test_a_poster_is_refused_as_a_product_photo(self):
+        prod = _product(self.a)
+        poster = _creation(self.a, kind="poster")
+        self.client.force_login(self.ua)
+        self.client.post(reverse("studio:apply", args=[poster.pk]), {"product": prod.pk})
+        self.client.post(reverse("studio:review", args=[poster.pk]), {"decision": "keep", "product": prod.pk})
+        self.assertEqual(ProductMedia.objects.filter(product=prod).count(), 0)
+        page = self.client.get(reverse("studio:creation", args=[poster.pk]))
+        self.assertNotContains(page, reverse("studio:apply", args=[poster.pk]))
+
+    def test_the_batch_card_shows_the_photo_not_the_poster(self):
+        import uuid
+
+        token = uuid.uuid4()
+        asset = StudioAsset.objects.create(shop=self.a, original=_jpeg(), original_name="a.jpg", batch=token)
+        photo = _creation(self.a, asset=asset)
+        poster = _creation(self.a, asset=asset, kind="poster")
+        self.client.force_login(self.ua)
+        page = self.client.get(reverse("studio:batch", args=[token]))
+        self.assertContains(page, reverse("studio:review", args=[photo.pk]))
+        self.assertNotContains(page, reverse("studio:review", args=[poster.pk]))

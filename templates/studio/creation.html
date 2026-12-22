@@ -26,6 +26,8 @@
   {% endif %}
   {% if c.applied_media_id %}
     <p class="text-sm text-green-700">✓ Ajoutée aux photos de « {{ c.product.name }} ».</p>
+  {% elif c.kind == "poster" %}
+    <p class="text-sm text-gray-500">Une affiche se partage ou se télécharge : elle ne s'ajoute pas aux photos d'un produit.</p>
   {% else %}
   <form method="post" action="{% url 'studio:apply' c.pk %}{{ shop_qs }}" class="bg-white rounded-xl border p-4 space-y-3">
     {% csrf_token %}

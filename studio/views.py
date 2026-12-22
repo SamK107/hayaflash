@@ -10,6 +10,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db.models import Prefetch
 import uuid
 from datetime import timedelta
 
@@ -437,7 +438,9 @@ def _batch_assets(request, token):
     except ValueError:
         raise Http404 from None
     dispatch.expire_stale(request.studio_shop)
-    assets = list(StudioAsset.objects.filter(shop=request.studio_shop, batch=token).prefetch_related("creations", "jobs"))
+    # Le lot trie des photos : une affiche faite depuis une photo ne doit pas prendre sa carte.
+    photos = Prefetch("creations", queryset=StudioCreation.objects.filter(kind=StudioCreation.Kind.PHOTO).select_related("product"))
+    assets = list(StudioAsset.objects.filter(shop=request.studio_shop, batch=token).prefetch_related(photos, "jobs"))
     if not assets:
         raise Http404
     return token, assets

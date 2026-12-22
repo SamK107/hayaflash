@@ -27,6 +27,9 @@ def shop_products(shop):
 def apply_to_product(creation: StudioCreation, product: Product, *, primary: bool = False) -> ProductMedia:
     if product.owner_id != creation.shop_id:
         raise ValidationError("Ce produit n'est pas dans ta boutique.")
+    if creation.kind == StudioCreation.Kind.POSTER:
+        # Une affiche porte un prix et une date : elle perimerait dans la galerie du produit.
+        raise ValidationError("Une affiche ne s'ajoute pas aux photos d'un produit.")
     if creation.applied_media_id:
         raise ValidationError("Cette image est déjà ajoutée à un produit.")
     with creation.image.open("rb") as fh:
