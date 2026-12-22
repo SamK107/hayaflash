@@ -119,7 +119,8 @@
             {% endwith %}
             <div class="flex-1 min-w-0">
               <p class="font-medium text-gray-900 leading-snug">{{ product.name }}</p>
-              <p class="text-sm text-gray-400">{% if product.promo_discount %}<s><span class="sr-only">Prix normal </span>{{ product.catalog_price|floatformat:"0g" }} FCFA</s> <span class="font-semibold text-green-700">{{ product.price|floatformat:"0g" }} FCFA</span>{% else %}{{ product.price|floatformat:"0g" }} FCFA{% endif %} · {{ product.unit }}</p>
+              {% if product.promo_discount %}<p class="text-sm text-gray-400 whitespace-nowrap"><s><span class="sr-only">Prix normal </span>{{ product.catalog_price|floatformat:"0g" }} FCFA</s></p>{% endif %}
+              <p class="text-sm text-gray-400"><span class="whitespace-nowrap{% if product.promo_discount %} font-semibold text-green-700{% endif %}">{{ product.price|floatformat:"0g" }} FCFA</span> <span class="whitespace-nowrap">· {{ product.unit }}</span></p>
             </div>
             <!-- Barre de stock -->
             <div class="text-right flex-shrink-0">
