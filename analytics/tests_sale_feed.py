@@ -63,7 +63,7 @@ class SaleFeedContentTests(SaleFeedFixture):
         self.assertEqual(data["state"], "live")
         self.assertEqual(data["shop_name"], "Awa Boutique")
         self.assertEqual(data["shop_key"], self.seller.public_slug)
-        self.assertEqual(data["time_template"], "Il te reste {time} pour commander")
+        self.assertRegex(data["time_template"], r"^Il te reste (2 h|1 h 59) pour commander$")
         self.assertAlmostEqual(data["seconds_left"], 7200, delta=5)
         self.assertIn({"code": "223", "length": 8}, data["countries"])
         self.assertEqual(
@@ -79,9 +79,15 @@ class SaleFeedContentTests(SaleFeedFixture):
                 }
             ],
         )
-        self.assertEqual(data["time_title"], "{time} restantes")
-        self.assertEqual(data["time_title_short"], "Plus que {time}")
+        self.assertRegex(data["time_title"], r"^(2 h|1 h 59) restantes$")
         self.assertEqual(data["time_detail"], "pour commander")
+
+    def test_time_left_is_written_in_hours_then_minutes(self) -> None:
+        for seconds, title in ((6030, "1 h 40 restantes"), (3930, "1 h 05 restantes"), (2130, "Plus que 35 min")):
+            FlashSale.objects.filter(pk=self.sale.pk).update(
+                end_time=timezone.now() + timedelta(seconds=seconds)
+            )
+            self.assertEqual(self._feed()["time_title"], title)
 
     def test_pill_title_and_detail_per_kind(self) -> None:
         self._promo(Decimal("12000"))

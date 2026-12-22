@@ -37,14 +37,6 @@
     return digits.slice(0, 2) + '******' + digits.slice(-2);
   };
 
-  /* 100 -> "1 h 40" ; 35 -> "35 min". */
-  function duration(minutes) {
-    var h = Math.floor(minutes / 60);
-    var m = minutes % 60;
-    if (!h) return m + ' min';
-    return h + ' h' + (m ? ' ' + (m < 10 ? '0' : '') + m : '');
-  }
-
   /* window.hfBuyer vient d'un script differe : il peut arriver apres Alpine. */
   function whenReady(fn) {
     if (window.hfBuyer || document.readyState === 'complete') fn();
@@ -201,8 +193,8 @@
           list.splice(1, 0, {
             id: 'time',
             kind: 'time',
-            text: data.time_template.replace('{time}', duration(minutes)),
-            title: (minutes > 60 ? data.time_title : data.time_title_short).replace('{time}', duration(minutes)),
+            text: data.time_template,
+            title: data.time_title,
             detail: data.time_detail,
             image: ''
           });

@@ -32,7 +32,8 @@ MAX_COLORS = 4
 MAX_MESSAGES = 30
 NAME_MAX_LENGTH = 60
 COLOR_TYPES = ("couleur", "couleurs", "coloris", "color")
-# {time} est mis en forme par hf-sale-feed.js : « 1 h 40 » ou « 35 min ».
+# Le texte du temps restant est complet des le serveur : un ancien script garde en
+# cache par le navigateur l'affiche tel quel, sans marqueur a remplacer.
 TIME_TEMPLATE = "Il te reste {time} pour commander"
 TIME_TITLE = "{time} restantes"  # plus d'une heure
 TIME_TITLE_SHORT = "Plus que {time}"  # une heure ou moins
@@ -176,18 +177,29 @@ def _cached_content(flash_sale) -> dict[str, Any]:
     return content
 
 
+def _duration(minutes: int) -> str:
+    """100 -> « 1 h 40 » ; 35 -> « 35 min »."""
+    hours, rest = divmod(minutes, 60)
+    if not hours:
+        return f"{rest} min"
+    return f"{hours} h {rest:02d}" if rest else f"{hours} h"
+
+
 def get_sale_feed(flash_sale) -> dict[str, Any]:
     """``flash_sale`` : instance FlashSale avec ``owner__user`` deja charge."""
     # Meme regle que la prise de commande : statut commandable ET fenetre horaire.
     if not is_orderable_now(flash_sale):
         return {"state": "closed", "seconds_left": 0, "messages": []}
     content = _cached_content(flash_sale)
+    seconds_left = max(0, int((flash_sale.end_time - timezone.now()).total_seconds()))
+    minutes = seconds_left // 60
+    time = _duration(minutes)
+    title = TIME_TITLE if minutes > 60 else TIME_TITLE_SHORT
     return {
         "state": "live",
-        "seconds_left": max(0, int((flash_sale.end_time - timezone.now()).total_seconds())),
-        "time_template": TIME_TEMPLATE if content["has_stock"] else "",
-        "time_title": TIME_TITLE,
-        "time_title_short": TIME_TITLE_SHORT,
+        "seconds_left": seconds_left,
+        "time_template": TIME_TEMPLATE.format(time=time) if content["has_stock"] and minutes else "",
+        "time_title": title.format(time=time),
         "time_detail": TIME_DETAIL,
         "messages": content["messages"],
         "shop_name": content["shop_name"],
