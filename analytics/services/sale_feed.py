@@ -32,8 +32,10 @@ MAX_COLORS = 4
 MAX_MESSAGES = 30
 NAME_MAX_LENGTH = 60
 COLOR_TYPES = ("couleur", "couleurs", "coloris", "color")
-TIME_TEMPLATE = "Il te reste {min} min pour commander"
-TIME_TITLE = "{min} min restantes"
+# {time} est mis en forme par hf-sale-feed.js : « 1 h 40 » ou « 35 min ».
+TIME_TEMPLATE = "Il te reste {time} pour commander"
+TIME_TITLE = "{time} restantes"  # plus d'une heure
+TIME_TITLE_SHORT = "Plus que {time}"  # une heure ou moins
 TIME_DETAIL = "pour commander"
 
 # Huit chiffres ou plus, meme separes par des espaces ou de la ponctuation : un
@@ -185,6 +187,7 @@ def get_sale_feed(flash_sale) -> dict[str, Any]:
         "seconds_left": max(0, int((flash_sale.end_time - timezone.now()).total_seconds())),
         "time_template": TIME_TEMPLATE if content["has_stock"] else "",
         "time_title": TIME_TITLE,
+        "time_title_short": TIME_TITLE_SHORT,
         "time_detail": TIME_DETAIL,
         "messages": content["messages"],
         "shop_name": content["shop_name"],

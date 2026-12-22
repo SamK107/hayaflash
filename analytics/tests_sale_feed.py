@@ -63,7 +63,7 @@ class SaleFeedContentTests(SaleFeedFixture):
         self.assertEqual(data["state"], "live")
         self.assertEqual(data["shop_name"], "Awa Boutique")
         self.assertEqual(data["shop_key"], self.seller.public_slug)
-        self.assertEqual(data["time_template"], "Il te reste {min} min pour commander")
+        self.assertEqual(data["time_template"], "Il te reste {time} pour commander")
         self.assertAlmostEqual(data["seconds_left"], 7200, delta=5)
         self.assertIn({"code": "223", "length": 8}, data["countries"])
         self.assertEqual(
@@ -79,7 +79,8 @@ class SaleFeedContentTests(SaleFeedFixture):
                 }
             ],
         )
-        self.assertEqual(data["time_title"], "{min} min restantes")
+        self.assertEqual(data["time_title"], "{time} restantes")
+        self.assertEqual(data["time_title_short"], "Plus que {time}")
         self.assertEqual(data["time_detail"], "pour commander")
 
     def test_pill_title_and_detail_per_kind(self) -> None:
