@@ -44,10 +44,10 @@ class HomeHeaderMobileTests(TestCase):
 
 
 class AccountInitialTests(TestCase):
-    def test_initial_is_a_letter_or_nothing(self):
-        from core.templatetags.hf_filters import initial
+    def test_initials_are_letters_or_nothing(self):
+        from core.templatetags.hf_filters import initials
 
-        self.assertEqual(initial("bamba dixer"), "B")
-        self.assertEqual(initial(" Élise"), "É")
-        for name in ("", None, "+22311223344", "7 Maisons"):
-            self.assertEqual(initial(name), "")
+        self.assertEqual(initials("bamba dixer"), "BD")
+        self.assertEqual(initials(" Élise"), "É")
+        for name in ("", None, "+22311223344", "7 77"):
+            self.assertEqual(initials(name), "")

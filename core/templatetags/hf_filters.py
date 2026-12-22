@@ -25,7 +25,7 @@ def compact_lines(value) -> str:
 
 
 @register.filter
-def initial(name) -> str:
-    """Initiale d'un nom pour la pastille de compte ; vide si ce n'est pas une lettre."""
-    first = str(name or "").strip()[:1]
-    return first.upper() if first.isalpha() else ""
+def initials(name) -> str:
+    """« BAMBA DIXER » -> « BD » ; vide si aucun mot ne commence par une lettre."""
+    words = [w for w in str(name or "").split() if w[:1].isalpha()]
+    return "".join(w[0] for w in words[:2]).upper()

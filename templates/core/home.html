@@ -238,6 +238,10 @@
     .nav-actions { display:contents !important; }
     .nav-actions .nav-market { order:3; flex-basis:100%; max-width:none; justify-content:center; padding:.4rem 0 0; }
     .nav-actions .hf-nav-user { display:none; }
+    /* Connecte : pas de logo ici, le Marche et le bouton partagent une ligne. */
+    .nav-row--auth { flex-wrap:nowrap; justify-content:space-between !important; }
+    .nav-row--auth .nav-actions .nav-market { order:0; flex:1 1 0; min-width:0; justify-content:flex-start; padding:.5rem 0; }
+    .nav-row--auth .nav-actions .hf-nav-dash { flex-shrink:0; }
   }
   @media (max-width:360px) {
     .nav-brand .T { font-size:1.15rem !important; }
@@ -245,7 +249,7 @@
   }
 </style>
 <nav style="background:#1A1A2E; position:sticky; top:0; z-index:40; border-bottom:1px solid rgba(255,255,255,.06);">
-  <div class="nav-row" style="max-width:72rem; margin:0 auto; padding:0 1rem; height:3.75rem;
+  <div class="nav-row{% if user.is_authenticated %} nav-row--auth{% endif %}" style="max-width:72rem; margin:0 auto; padding:0 1rem; height:3.75rem;
               display:flex; align-items:center; justify-content:{% if user.is_authenticated %}flex-end{% else %}space-between{% endif %};">
     {% if not user.is_authenticated %}{# connecte : la barre du compte porte deja le logo #}
     <a href="/" class="nav-brand" style="display:flex; align-items:center; gap:.4rem; text-decoration:none;">
