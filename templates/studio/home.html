@@ -17,13 +17,23 @@
   {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
 
   {% include "studio/_guide.html" %}
-  <form method="post" action="{% url 'studio:upload' %}" data-studio-submit="Envoi…" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 mb-6">
+  <form method="post" action="{% url 'studio:upload' %}" data-studio-submit="Envoi…" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 mb-6"
+        data-studio-upload data-max-side="{{ max_side }}" data-max-bytes="{{ max_upload_bytes }}" data-max-batch="{{ max_batch }}" data-remaining="{{ remaining|default_if_none:'' }}">
     {% csrf_token %}
     {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
     <label class="block font-semibold text-gray-900 mb-1" for="studio-photos">Ajouter des photos</label>
-    <p class="text-xs text-gray-500 mb-3">Pose le produit sur une surface unie, en lumière du jour. JPEG, PNG ou WebP, 10 Mo max.</p>
+    <p class="text-xs text-gray-500 mb-3">Pose le produit sur une surface unie, en lumière du jour. JPEG, PNG ou WebP. Les grandes photos sont réduites avant l'envoi ; {{ max_upload_mb }} Mo maximum par fichier envoyé.</p>
+    {% if remaining is not None and max_batch > daily_limit %}<p class="text-xs text-gray-500 mb-3">Tu peux importer {{ max_batch }} photos à la fois, mais traiter {{ daily_limit }} par jour.</p>{% endif %}
     <input id="studio-photos" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple class="block w-full text-sm mb-3">
     <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Importer</button>
+    <p class="text-sm text-amber-700 mt-3" data-studio-upload-notice role="status" hidden></p>
+    <div class="mt-3 text-sm" data-studio-upload-progress hidden>
+      <p class="text-gray-900" data-studio-upload-status aria-live="polite"></p>
+      <progress class="w-full mt-2" value="0" max="1" aria-label="Avancement de l'envoi"></progress>
+      <ul class="text-red-600 mt-2 space-y-1" data-studio-upload-errors></ul>
+      <button type="button" class="border px-3 rounded-lg min-h-[44px] mt-2" data-studio-upload-retry hidden>Réessayer les photos en échec</button>
+      <a class="underline text-primary mt-2" data-studio-upload-next hidden>Voir les photos envoyées</a>
+    </div>
   </form>
 
   {% if lots %}

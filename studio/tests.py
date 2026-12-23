@@ -8,13 +8,15 @@ import tempfile
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image, ImageDraw
 
 from accounts.models import SellerProfile
-from studio.models import StudioAsset, StudioCreation, StudioJob, StudioSettings
+from core.validators import MAX_IMAGE_BYTES
+from studio.models import ShopBrandKit, StudioAsset, StudioCreation, StudioJob, StudioSettings
 from studio.providers.base import CutoutError
 from studio.services import images, limits, processing
 
@@ -1057,3 +1059,125 @@ class BatchPhotoSpinnerTests(StudioBase):
         html = self.client.get(reverse("studio:batch_list", args=[token])).content.decode()
         self.assertEqual(html.count("data-studio-photo-spinner"), 2)
         self.assertEqual(html.count("Pas encore traitée"), 1)
+
+
+class SequentialUploadTests(StudioBase):
+    """Envoi photo par photo depuis le navigateur (SPEC_09 §14)."""
+
+    def send(self, batch, key, **data):
+        data.setdefault("photos", _jpeg())
+        return self.client.post(
+            reverse("studio:upload"), {"batch": str(batch), "key": key, **data}, HTTP_X_STUDIO_UPLOAD="1"
+        )
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.client.force_login(self.ua)
+        self.batch = uuid.uuid4()
+
+    def test_photos_sent_one_by_one_share_the_batch(self):
+        r1 = self.send(self.batch, "k1")
+        r2 = self.send(self.batch, "k2")
+        self.assertEqual((r1.status_code, r2.status_code), (200, 200))
+        self.assertEqual(StudioAsset.objects.filter(shop=self.a, batch=self.batch).count(), 2)
+        asset = StudioAsset.objects.get(pk=r1.json()["asset"])
+        self.assertEqual(r1.json()["photo_url"], reverse("studio:photo", args=[asset.pk]))
+        self.assertEqual(r1.json()["batch_url"], reverse("studio:batch", args=[self.batch]))
+
+    def test_retry_after_lost_answer_creates_no_duplicate(self):
+        first = self.send(self.batch, "k1").json()
+        again = self.send(self.batch, "k1").json()
+        self.assertEqual(again["asset"], first["asset"])
+        self.assertEqual(StudioAsset.objects.count(), 1)
+
+    def test_same_key_in_another_shop_is_a_new_photo(self):
+        self.send(self.batch, "k1")
+        self.client.force_login(self.ub)
+        self.send(self.batch, "k1")
+        self.assertEqual(StudioAsset.objects.filter(shop=self.b).count(), 1)
+
+    def test_refused_file_is_400_with_the_reason(self):
+        big = SimpleUploadedFile("big.jpg", _jpeg().read() + b"0" * MAX_IMAGE_BYTES, content_type="image/jpeg")
+        r = self.send(self.batch, "k1", photos=big)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("5 Mo", r.json()["error"])
+        self.assertEqual(StudioAsset.objects.count(), 0)
+
+    def test_batch_cannot_grow_past_the_limit(self):
+        cfg = StudioSettings.get()
+        cfg.max_batch = 2
+        cfg.save()
+        for key in ("k1", "k2"):
+            self.send(self.batch, key)
+        r = self.send(self.batch, "k3")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(StudioAsset.objects.count(), 2)
+
+    def test_single_photo_makes_no_lot(self):
+        r = self.send("", "k1")
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(StudioAsset.objects.get().batch)
+
+    def test_batch_identifier_must_be_a_uuid(self):
+        self.assertEqual(self.send("nope", "k1").status_code, 400)
+        self.assertEqual(StudioAsset.objects.count(), 0)
+
+    def test_fifty_photos_pass(self):
+        codes = {self.send(self.batch, f"k{i}").status_code for i in range(50)}
+        self.assertEqual(codes, {200})
+        self.assertEqual(StudioAsset.objects.filter(batch=self.batch).count(), 50)
+
+
+class UploadScreenTests(StudioBase):
+    def test_screen_announces_the_validator_limit(self):
+        self.client.force_login(self.ua)
+        html = self.client.get(reverse("studio:home")).content.decode()
+        self.assertIn("5 Mo", html)
+        self.assertNotIn("10 Mo", html)
+        self.assertIn("data-studio-upload", html)
+        self.assertIn(f'data-max-bytes="{MAX_IMAGE_BYTES}"', html)
+        self.assertIn('data-remaining="30"', html)
+        self.assertIn('data-max-batch="50"', html)
+
+    def _lot(self, count):
+        token = uuid.uuid4()
+        for _ in range(count):
+            StudioAsset.objects.filter(pk=self.asset(self.a).pk).update(batch=token)
+        cfg = StudioSettings.get()
+        cfg.daily_limit_per_shop = 2
+        cfg.save()
+        return reverse("studio:batch", args=[token])
+
+    def test_batch_page_warns_when_the_lot_exceeds_the_quota(self):
+        url = self._lot(3)
+        self.client.force_login(self.ua)
+        self.assertContains(self.client.get(url), "data-studio-quota-warning")
+
+    def test_no_quota_warning_within_quota_or_for_staff(self):
+        url = self._lot(2)
+        self.client.force_login(self.ua)
+        self.assertNotContains(self.client.get(url), "data-studio-quota-warning")
+        StudioSettings.objects.update(daily_limit_per_shop=1)
+        self.client.force_login(self.staff)
+        self.assertNotContains(self.client.get(url, {"shop": self.a.pk}), "data-studio-quota-warning")
+
+
+class BrandPreselectionTests(StudioBase):
+    def setUp(self):
+        super().setUp()
+        ShopBrandKit.objects.create(shop=self.a, primary_color="#AA00BB", default_background="brand")
+        self.client.force_login(self.ua)
+
+    def assertPreselected(self, url):
+        html = self.client.get(url).content.decode()
+        self.assertIn('<option value="brand" selected>', html)
+        self.assertIn('name="color" value="#AA00BB"', html)
+
+    def test_photo_page(self):
+        self.assertPreselected(reverse("studio:photo", args=[self.asset(self.a).pk]))
+
+    def test_batch_page(self):
+        token = uuid.uuid4()
+        StudioAsset.objects.filter(pk=self.asset(self.a).pk).update(batch=token)
+        self.assertPreselected(reverse("studio:batch", args=[token]))

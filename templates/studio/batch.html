@@ -12,10 +12,10 @@
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="shadow" checked> Ombre douce</label>
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enhance"> Améliorer</label>
     <div class="flex flex-wrap gap-3 text-sm">
-      <label>Fond <select name="background" class="border rounded-lg p-1.5"><option value="white">Blanc</option><option value="color">Couleur</option><option value="brand">Couleur de la boutique</option></select></label>
-      <label>Couleur <input type="color" name="color" value="#FFFFFF" class="h-8 w-10"></label>
+      {% include "studio/_background_fields.html" %}
       <label>Format <select name="fmt" class="border rounded-lg p-1.5"><option value="1:1">Carré 1:1</option><option value="4:5">Portrait 4:5</option><option value="9:16">Story 9:16</option></select></label>
     </div>
+    {% if remaining is not None and to_process > remaining %}<p class="text-sm text-amber-700" role="status" data-studio-quota-warning>{{ to_process }} photos à traiter, mais il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui : « Traiter tout le lot » sera refusé. Traite les photos une par une, ou reviens demain.</p>{% endif %}
     <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Traiter tout le lot</button>
   </form>
   <div id="batch-wrap" aria-live="polite">{% include "studio/_batch_list.html" %}</div>

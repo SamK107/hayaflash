@@ -9,26 +9,29 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 import uuid
 from datetime import timedelta
 
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.html import strip_tags
 from django.views.decorators.http import require_POST, require_safe
 
 from accounts.models import SellerProfile
-from core.validators import validate_file_field
+from core.validators import MAX_IMAGE_BYTES, validate_file_field
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.utils import timezone
 
 from .forms import BrandKitForm, PosterForm, ProcessForm
 from .models import ShopBrandKit, StudioAsset, StudioCreation, StudioJob, StudioSettings
-from .services import access, apply, dispatch, limits, lots, naming, posters, processing, stats
+from .services import access, apply, dispatch, images, limits, lots, naming, posters, processing, stats
 
 CONTENT_TYPES = {".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+MAX_UPLOAD_MB = MAX_IMAGE_BYTES // (1024 * 1024)  # la limite affichee est celle du validateur
+UPLOAD_KEY_TTL = 3600  # un reessai dans l'heure ne cree pas de doublon
 
 
 def studio_view(view):
@@ -78,13 +81,69 @@ def pick(request):
 def home(request):
     shop = request.studio_shop
     assets = StudioAsset.objects.filter(shop=shop).prefetch_related("creations")[:60]
-    return render(request, "studio/home.html", _ctx(request, assets=assets, lots=lots.recent_lots(shop)))
+    cfg = StudioSettings.get()
+    return render(request, "studio/home.html", _ctx(
+        request, assets=assets, lots=lots.recent_lots(shop), max_batch=cfg.max_batch,
+        daily_limit=cfg.daily_limit_per_shop, max_upload_mb=MAX_UPLOAD_MB,
+        max_upload_bytes=MAX_IMAGE_BYTES, max_side=images.MAX_WORK_SIDE,
+    ))
+
+
+def _save_upload(request, f, batch) -> StudioAsset:
+    """Valide puis enregistre une photo importee ; `ValidationError` si le fichier est refuse."""
+    from PIL import Image
+
+    asset = StudioAsset(
+        shop=request.studio_shop, batch=batch, original=f, original_name=_clean_name(f.name),
+        uploaded_by=request.user,
+    )
+    validate_file_field(asset, "original")
+    f.seek(0)
+    with Image.open(f) as im:
+        asset.width, asset.height = im.size
+    f.seek(0)
+    asset.save()
+    return asset
+
+
+def _upload_one(request):
+    """Envoi photo par photo (static/js/hf-studio-upload.js) : reponse JSON, reessai sans doublon."""
+    shop = request.studio_shop
+
+    def refused(message):
+        return JsonResponse({"error": message}, status=400)
+
+    raw_batch = request.POST.get("batch", "")
+    try:
+        batch = uuid.UUID(raw_batch) if raw_batch else None
+    except ValueError:
+        return refused("Lot invalide. Recharge la page.")
+    key, f = request.POST.get("key", "")[:64], request.FILES.get("photos")
+    if not key or f is None:
+        return refused("Aucune photo reçue.")
+    cache_key = f"studio:upload:{shop.pk}:{batch}:{key}"
+    asset = StudioAsset.objects.filter(shop=shop, pk=cache.get(cache_key) or 0).first()
+    if asset is None:
+        max_batch = StudioSettings.get().max_batch
+        if batch and StudioAsset.objects.filter(shop=shop, batch=batch).count() >= max_batch:
+            return refused(f"Maximum {max_batch} photos à la fois.")
+        try:
+            asset = _save_upload(request, f, batch)
+        except ValidationError as exc:
+            return refused(" ".join(exc.messages))
+        cache.set(cache_key, asset.pk, UPLOAD_KEY_TTL)
+    return JsonResponse({
+        "asset": asset.pk,
+        "photo_url": _url("studio:photo", request, asset.pk),
+        "batch_url": _url("studio:batch", request, str(batch)) if batch else "",
+    })
 
 
 @studio_view
 @require_POST
 def upload(request):
-    shop = request.studio_shop
+    if request.headers.get("X-Studio-Upload"):
+        return _upload_one(request)
     files = request.FILES.getlist("photos")
     cfg = StudioSettings.get()
     if not files:
@@ -96,24 +155,14 @@ def upload(request):
     created, rejected = [], 0
     batch = uuid.uuid4() if len(files) > 1 else None
     for f in files:
-        asset = StudioAsset(shop=shop, batch=batch, original=f, original_name=_clean_name(f.name), uploaded_by=request.user)
         try:
-            validate_file_field(asset, "original")
-            from PIL import Image
-
-            f.seek(0)
-            with Image.open(f) as im:
-                asset.width, asset.height = im.size
-            f.seek(0)
+            created.append(_save_upload(request, f, batch))
         except ValidationError:
             rejected += 1
-            continue
-        asset.save()
-        created.append(asset)
     if created:
         messages.success(request, f"{len(created)} photo{'s' if len(created) > 1 else ''} ajoutée{'s' if len(created) > 1 else ''}.")
     if rejected:
-        messages.error(request, f"{rejected} fichier{'s' if rejected > 1 else ''} refusé{'s' if rejected > 1 else ''} (JPEG, PNG ou WebP, 10 Mo max).")
+        messages.error(request, f"{rejected} fichier{'s' if rejected > 1 else ''} refusé{'s' if rejected > 1 else ''} (JPEG, PNG ou WebP, {MAX_UPLOAD_MB} Mo max).")
     if len(created) == 1:
         return redirect(_url("studio:photo", request, created[0].pk))
     if len(created) > 1:
@@ -356,8 +405,13 @@ def _batch_assets(request, token):
 @studio_view
 def batch(request, token):
     token, assets = _batch_assets(request, token)
+    to_process = sum(
+        1 for a in assets
+        if not a.creations.all() and not any(j.status in ("pending", "processing") for j in a.jobs.all())
+    )
     return render(request, "studio/batch.html", _ctx(
-        request, token=token, assets=assets, form=ProcessForm(initial=processing.default_params(request.studio_shop)),
+        request, token=token, assets=assets, to_process=to_process,
+        form=ProcessForm(initial=processing.default_params(request.studio_shop)),
         products=apply.shop_products(request.studio_shop), waiting=_waiting(assets),
         progress=_progress(assets), slow=_is_slow(j for a in assets for j in a.jobs.all()),
     ))

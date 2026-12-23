@@ -18,11 +18,7 @@
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="shadow" checked> Ombre douce</label>
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enhance"> Améliorer (lumière, contraste, netteté)</label>
     <div class="flex flex-wrap gap-3 items-center text-sm">
-      <label>Fond
-        <select name="background" class="border rounded-lg p-1.5">
-          <option value="white">Blanc</option><option value="color">Couleur</option><option value="brand">Couleur de la boutique</option>
-        </select></label>
-      <label>Couleur <input type="color" name="color" value="#FFFFFF" class="h-8 w-10"></label>
+      {% include "studio/_background_fields.html" %}
       <label>Format
         <select name="fmt" class="border rounded-lg p-1.5">
           <option value="1:1">Carré 1:1</option><option value="4:5">Portrait 4:5</option><option value="9:16">Story 9:16</option>

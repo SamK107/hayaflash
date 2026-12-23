@@ -64,7 +64,7 @@ Licences : `rembg` MIT ; `onnxruntime` MIT ; modèles U²-Net / IS-Net : Apache-
 - `StudioCreation` : `shop`, `asset`, `job` (null), `kind` (`cutout`), `image` (WebP), `fmt` (1:1/4:5/9:16), `product`
   (FK, null), `applied_media` (FK ProductMedia, null), `keep_until`, `created_at`.
 - `ShopBrandKit` : `shop` (OneToOne), `primary_color`, `logo`, `font` (poppins/inter/montserrat), `default_background`.
-- `StudioSettings` (singleton admin) : `daily_limit_per_shop` (30), `max_batch` (50), `max_upload_mb` (10).
+- `StudioSettings` (singleton admin) : `daily_limit_per_shop` (30), `max_batch` (50). (Pas de `max_upload_mb` : la limite est celle du validateur, § 14.)
 - Aucune modification de `products/`, `orders/`, `payments/`. Les créations sont rattachées aux produits par FK depuis
   `studio` seulement (aucune colonne ajoutée ailleurs).
 
@@ -83,7 +83,7 @@ Licences : `rembg` MIT ; `onnxruntime` MIT ; modèles U²-Net / IS-Net : Apache-
 
 ## 7. Limites, sécurité, conservation
 
-- 10 Mo / fichier (validateurs existants), lot ≤ 50, quota 30 traitements / boutique / jour (réglable, **staff exempté**).
+- 5 Mo / fichier **envoyé** (validateur partagé `IMAGE_VALIDATORS` ; réduction dans le navigateur, § 14), lot ≤ 50, quota 30 traitements / boutique / jour (réglable, **staff exempté**).
 - Types MIME vérifiés par Pillow (`validate_image_content`), noms aléatoires, aucune URL `/media/` publique : tout passe par
   `studio:file` (contrôle d'accès par boutique, `X-Accel-Redirect` en staging/prod, `Cache-Control: private, no-store`).
 - Isolation : toute requête filtre par `shop` ; une vendeuse ne voit jamais une autre boutique ; staff via `?shop=<id>`.
@@ -163,3 +163,24 @@ en test Django (`FlowTest`).
 - **Avertissement de détourage douteux** : champ `StudioCreation.quality_warning` (migration `studio.0003`, additive, `db_default`), affiché sur
   le résultat, la page de la création et le mode lot. Ne bloque rien. Réglage et limites : `HAYASTUDIO_MESURES.md`.
 - **Organisation** : fusion dans la branche d'intégration `integration/spec06-fil` après la recette de SPEC_06, pilotée depuis une autre conversation.
+
+## 14. Import fiable (14/12/2026)
+
+Constat : l'écran annonçait 10 Mo, le validateur refusait au-delà de 5 Mo, et Nginx limite **toute la requête** à 10 Mo :
+un lot de photos de téléphone envoyé en une fois échouait.
+
+- **Réduction dans le navigateur** : une photo de plus de 2 000 px (côté long) ou de plus de 5 Mo est réduite à
+  2 000 px et réencodée en JPEG (qualité 0,92), orientation EXIF appliquée, transparence aplatie sur blanc. Une photo
+  déjà dans les limites part telle quelle. **Conséquence** : pour une photo réduite, l'« original » conservé (§ 2) est
+  la version réduite, pas le fichier du téléphone.
+- **Envoi une photo par requête**, avec progression. Échec passager (réseau, 5xx, 429) : un nouvel essai automatique, puis
+  bouton « Réessayer les photos en échec ». Fichier refusé par le serveur (400) : affiché, non réessayé.
+- Le navigateur envoie un identifiant de lot (`batch`) et une clé par photo (`key`) : un réessai après une réponse perdue
+  ne crée pas de doublon (clé gardée 1 h en cache, sans migration). Un lot reste limité à `max_batch`.
+- Sans JavaScript, l'ancien formulaire reste (limite Nginx de 10 Mo par envoi).
+- **Limite affichée** : 5 Mo, lue depuis le validateur (une seule source).
+- **Quota et lot** : le quota (30 traitements par jour) est plus petit que le lot (50). La règle ne change pas (« Traiter
+  tout le lot » est refusé en entier s'il dépasse le reste du jour) ; l'écran d'import et la page du lot l'annoncent.
+  L'équipe n'a pas de quota.
+- **Charte** : la page d'une photo et la page d'un lot présélectionnent le fond et la couleur de la boutique.
+
