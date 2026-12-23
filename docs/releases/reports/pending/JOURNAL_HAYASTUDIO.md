@@ -20,3 +20,14 @@ produire et lire ces noms (séparateur, liste des vues, forme du nom de produit)
 
 Pas de correction en V1 (le modèle garde tout le premier plan). Conseil ajouté dans Studio :
 « Pour un détourage propre, photographie le produit seul. »
+
+## 14/12/2026 — import fiable
+
+- Réduction à 2 000 px dans le navigateur, envoi une photo par requête avec reprise (SPEC_09 §14).
+- Limite affichée alignée sur le validateur (5 Mo) ; écart lot (50) / quota (30) annoncé.
+- Charte présélectionnée sur la page photo et la page lot.
+- Essai navigateur local (base jetable) : lot de 50 avec 1 fichier illisible, 1 coupure et 1 réponse
+  perdue : 49 photos, aucun doublon, photo EXIF orientation 6 enregistrée droite.
+- Non essayé : vrai téléphone, réseau mobile. Le script navigateur n'a pas de test automatique.
+- **Reste à faire avant d'activer HayaStudio** (`STUDIO_ENABLED` reste à `false`) : essai sur un vrai
+  téléphone, en réseau mobile (lot de photos, coupure puis reprise).

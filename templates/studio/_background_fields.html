@@ -1,0 +1,5 @@
+<label>Fond
+  <select name="background" class="border rounded-lg p-1.5">
+    {% for value, label in form.fields.background.choices %}<option value="{{ value }}"{% if value == form.initial.background %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+<label>Couleur <input type="color" name="color" value="{{ form.initial.color }}" class="h-8 w-10"></label>
