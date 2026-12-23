@@ -139,7 +139,7 @@ class UploadTests(StudioBase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(StudioAsset.objects.filter(shop=self.a).count(), 2)
         a = StudioAsset.objects.filter(shop=self.a).first()
-        self.assertNotIn("a.jpg", a.original.name)  # nom aleatoire
+        self.assertRegex(a.original.name, r"/[0-9a-f]{32}\.jpg$")  # nom aleatoire, pas le nom envoye
         self.assertEqual((a.width, a.height), (400, 300))
 
     def test_fake_image_rejected(self):
