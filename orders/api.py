@@ -15,6 +15,7 @@ from delivery.services.delivery import delivery_public_snapshot
 from orders.models import Order
 from orders.services.client_confirmation import confirmation_enabled
 from orders.services.client_order import OrderRateLimited, submit_public_order_api
+from orders.services.unhonored import phone_key
 from analytics.services.public_pages import build_referral_loop_context
 
 
@@ -28,7 +29,16 @@ def _validation_response(exc: ValidationError) -> tuple[dict, int]:
     return detail, status.HTTP_400_BAD_REQUEST
 
 
-def _order_response_body(*, order: Order, referral: dict, created_new: bool) -> dict:
+def _may_see_order(order: Order, body: dict, created_new: bool) -> bool:
+    """F-226 : sur un rejeu, l'adresse et le lien de confirmation ne sont rendus
+    qu'a qui redonne le numero de la commande (le `client_request_id` seul ne suffit pas)."""
+    if created_new:
+        return True
+    key = phone_key(str(body.get("phone") or ""))
+    return bool(key) and key == phone_key(order.customer_phone)
+
+
+def _order_response_body(*, order: Order, referral: dict, created_new: bool, private: bool) -> dict:
     body: dict = {
         "id": order.pk,
         "status": order.status,
@@ -36,9 +46,9 @@ def _order_response_body(*, order: Order, referral: dict, created_new: bool) -> 
         "total_amount": str(order.total_amount),
         "referral": referral,
     }
-    if hasattr(order, "delivery"):
+    if private and hasattr(order, "delivery"):
         body["delivery"] = delivery_public_snapshot(order.delivery)
-    elif order.pk:
+    elif private and order.pk:
         from delivery.models import Delivery
 
         delivery = Delivery.objects.filter(order_id=order.pk).first()
@@ -86,13 +96,15 @@ def api_v1_orders_create(request) -> Response:
         else {"available": False}
     )
 
+    private = _may_see_order(order, body, created_new)
     response_body = _order_response_body(
         order=order,
         referral=referral,
         created_new=created_new,
+        private=private,
     )
     # SPEC_06 : lien de confirmation, seulement quand la fonction est active.
-    if confirmation_enabled() and order.client_confirmation_token:
+    if private and confirmation_enabled() and order.client_confirmation_token:
         response_body["confirmation_url"] = request.build_absolute_uri(
             reverse("order_confirmation", args=[order.client_confirmation_token])
         )

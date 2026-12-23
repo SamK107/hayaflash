@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -91,15 +91,6 @@ class IdempotenceApiTests(LiveFlashSaleProductFixture):
         assert second.json()["already_exists"] is True
         assert Order.objects.filter(client_request_id="idem-1").count() == 1
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "FINDING : orders/api.py:29-47 renvoie l'adresse de livraison de la "
-            "commande existante à tout appelant anonyme qui connaît son "
-            "client_request_id (aucun contrôle de propriété). Passe en échec "
-            "(XPASS strict) dès que la fuite est corrigée : retirer alors ce marqueur."
-        ),
-    )
     def test_rejeu_anonyme_ne_divulgue_pas_la_livraison_de_la_commande_existante(self):
         client = APIClient()
         client.post("/api/v1/orders/", _payload(self, "idem-leak"), format="json")
@@ -114,3 +105,19 @@ class IdempotenceApiTests(LiveFlashSaleProductFixture):
         # La première commande a l'adresse « Quartier du fleuve » (valeur par défaut).
         assert "Quartier du fleuve" not in response.content.decode()
         assert "address_text" not in response.json().get("delivery", {})
+        assert "confirmation_url" not in response.json()
+
+    @override_settings(CLIENT_CONFIRMATION_ENABLED=True)
+    def test_rejeu_par_la_meme_cliente_rend_livraison_et_lien(self):
+        """Réseau coupé avant la réponse : la cliente renvoie la même commande."""
+        client = APIClient()
+        client.post("/api/v1/orders/", _payload(self, "idem-same"), format="json")
+        rejeu = client.post(
+            "/api/v1/orders/", _payload(self, "idem-same", phone="70 03 00 01"), format="json"
+        ).json()
+        assert rejeu["delivery"]["address_text"] == "Quartier du fleuve, Bamako"
+        assert "/c/" in rejeu["confirmation_url"]
+        intrus = client.post(
+            "/api/v1/orders/", _payload(self, "idem-same", phone="+22370030999"), format="json"
+        ).json()
+        assert "confirmation_url" not in intrus and "delivery" not in intrus
