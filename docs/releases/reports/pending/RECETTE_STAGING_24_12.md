@@ -10,7 +10,8 @@
 | Installation de l'application (HTTPS) | réussi | icône et écran d'ouverture sur Android |
 | Fermeture automatique | réussi | `auto_close_live_sales : 1 vente(s) fermees`, 12:45:39 |
 | Message vocal d'adresse et position GPS | réussi | commande 1866, vente 116 : vocal de 11 s écouté côté boutique, carte ouverte ; précision annoncée ~2000 m (F-234) |
-| Inscription « être alertée » et réservation côté boutique | réussi | réservation reçue à 13:28 ; envoi du message non testé (aucune vente programmée) |
+| Inscription « être alertée » et réservation côté boutique | réussi | réservation reçue à 13:28 |
+| « Prévenir » : message WhatsApp prérempli envoyé et reçu | réussi | vente « TEST GPS PLUS », 14:14 ; « Marquer comme prévenu » non testé |
 | Partage de l'image, réseau mobile, numéro de paiement | **non testés** | |
 
-Constats : F-229 à F-234 ; récidive de F-169 (vhost) corrigée.
+Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
