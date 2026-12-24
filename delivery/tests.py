@@ -285,3 +285,35 @@ class NoSellerProfileDeliveryTests(NoSellerProfileMixin, TestCase):
         self.assert_no_profile_redirects(reverse("orders:seller_deliveries_dashboard"))
         self.assert_forbidden_not_500(reverse("orders:seller_deliveries_summary"))
         self.assert_forbidden_not_500(reverse("orders:seller_deliveries_list"))
+
+
+class ApproximatePositionTests(DeliveryTestFixture):
+    """Une position GPS imprecise est signalee a la boutique (F-234)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        from django.core.cache import cache
+
+        cache.clear()
+        resp = self.api.post("/api/v1/orders/", self._order_body(), format="json")
+        self.assertEqual(resp.status_code, 201)
+        self.client.force_login(self.seller_user)
+
+    def _page(self, accuracy, coords=(12.59, -7.92)) -> str:
+        Delivery.objects.update(latitude=coords[0], longitude=coords[1], geo_accuracy=accuracy)
+        page = self.client.get(
+            f"/orders/seller/deliveries/partials/list/?flash_sale_id={self.sale.pk}"
+        ).content.decode()
+        self.assertIn("Client X", page)
+        return page
+
+    def test_kilometre_accuracy_is_announced(self) -> None:
+        self.assertIn("Position approximative (à environ 2 km près)", self._page(2000))
+
+    def test_metre_accuracy_is_announced(self) -> None:
+        self.assertIn("à environ 350 m près", self._page(347))
+
+    def test_precise_or_unknown_position_has_no_warning(self) -> None:
+        for accuracy in (25, 100, None):
+            with self.subTest(accuracy=accuracy):
+                self.assertNotIn("Position approximative", self._page(accuracy))

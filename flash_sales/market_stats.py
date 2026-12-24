@@ -32,6 +32,7 @@ MARKET_MIN_ORDERS_HOUR = 3      # commandes de la derniere heure
 MARKET_MIN_SHOPS = 2            # boutiques distinctes derriere un indicateur
 MARKET_MIN_SHOPS_PER_CATEGORY = MARKET_MIN_SHOPS  # idem pour citer une categorie
 MARKET_MIN_DELIVERIES = 3       # livraisons en cours
+MARKET_TRANSIT_MAX_HOURS = 48   # au-dela, une livraison « en cours » est oubliee
 MARKET_MIN_ORDERS_DAY = 5       # commandes du jour pour tracer la sparkline
 MARKET_TOP_CATEGORIES = 3
 
@@ -123,7 +124,10 @@ def compute_market_stats(now=None) -> dict[str, Any]:
 
     # 4. Livraisons en cours (statut Delivery.IN_TRANSIT ; pas de champ ville).
     transit = (
-        Delivery.objects.filter(status=Delivery.Status.IN_TRANSIT)
+        Delivery.objects.filter(
+            status=Delivery.Status.IN_TRANSIT,
+            updated_at__gte=now - timedelta(hours=MARKET_TRANSIT_MAX_HOURS),
+        )
         .filter(marche_shop_q("order__flash_sale__owner"))
         .exclude(order__status=OrderStatus.CANCELLED)
         .aggregate(n=Count("id"), shops=Count("order__flash_sale__owner", distinct=True))

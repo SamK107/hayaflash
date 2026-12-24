@@ -47,6 +47,11 @@
 
   <!-- Navigation GPS -->
   {% if row.maps_url %}
+  {% with precision=delivery.get_position_warning %}{% if precision %}
+  <p class="text-sm font-semibold text-amber-800 bg-amber-50 rounded-xl px-3 py-2.5">
+    Position approximative (à environ {{ precision }} près) : appelez le client avant de partir.
+  </p>
+  {% endif %}{% endwith %}
   <div class="flex gap-2">
     <a
       href="{{ row.maps_url }}"

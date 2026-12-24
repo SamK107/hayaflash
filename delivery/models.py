@@ -9,6 +9,10 @@ from core.uploads import RandomUploadPath
 from core.validators import AUDIO_VALIDATORS
 
 
+# Au-dela, la position vient du reseau et non du GPS : on la dit approximative.
+APPROXIMATE_GEO_METERS = 100
+
+
 class Delivery(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "En attente"
@@ -91,6 +95,15 @@ class Delivery(models.Model):
 
     def __str__(self) -> str:
         return f"Delivery {self.pk} — order={self.order_id}"
+
+    def get_position_warning(self) -> str | None:
+        """Precision a annoncer quand le point GPS est trop large pour s'y fier."""
+        meters = self.geo_accuracy
+        if self.get_maps_url() is None or meters is None or meters <= APPROXIMATE_GEO_METERS:
+            return None
+        if meters >= 1000:
+            return f"{round(meters / 1000)} km"
+        return f"{int(round(meters, -1))} m"
 
     def get_maps_url(self) -> str | None:
         if self.latitude is not None and self.longitude is not None:
