@@ -10,6 +10,7 @@ from django.http import HttpRequest
 from django.templatetags.static import static
 
 from analytics.services.share_links import absolute_url
+from core.services.thumbnails import get_share_image_url
 
 
 def build_seller_seo(request: HttpRequest, context: dict[str, Any]) -> dict[str, Any]:
@@ -38,12 +39,18 @@ def build_seller_seo(request: HttpRequest, context: dict[str, Any]) -> dict[str,
 
 
 def _sale_image_url(sale, products) -> str:
-    """Image du lien partage : affiche de la vente, sinon photo principale d'un produit."""
-    if sale.cover_image:
-        return sale.cover_image.url
+    """Image du lien partage : affiche de la vente, sinon photo principale d'un produit.
+
+    Toujours une copie legere (WhatsApp ignore les images lourdes).
+    """
+    url = get_share_image_url(sale.cover_image)
+    if url:
+        return url
     for product in products:
         if product.primary_image:
-            return product.primary_image.file.url
+            url = get_share_image_url(product.primary_image.file)
+            if url:
+                return url
     return static("img/og-default.png")
 
 

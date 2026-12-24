@@ -27,6 +27,10 @@ THUMB_MAIN = 480
 THUMB_LARGE = 960  # plein ecran de telephone (srcset)
 THUMB_SIZES = (THUMB_SMALL, THUMB_MAIN, THUMB_LARGE)
 WEBP_QUALITY = 78
+# Apercu d'un lien partage (og:image) : JPEG, lu par WhatsApp seulement s'il est leger.
+SHARE_SIZE = 1200
+SHARE_MAX_BYTES = 300_000
+SHARE_QUALITIES = (80, 65, 50)
 _OK_TTL = 86400
 _FAIL_TTL = 300
 
@@ -77,6 +81,41 @@ def get_thumbnail(field_file, size: int) -> dict | None:
     return info
 
 
+def share_name(name: str) -> str:
+    directory, base = posixpath.split(name.replace("\\", "/"))
+    return posixpath.join(directory, "thumbs", "share", f"{posixpath.splitext(base)[0]}.jpg")
+
+
+def _generate_share(field_file, target: str) -> None:
+    from PIL import Image, ImageOps
+
+    with field_file.storage.open(field_file.name, "rb") as fh:
+        img = ImageOps.exif_transpose(Image.open(fh)).convert("RGBA")
+    img.thumbnail((SHARE_SIZE, SHARE_SIZE), Image.LANCZOS)
+    flat = Image.new("RGB", img.size, "white")  # le JPEG n'a pas de transparence
+    flat.paste(img, mask=img.getchannel("A"))
+    for quality in SHARE_QUALITIES:
+        buf = io.BytesIO()
+        flat.save(buf, "JPEG", quality=quality, optimize=True)
+        if buf.tell() <= SHARE_MAX_BYTES:
+            break
+    field_file.storage.save(target, ContentFile(buf.getvalue()))
+
+
+def get_share_image_url(field_file) -> str | None:
+    """URL d'une copie JPEG legere pour l'apercu d'un lien, ou None."""
+    if not field_file or not field_file.name:
+        return None
+    target = share_name(field_file.name)
+    try:
+        if not field_file.storage.exists(target):
+            _generate_share(field_file, target)
+        return field_file.storage.url(target)
+    except Exception:  # noqa: BLE001 - best-effort, jamais bloquant
+        logger.warning("share image failed name=%s", field_file.name, exc_info=True)
+        return None
+
+
 def delete_thumbnails(field_file) -> None:
     """Supprime les miniatures d'un fichier (avant la suppression de l'original)."""
     if not field_file or not field_file.name:
@@ -87,3 +126,7 @@ def delete_thumbnails(field_file) -> None:
         except Exception:  # noqa: BLE001
             logger.warning("thumbnail delete failed name=%s", field_file.name, exc_info=True)
         cache.delete(_cache_key(field_file.name, size))
+    try:
+        field_file.storage.delete(share_name(field_file.name))
+    except Exception:  # noqa: BLE001
+        logger.warning("thumbnail delete failed name=%s", field_file.name, exc_info=True)
