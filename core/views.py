@@ -16,6 +16,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.models import SellerProfile, SignupOrigin
 from accounts.services.payment_number import set_payment_phone
+from distrib.services.phones import display_phone
 from accounts.services.signup import record_signup, schedule_team_alert, signup_summary
 from accounts.services.users import get_user_by_phone
 from core.legal import (
@@ -433,6 +434,10 @@ def seller_home_view(request):
             "payment_phone_banner": confirmation_enabled()
             and not seller.is_house_shop
             and not seller.payment_phone,
+            # F-191 : une fois saisi, le numero reste visible avec « Modifier ».
+            "payment_phone_current": display_phone(seller.payment_phone)
+            if confirmation_enabled() and not seller.is_house_shop and seller.payment_phone
+            else "",
             "seller_initials": _initials(request.user.display_name),
             "seller_first_name": (request.user.display_name or "").split(" ")[0],
         },

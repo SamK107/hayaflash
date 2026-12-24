@@ -81,3 +81,29 @@ CMD ["sh", "-c", "gunicorn config.wsgi:application \
   --logger-class config.gunicorn_logging.MaskedLogger \
   --access-logfile - \
   --error-logfile -"]
+
+
+# ── Stage 3 : studio (HayaStudio, SPEC_09) ─────────────────────────────────────
+# Image du seul worker `worker-studio` : rembg + onnxruntime CPU, modele telecharge
+# au BUILD (U2NET_HOME) pour ne rien telecharger au demarrage. L'image `runtime` (web)
+# n'est pas modifiee. Build : docker build --target studio -t hayaflash-studio .
+FROM runtime AS studio
+USER root
+ENV U2NET_HOME=/models
+# Modele telecharge au build : u2netp | silueta | isnet-general-use. Pour en changer a
+# l'execution, il doit avoir ete telecharge au build (--build-arg STUDIO_REMBG_MODEL=...).
+ARG STUDIO_REMBG_MODEL=silueta
+ENV STUDIO_REMBG_MODEL=${STUDIO_REMBG_MODEL}
+COPY requirements-studio.txt /tmp/requirements-studio.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-studio.txt && \
+    mkdir -p /models && \
+    python -c "import os; from rembg import new_session; new_session(os.environ['STUDIO_REMBG_MODEL'])" && \
+    chown -R hayaflash:hayaflash /models
+USER hayaflash
+
+
+# ── Stage 4 : site (etage par defaut, F-203) ───────────────────────────────────
+# Doit rester le DERNIER : un `docker build` sans `--target` construit le dernier etage.
+# Le script de deploiement deja present sur le serveur est celui qui construit la
+# version suivante : sans cet etage, il produirait l'image studio pour le site.
+FROM runtime AS site

@@ -13,6 +13,7 @@ from core.services.rate_limit import LOGIN_RATE_LIMIT_MESSAGE, REGISTER_RATE_LIM
 
 from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
 from .services.auth import login_user, register_user
+from .services.sessions import close_other_sessions
 
 
 class RegisterView(APIView):
@@ -150,6 +151,11 @@ def seller_settings(request):
     if request.method == "POST":
         action = request.POST.get("action")
 
+        if action == "logout_others":
+            close_other_sessions(request.user, request.session.session_key)
+            messages.success(request, "Tous les autres appareils ont été déconnectés.")
+            return redirect("seller_settings")
+
         if action == "change_password" and profile.is_house_shop:  # SPEC_06 R-M4
             messages.error(request, "Le mot de passe de cette boutique est géré par l'équipe HayaFlash.")
             return redirect("seller_settings")
@@ -159,6 +165,7 @@ def seller_settings(request):
             if form.is_valid():
                 form.save()
                 update_session_auth_hash(request, request.user)
+                close_other_sessions(request.user, request.session.session_key)
                 messages.success(request, "Mot de passe modifié avec succès.")
                 return redirect("seller_settings")
             return render(

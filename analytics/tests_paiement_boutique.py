@@ -82,6 +82,13 @@ class DrawerConfirmationBlockTests(TestCase):
         cache.clear()
         return self.client.get(f"/f/{self.sale.public_slug}/").content.decode()
 
+    def test_order_sent_message_uses_tu_with_accents(self):
+        # F-205
+        html = self._page()
+        self.assertIn("Tu seras contacté au", html)
+        self.assertIn("La boutique t'appellera pour confirmer la livraison.", html)
+        self.assertNotIn("Vous serez contact", html)
+
     @override_settings(CLIENT_CONFIRMATION_ENABLED=False)
     def test_absent_when_flag_off(self):
         self.assertNotIn("drawer-confirmation", self._page())
@@ -90,6 +97,6 @@ class DrawerConfirmationBlockTests(TestCase):
     def test_present_when_flag_on_without_inline_script_or_csrf(self):
         html = self._page()
         self.assertIn("drawer-confirmation", html)
-        self.assertIn("Oui, je confirme ma commande", html)
+        self.assertIn("Voir et confirmer ma commande", html)
         # page servie en cache : aucun jeton CSRF dans son HTML
         self.assertNotIn("csrfmiddlewaretoken", html)

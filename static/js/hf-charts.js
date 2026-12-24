@@ -6,7 +6,7 @@
  *         data-hf-chart-x="day"               cle des libelles (axe X)
  *         data-hf-chart-y="revenue"           cle des valeurs (defaut : revenue)
  *         data-hf-chart-label="CA (FCFA)"     legende du jeu de donnees
- *         data-hf-chart-color="#E63946">      couleur
+ *         data-hf-chart-color="#RRGGBB">      couleur (defaut : --hf-rouge)
  *
  * Ex-scripts inline de flash_sales/analytics_dashboard.html et
  * core/platform_admin.html (CSP, GOVERNANCE_SECURITE.md categorie 4).
@@ -20,14 +20,15 @@ document.addEventListener('DOMContentLoaded', function () {
     var type = canvas.dataset.hfChart;
     var xKey = canvas.dataset.hfChartX;
     var yKey = canvas.dataset.hfChartY || 'revenue';
-    var color = canvas.dataset.hfChartColor || '#E63946';
+    var color = canvas.dataset.hfChartColor ||
+      getComputedStyle(document.documentElement).getPropertyValue('--hf-rouge').trim();
     var dataset = {
       label: canvas.dataset.hfChartLabel || '',
       data: rows.map(function (d) { return d[yKey]; }),
     };
     if (type === 'line') {
       dataset.borderColor = color;
-      dataset.backgroundColor = 'rgba(230,57,70,0.08)';
+      dataset.backgroundColor = color + '14'; // 8 % d'opacite
       dataset.fill = true;
       dataset.tension = 0.3;
       dataset.pointRadius = 3;

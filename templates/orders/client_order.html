@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load hf_images %}
 {% block title %}Commander — {{ flash_sale_title }}{% endblock %}
 
 {% block extra_head %}
@@ -31,10 +32,12 @@
 
     <!-- Hero produit -->
     {% if product %}
+    <span hidden data-hf-order-cta="{{ cta_state }}" data-end="{{ flash_sale.end_time.isoformat }}"
+          data-label='Commander · {{ product.price|floatformat:"0g" }} FCFA'></span>
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-      {% with cover=product.media.all|first %}
-      {% if cover and cover.file %}
-      <img src="{{ cover.file.url }}" alt="{{ product.name }}" class="w-full aspect-video object-cover" loading="eager" fetchpriority="high" decoding="async">
+      {% with photos=product.images %}
+      {% if photos %}
+      {% include "partials/_photo_carousel.html" with photos=photos name=product.name img_class="w-full aspect-video" eager=True %}
       {% else %}
       <div class="w-full aspect-video bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
         <i data-lucide="image" class="w-12 h-12 text-gray-400"></i>
@@ -44,7 +47,7 @@
       <div class="p-4">
         <h1 class="text-xl font-bold text-gray-900">{{ product.name }}</h1>
         {% if product.description %}
-        <p class="text-gray-500 text-sm mt-1">{{ product.description }}</p>
+        <div class="mt-1">{% include "partials/_description.html" with text=product.description css="text-gray-500 text-sm" %}</div>
         {% endif %}
         <div class="flex items-center justify-between mt-3">
           <div>
@@ -88,6 +91,7 @@
       })"
     >
       <form
+        data-hf-order-form
         @submit.prevent="submitOrder()"
         x-show="!submitted"
         class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4"

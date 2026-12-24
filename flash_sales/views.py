@@ -151,6 +151,7 @@ def flash_sale_create_view(request):
 def flash_sale_detail_view(request, pk: int):
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=pk, owner=seller)
+    from flash_sales.services.refresh import seller_sale_refresh
     from products.services.crud import products_for_sale
 
     products = products_for_sale(sale, only_active=False)
@@ -171,6 +172,7 @@ def flash_sale_detail_view(request, pk: int):
             "sale": sale,
             "products": products,
             "open_blocked_reason": open_blocked_reason,
+            "refresh": seller_sale_refresh(sale),
         },
     )
 

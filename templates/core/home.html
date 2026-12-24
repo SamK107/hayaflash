@@ -238,19 +238,26 @@
     .nav-actions { display:contents !important; }
     .nav-actions .nav-market { order:3; flex-basis:100%; max-width:none; justify-content:center; padding:.4rem 0 0; }
     .nav-actions .hf-nav-user { display:none; }
+    /* Connecte : pas de logo ici, le Marche et le bouton partagent une ligne. */
+    .nav-row--auth { flex-wrap:nowrap; justify-content:space-between !important; }
+    .nav-row--auth .nav-actions .nav-market { order:0; flex:1 1 0; min-width:0; justify-content:flex-start; padding:.5rem 0;
+      white-space:normal; line-height:1.25; }
+    .nav-row--auth .nav-actions .hf-nav-dash { flex-shrink:0; }
   }
   @media (max-width:360px) {
     .nav-brand .T { font-size:1.15rem !important; }
     .nav-actions .hf-nav-dash, .nav-actions .nav-login { padding:.45rem .7rem !important; font-size:.8rem !important; }
   }
 </style>
-<nav style="background:#1A1A2E; position:sticky; top:0; z-index:50; border-bottom:1px solid rgba(255,255,255,.06);">
-  <div class="nav-row" style="max-width:72rem; margin:0 auto; padding:0 1rem; height:3.75rem;
-              display:flex; align-items:center; justify-content:space-between;">
+<nav style="background:#1A1A2E; position:sticky; top:0; z-index:40; border-bottom:1px solid rgba(255,255,255,.06);">
+  <div class="nav-row{% if user.is_authenticated %} nav-row--auth{% endif %}" style="max-width:72rem; margin:0 auto; padding:0 1rem; height:3.75rem;
+              display:flex; align-items:center; justify-content:{% if user.is_authenticated %}flex-end{% else %}space-between{% endif %};">
+    {% if not user.is_authenticated %}{# connecte : la barre du compte porte deja le logo #}
     <a href="/" class="nav-brand" style="display:flex; align-items:center; gap:.4rem; text-decoration:none;">
       <img src="{% static 'img/brand/bolt.svg' %}" alt="" aria-hidden="true" width="24" height="24">
       <span class="T" style="font-size:1.3rem; color:#fff;">Haya<span style="color:#FF4D2E;">Flash</span></span>
     </a>
+    {% endif %}
     <div class="nav-actions" style="display:flex; align-items:center; gap:.75rem;">
       <a href="{% url 'flash_sale_calendar' %}" class="nav-market nav-market--{{ market_entry.state }}">{% if market_entry.state == 'live' %}<span class="hf-livedot" aria-hidden="true"></span>{% endif %}{{ market_entry.label }}</a>
       {% if user.is_authenticated %}
@@ -308,7 +315,7 @@
     </h1>
 
     <p style="color:rgba(255,255,255,.5); font-size:1.05rem; line-height:1.75; max-width:36rem; margin:0 auto 1rem;">
-      Commandes, stock, livraisons, paiements, statistiques —<br>
+      Vos commandes, votre stock, vos livraisons, <span style="color:#F9F871; font-weight:600;">votre argent encaissé</span> et <span style="color:#F9F871; font-weight:600;">vos produits qui marchent</span> —<br>
       <strong style="color:rgba(255,255,255,.75);">tout centralisé, tout automatique, pendant que vous vendez.</strong>
     </p>
     <p style="color:rgba(255,255,255,.28); font-size:.85rem; margin-bottom:2rem; font-style:italic;">

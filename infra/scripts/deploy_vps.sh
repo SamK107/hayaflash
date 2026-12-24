@@ -129,7 +129,7 @@ main() {
   echo "═══ 5/7 Construction et demarrage"
   run git -C "$STACK_DIR" checkout --detach "$NEW_SHA"
   SHORT="$(git -C "$STACK_DIR" rev-parse --short "$NEW_SHA")"
-  run docker build -t "$IMAGE" -t "$IMAGE_REPO:$SHORT" "$STACK_DIR"
+  run docker build --target runtime -t "$IMAGE" -t "$IMAGE_REPO:$SHORT" "$STACK_DIR"
   run "${COMPOSE[@]}" up -d --wait db redis
   # Fichiers statiques AVANT de (re)demarrer web/worker/beat, dans un conteneur jetable de la
   # nouvelle image : chaque processus lit le manifeste (staticfiles.json) une seule fois. Le

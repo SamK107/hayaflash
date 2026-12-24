@@ -17,7 +17,7 @@ from analytics.tests import ViralGrowthFixture
 from flash_sales.models import FlashSale, FlashSaleStatus, SaleInterest
 from orders.models import Order, OrderStatus
 from orders.services.create_order import create_order
-from products.models import FlashSaleProduct, Product, ProductVariant
+from products.models import FlashSaleProduct, Product, ProductMedia, ProductVariant
 
 # Huit chiffres ou plus, meme separes : ce qui ressemble a un numero.
 PHONE_RE = re.compile(r"(?:\d[\s.\-_/()]*){8,}")
@@ -63,13 +63,46 @@ class SaleFeedContentTests(SaleFeedFixture):
         self.assertEqual(data["state"], "live")
         self.assertEqual(data["shop_name"], "Awa Boutique")
         self.assertEqual(data["shop_key"], self.seller.public_slug)
-        self.assertEqual(data["time_template"], "Il te reste {min} min pour commander")
+        self.assertRegex(data["time_template"], r"^Il te reste (2 h|1 h 59) pour commander$")
         self.assertAlmostEqual(data["seconds_left"], 7200, delta=5)
         self.assertIn({"code": "223", "length": 8}, data["countries"])
         self.assertEqual(
             data["messages"],
-            [{"id": f"product-{self.product.pk}", "kind": "product", "text": "Disponible : Sac wax"}],
+            [
+                {
+                    "id": f"product-{self.product.pk}",
+                    "kind": "product",
+                    "text": "Disponible : Sac wax",
+                    "title": "Disponible",
+                    "detail": "Sac wax",
+                    "image": "",
+                }
+            ],
         )
+        self.assertRegex(data["time_title"], r"^(2 h|1 h 59) restantes$")
+        self.assertEqual(data["time_detail"], "pour commander")
+
+    def test_time_left_is_written_in_hours_then_minutes(self) -> None:
+        for seconds, title in ((6030, "1 h 40 restantes"), (3930, "1 h 05 restantes"), (2130, "Plus que 35 min")):
+            FlashSale.objects.filter(pk=self.sale.pk).update(
+                end_time=timezone.now() + timedelta(seconds=seconds)
+            )
+            self.assertEqual(self._feed()["time_title"], title)
+
+    def test_pill_title_and_detail_per_kind(self) -> None:
+        self._promo(Decimal("12000"))
+        for _ in range(3):
+            create_order(self._payload())
+        self._stock(2)
+        pills = {m["kind"]: (m["title"], m["detail"]) for m in self._feed()["messages"]}
+        self.assertEqual(pills["stock"], ("Plus que 2", "Sac wax"))
+        self.assertEqual(pills["promo"], ("12 000 FCFA · −20 %", "Sac wax"))
+        self.assertEqual(pills["orders"], ("3 commandes", "sur cette vente"))
+
+    def test_pill_shows_the_product_photo(self) -> None:
+        ProductMedia.objects.create(product=self.product, file="products/images/sac.jpg")
+        message = self._feed()["messages"][0]
+        self.assertTrue(message["image"].endswith("products/images/sac.jpg"), message["image"])
 
     def test_low_stock_only_at_three_or_less(self) -> None:
         self._stock(4)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from django.db.models.signals import post_save
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from accounts.models import SellerProfile
@@ -9,7 +9,7 @@ from analytics.services.cache import (
     invalidate_seller_public_cache,
 )
 from flash_sales.models import FlashSale
-from products.models import FlashSaleProduct, Product
+from products.models import FlashSaleProduct, Product, ProductMedia
 
 
 @receiver(post_save, sender=SellerProfile)
@@ -65,3 +65,12 @@ def invalidate_on_flash_sale_product_update(
     # Prix promo / ordre / actif propres a une vente : invalider seulement
     # cette vente.
     _invalidate_sales_public_cache([instance.flash_sale_id])
+
+
+@receiver(post_save, sender=ProductMedia)
+@receiver(post_delete, sender=ProductMedia)
+def invalidate_on_product_photo_change(sender, instance: ProductMedia, **kwargs) -> None:
+    sale_ids = FlashSaleProduct.objects.filter(product_id=instance.product_id).values_list(
+        "flash_sale_id", flat=True
+    )
+    _invalidate_sales_public_cache(sale_ids)

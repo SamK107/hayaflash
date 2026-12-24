@@ -9,7 +9,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
 
 from .base import *  # noqa: F403
-from .base import ENVIRONMENT, SECRET_KEY, _csv  # noqa: F401
+from .base import ENVIRONMENT, SECRET_KEY, _csv, _env_bool  # noqa: F401
 
 if ENVIRONMENT == "prod":
     raise ImproperlyConfigured(
@@ -86,4 +86,9 @@ STORAGES = {
 # ]
 # INTERNAL_IPS = ["127.0.0.1", "::1"]
 
-# Celery synchrone en dev si pas de Redis
+# Celery synchrone en dev, a la demande : DEV_CELERY_EAGER=true (variable d'environnement ou .env)
+# fait executer les taches `.delay()` sur place, sans Redis ni worker (ex. HayaStudio). Faux par defaut :
+# avec Redis et un worker, le comportement reel (tache en file) reste celui de l'application.
+if _env_bool("DEV_CELERY_EAGER", default="false"):
+    CELERY_TASK_ALWAYS_EAGER = True
+    CELERY_TASK_EAGER_PROPAGATES = True

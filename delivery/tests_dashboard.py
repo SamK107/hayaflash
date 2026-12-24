@@ -161,6 +161,15 @@ class SellerDeliveriesDashboardTests(DeliveryTestFixture):
         )
         self.assertEqual(resp.status_code, 400)
 
+    def test_summary_counters_refresh_like_the_list(self) -> None:
+        # F-204 : les compteurs ne se rechargeaient qu'a l'ouverture de la page.
+        self.client.force_login(self.seller_user)
+        html = self.client.get(
+            reverse("orders:seller_deliveries_dashboard"), {"flash_sale_id": self.sale.pk}
+        ).content.decode()
+        summary = html.split(reverse("orders:seller_deliveries_summary"), 1)[1].split(">", 1)[0]
+        self.assertIn('hx-trigger="load, every 10s"', summary)
+
     def test_mark_delivered_sets_cod(self) -> None:
         order = self._create_order(client_request_id="htmx-delivered")
         delivery = Delivery.objects.get(order=order)

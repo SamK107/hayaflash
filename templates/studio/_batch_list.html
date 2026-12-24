@@ -1,0 +1,53 @@
+<div id="batch-list" {% if waiting %}hx-get="{% url 'studio:batch_list' token %}{{ tab_qs }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %} class="space-y-3">
+  {% if progress.show %}
+  <div class="bg-white rounded-xl border p-3 text-sm">
+    <p class="flex items-center font-semibold text-gray-900">{% if waiting %}<svg class="animate-spin h-5 w-5 mr-2 text-primary shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true" data-studio-spinner><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>{% endif %}{{ progress.done }} photo{{ progress.done|pluralize }} sur {{ progress.total }} traitée{{ progress.done|pluralize }}</p>
+    <progress class="w-full mt-2" value="{{ progress.done }}" max="{{ progress.total }}" aria-label="Avancement du lot"></progress>
+    {% if waiting and slow %}<p class="text-xs text-gray-500 mt-1">Cela peut prendre une minute. Garde cette page ouverte.</p>{% endif %}
+  </div>
+  {% endif %}
+  <nav class="grid grid-cols-3 gap-1 bg-gray-100 rounded-xl p-1 text-sm" aria-label="Photos du lot" data-studio-tabs>
+    <a href="{% url 'studio:batch' token %}{{ tab_links.trier }}" {% if tab == "trier" %}aria-current="page"{% endif %} class="text-center rounded-lg px-1 py-2.5 min-h-[44px] {% if tab == "trier" %}bg-white font-semibold text-gray-900 shadow-sm{% else %}text-gray-600{% endif %}">À trier ({{ counts.trier }})</a>
+    <a href="{% url 'studio:batch' token %}{{ tab_links.ajoutees }}" {% if tab == "ajoutees" %}aria-current="page"{% endif %} class="text-center rounded-lg px-1 py-2.5 min-h-[44px] {% if tab == "ajoutees" %}bg-white font-semibold text-gray-900 shadow-sm{% else %}text-gray-600{% endif %}">Ajoutées ({{ counts.ajoutees }})</a>
+    <a href="{% url 'studio:batch' token %}{{ tab_links.ignorees }}" {% if tab == "ignorees" %}aria-current="page"{% endif %} class="text-center rounded-lg px-1 py-2.5 min-h-[44px] {% if tab == "ignorees" %}bg-white font-semibold text-gray-900 shadow-sm{% else %}text-gray-600{% endif %}">Ignorées ({{ counts.ignorees }})</a>
+  </nav>
+  {% if not shown %}
+  <p class="bg-white rounded-xl border p-4 text-sm text-gray-500" data-studio-tab-empty>{% if tab == "trier" %}Tout est trié ✓{% elif tab == "ajoutees" %}Aucune photo n'est encore dans un produit.{% else %}Aucune photo ignorée.{% endif %}</p>
+  {% endif %}
+  {% for a in shown %}
+  <div class="bg-white rounded-xl border p-3 space-y-3">
+    {% with c=a.creations.all|first %}
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" data-studio-zoom class="block w-full" aria-label="Agrandir la photo d'origine">
+        <img loading="lazy" class="w-full aspect-square rounded-lg object-contain bg-gray-100" alt="Photo d'origine" src="{% url 'studio:file' 'original' a.pk %}{{ shop_qs }}"></button>
+      {% if c %}<button type="button" data-studio-zoom class="block w-full" aria-label="Agrandir le résultat">
+        <img loading="lazy" class="w-full aspect-square rounded-lg object-contain bg-gray-100" alt="Résultat" src="{% url 'studio:file' 'creation' c.pk %}{{ shop_qs }}"></button>
+      {% else %}{% with last=a.jobs.all|first %}<div class="w-full aspect-square rounded-lg border border-dashed flex items-center justify-center text-center p-2">
+        {% if last.status == "failed" %}<p class="text-sm text-red-600">{{ last.error_message }} Relance avec « Traiter tout le lot ».</p>
+        {% elif last.status == "pending" or last.status == "processing" %}<p class="flex items-center text-sm text-gray-500"><svg class="animate-spin h-5 w-5 mr-2 text-primary shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true" data-studio-photo-spinner><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>En attente…</span></p>
+        {% else %}<p class="text-sm text-gray-500">Pas encore traitée</p>{% endif %}
+      </div>{% endwith %}{% endif %}
+    </div>
+    {% if c %}
+    <p class="text-xs text-gray-500">Touche une photo pour l'agrandir. <a class="underline" href="{% url 'studio:creation' c.pk %}{{ shop_qs }}">Voir en détail</a></p>
+    <form method="post" action="{% url 'studio:review' c.pk %}{{ shop_qs }}" class="text-sm space-y-2">
+      {% csrf_token %}<input type="hidden" name="back" value="{% url 'studio:batch' token %}{{ tab_qs }}">
+      {% if c.applied_media_id %}<p class="text-green-700">✓ Ajoutée à « {{ c.product.name }} »</p>
+      <button type="submit" formaction="{% url 'studio:unapply' c.pk %}{{ shop_qs }}" data-hf-confirm="Retirer cette photo du produit « {{ c.product.name }} » ? Les autres photos du produit restent." class="w-full min-h-[44px] border rounded-lg px-3">Retirer du produit</button>
+      {% elif c.review == "ignored" %}<p class="text-gray-500">Ignorée</p>
+      <button name="decision" value="restore" class="w-full min-h-[44px] border rounded-lg px-3">Remettre à trier</button>
+      {% else %}
+      {% if c.review == "kept" %}<p class="font-semibold text-green-700" role="status">✓ Gardée, pas encore dans un produit</p>{% endif %}
+      {% if c.quality_warning %}<p class="text-xs text-amber-700 mb-1" role="status">{{ c.warning_message }}</p>{% endif %}
+      <label class="block"><span class="text-xs text-gray-500">Rattacher à un produit (facultatif)</span>
+      <select name="product" id="studio-product-{{ c.pk }}" hx-preserve="true" class="border rounded-lg px-2 w-full min-h-[44px] mt-1"><option value="">Aucun produit</option>{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></label>
+      {% if not products %}<p class="text-xs text-gray-500">Tu n'as pas encore de produit. Crée-en un, puis recharge cette page pour y ajouter la photo.</p>{% endif %}
+      <div class="flex gap-2"><button name="decision" value="keep" class="flex-1 min-h-[44px] bg-primary text-white px-3 rounded-lg font-semibold">{% if c.review == "kept" %}Ajouter au produit{% else %}Garder{% endif %}</button>
+      <button name="decision" value="ignore" class="flex-1 min-h-[44px] border px-3 rounded-lg">Ignorer</button></div>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% endwith %}
+  </div>
+  {% endfor %}
+</div>

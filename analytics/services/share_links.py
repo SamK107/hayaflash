@@ -91,7 +91,8 @@ def get_or_create_product_share_link(*, flash_sale, product) -> ShareLink:
 
 def build_whatsapp_message(*, headline: str, url: str) -> str:
     lines = [
-        "🔥 Vente Flash en cours sur HayaFlash !",
+        # Pas d'émoji : le raccourci wa.me le remplace par un « caractère inconnu ».
+        "Vente Flash en cours sur HayaFlash !",
         headline.strip(),
         f"Commandez : {url}",
         "",

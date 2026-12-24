@@ -105,7 +105,7 @@ class WholesaleProductForm(forms.Form):
 
     name = forms.CharField(label="Nom du produit", max_length=255, widget=forms.TextInput(attrs=_INPUT))
     description = forms.CharField(
-        label="Description", required=False, widget=forms.Textarea(attrs={**_INPUT, "rows": 3})
+        label="Description", required=False, widget=forms.Textarea(attrs={**_INPUT, "rows": 3, "maxlength": 500})
     )
     category = forms.ChoiceField(
         label="Catégorie", required=False,
@@ -116,7 +116,7 @@ class WholesaleProductForm(forms.Form):
         widget=forms.NumberInput(attrs={**_INPUT, "inputmode": "numeric"}),
     )
     min_retail_price = forms.IntegerField(
-        label="Prix de vente minimum (FCFA)", min_value=1,
+        label="Prix de vente conseillé (FCFA)", min_value=1,
         widget=forms.NumberInput(attrs={**_INPUT, "inputmode": "numeric"}),
         help_text="Le revendeur ne pourra pas vendre en dessous.",
     )

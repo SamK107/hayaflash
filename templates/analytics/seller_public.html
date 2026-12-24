@@ -11,32 +11,28 @@
 {% block content %}
 <div class="min-h-screen bg-gray-50">
 
-  <header class="bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between sticky top-0 z-20">
-    <span class="font-bold text-gray-900">HAYAFLASH</span>
-    <a href="{% url 'flash_sale_calendar' %}" class="text-sm text-gray-500 hover:text-gray-700">Le Marché — toutes les ventes en direct</a>
+  <header class="bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-20">
+    <span class="font-bold text-gray-900 shrink-0">HAYAFLASH</span>
+    <a href="{% url 'flash_sale_calendar' %}" class="text-xs text-right text-gray-500 hover:text-gray-700">Le Marché — toutes les ventes en direct</a>
   </header>
 
   <div class="max-w-2xl mx-auto px-4 py-5 space-y-5">
 
     <!-- Profil vendeur -->
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-center">
-      <div class="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-3">
-        <i data-lucide="store" class="w-8 h-8 text-white"></i>
+      {% if shop_avatar_url %}
+      <img src="{{ shop_avatar_url }}" alt="" width="64" height="64" class="w-16 h-16 rounded-full object-cover mx-auto mb-3" data-testid="shop-avatar">
+      {% else %}
+      <div class="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-3" aria-hidden="true">
+        {% if shop_initials %}<span class="text-white font-bold text-xl" data-testid="shop-initials">{{ shop_initials }}</span>{% else %}<i data-lucide="store" class="w-8 h-8 text-white"></i>{% endif %}
       </div>
+      {% endif %}
       <h1 class="text-xl font-bold text-gray-900">{{ seller_name }}</h1>
       <p class="text-gray-500 text-sm mt-1">Boutique officielle sur HayaFlash</p>
 
-      <!-- Stats -->
-      <div class="grid grid-cols-2 gap-3 mt-4">
-        <div class="bg-gray-50 rounded-xl p-3">
-          <p class="text-2xl font-bold text-gray-900">{{ total_orders }}</p>
-          <p class="text-xs text-gray-500">Commandes</p>
-        </div>
-        <div class="bg-gray-50 rounded-xl p-3">
-          <p class="text-2xl font-bold text-gray-900">{{ products_sold }}</p>
-          <p class="text-xs text-gray-500">Articles vendus</p>
-        </div>
-      </div>
+      {% if show_counts %}
+      <p class="text-xs text-gray-400 mt-2" data-testid="shop-counts">{{ total_orders }} commandes · {{ products_sold }} articles vendus</p>
+      {% endif %}
     </div>
 
     <!-- Ventes actives -->
@@ -125,4 +121,4 @@
 {% include "partials/_legal_links.html" %}
 {% endblock %}
 
-{% block extra_js %}{% if active_sales %}{% include "analytics/partials/_sale_feed.html" with feed_sale=active_sales.0 load_buyer=True %}{% endif %}{% endblock %}
+{% block extra_js %}{% include "partials/_autorefresh.html" %}{% if active_sales %}{% include "analytics/partials/_sale_feed.html" with feed_sale=active_sales.0 load_buyer=True %}{% endif %}{% endblock %}

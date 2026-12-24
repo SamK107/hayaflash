@@ -65,7 +65,7 @@
     <div class="absolute inset-0 bg-gradient-to-t from-gray-900/50 to-transparent"></div>
     <div class="absolute bottom-4 left-4">
       <span class="text-white/80 text-xs font-semibold bg-black/30 px-2 py-1 rounded-full">
-        {{ seller_name }}
+        {{ seller_name }}{% if shop_orders %}<span style="text-transform:none;font-weight:400;opacity:.75"> · {{ shop_orders }} commandes</span>{% endif %}
       </span>
     </div>
   </div>
@@ -76,11 +76,11 @@
     <!-- TITRE + DESCRIPTION -->
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
       {% if not flash_sale.cover_image %}
-      <p class="text-xs font-bold text-primary uppercase tracking-wider mb-1">{{ seller_name }}</p>
+      <p class="text-xs font-bold text-primary uppercase tracking-wider mb-1">{{ seller_name }}{% if shop_orders %}<span style="text-transform:none;font-weight:400;opacity:.75"> · {{ shop_orders }} commandes</span>{% endif %}</p>
       {% endif %}
       <h1 class="text-2xl font-black text-gray-900 leading-tight mb-2">{{ flash_sale.title }}</h1>
       {% if flash_sale.description %}
-      <p class="text-sm text-gray-600 leading-relaxed">{{ flash_sale.description }}</p>
+      {% include "partials/_description.html" with text=flash_sale.description css="text-sm text-gray-600 leading-relaxed" %}
       {% endif %}
       {% if flash_sale.description_audio or flash_sale.description %}
       <div class="flex items-center gap-2 mt-3 pt-3 border-t border-gray-50">
@@ -308,11 +308,8 @@
     <div class="bg-white px-4 pt-4 pb-3 border-b border-gray-100">
       <div class="flex items-start justify-between gap-3">
         <div class="flex-1 min-w-0">
-          <p class="text-xs font-semibold text-primary uppercase tracking-wide">{{ seller_name }}</p>
+          <p class="text-xs font-semibold text-primary uppercase tracking-wide">{{ seller_name }}{% if shop_orders %}<span style="text-transform:none;font-weight:400;opacity:.75"> · {{ shop_orders }} commandes</span>{% endif %}</p>
           <h1 class="text-xl font-black text-gray-900 mt-0.5 leading-tight">{{ flash_sale.title }}</h1>
-          {% if flash_sale.description %}
-          <p class="text-sm text-gray-500 mt-1.5 leading-relaxed">{{ flash_sale.description }}</p>
-          {% endif %}
         </div>
         <div class="flex items-center gap-2 shrink-0">
           {% if flash_sale.description_audio %}
@@ -327,6 +324,9 @@
           {% endif %}
         </div>
       </div>
+      {% if flash_sale.description %}
+      <div class="mt-2">{% include "partials/_description.html" with text=flash_sale.description css="text-sm text-gray-500 leading-relaxed" %}</div>
+      {% endif %}
       <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-gray-400">
         {% if flash_sale.delivery_zone %}
         <span class="flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-primary"></i>{{ flash_sale.delivery_zone }}</span>
@@ -341,16 +341,13 @@
       {% for row in product_links %}
       {% with p=row.product %}
       <div id="p-{{ p.pk }}" class="product-card bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        {% with img=p.media.all.0 %}
-        {% if img and img.file %}
+        {% with photos=p.images %}
+        {% if photos %}
         <div class="relative">
-          <img src="{{ img.file.url }}" alt="{{ p.name }}"
-               class="w-full h-44 object-cover cursor-zoom-in"
-               loading="lazy" decoding="async"
-               data-zoom title="Double-clic pour agrandir">
+          {% include "partials/_photo_carousel.html" with photos=photos name=p.name img_class="w-full h-44" %}
           <span class="absolute bottom-2 right-2 bg-black/40 text-white text-xs px-1.5 py-0.5 rounded-full pointer-events-none"><i data-lucide="zoom-in" class="hf-icon-inline" aria-hidden="true"></i></span>
           {% if p.stock_available == 0 %}
-          <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
+          <div class="absolute inset-0 bg-black/50 flex items-center justify-center pointer-events-none">
             <span class="bg-white text-gray-700 font-bold px-4 py-2 rounded-full text-sm">Épuisé</span>
           </div>
           {% endif %}
@@ -361,7 +358,6 @@
           <div class="flex items-start gap-3">
             <div class="flex-1 min-w-0">
               <h2 class="font-bold text-gray-900 text-base leading-snug">{{ p.name }}</h2>
-              {% if p.description %}<p class="text-sm text-gray-500 mt-1 leading-relaxed">{{ p.description }}</p>{% endif %}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               {% if p.description_audio %}
@@ -376,6 +372,7 @@
               {% endif %}
             </div>
           </div>
+          {% if p.description %}<div class="mt-2">{% include "partials/_description.html" with text=p.description css="text-sm text-gray-500 leading-relaxed" %}</div>{% endif %}
           <div class="flex items-end justify-between mt-3 gap-2">
             <div>
               <span class="text-2xl font-black text-primary">{{ p.price|thousands }}</span>
@@ -484,12 +481,12 @@
           <i data-lucide="check-circle" class="w-8 h-8 text-green-600"></i>
         </div>
         <h3 class="text-lg font-black text-gray-900 mb-1">Commande envoyée !</h3>
-        <p class="text-sm text-gray-500 mb-1">Vous serez contacte au <span class="font-bold text-gray-700" x-text="submittedPhone"></span></p>
-        <p class="text-xs text-gray-400 mb-4">Le vendeur vous appellera pour confirmer la livraison.</p>
+        <p class="text-sm text-gray-500 mb-1">Tu seras contacté au <span class="font-bold text-gray-700" x-text="submittedPhone"></span></p>
+        <p class="text-xs text-gray-400 mb-4">La boutique t'appellera pour confirmer la livraison.</p>
         {% if client_confirmation_enabled %}
         <div x-show="orderResult && orderResult.confirmation_url" x-cloak class="mb-4 space-y-2" data-testid="drawer-confirmation">
           <p class="text-sm text-gray-800">Récapitulatif : <span x-text="qty"></span> × <span x-text="productName"></span></p>
-          <a :href="orderResult && orderResult.confirmation_url" class="block w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl text-base text-center">Oui, je confirme ma commande</a>
+          <a :href="orderResult && orderResult.confirmation_url" class="block w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl text-base text-center">Voir et confirmer ma commande</a>
           <p class="text-xs text-gray-600">Garde ce lien pour retrouver ta commande :</p>
           <a :href="orderResult && orderResult.confirmation_url" x-text="orderResult && orderResult.confirmation_url" class="block text-xs underline text-gray-700 truncate"></a>
           <button type="button" :data-hf-copy="orderResult && orderResult.confirmation_url" class="text-xs font-semibold underline text-gray-700">Copier le lien</button>
@@ -623,7 +620,7 @@
         </div>
         <button type="button" @click="submitOrder()" :disabled="submitting"
                 class="w-full bg-primary text-white font-bold py-4 rounded-xl text-base hover:bg-red-700 active:scale-[.98] transition-all shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
-          <span x-show="!submitting">Confirmer la commande</span>
+          <span x-show="!submitting">Commander</span>
           <span x-show="submitting" x-cloak>Envoi en cours...</span>
         </button>
         {% include "partials/_payment_warning.html" %}

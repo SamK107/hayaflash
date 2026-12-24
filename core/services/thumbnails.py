@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 THUMB_SMALL = 200
 THUMB_MAIN = 480
-THUMB_SIZES = (THUMB_SMALL, THUMB_MAIN)
+THUMB_LARGE = 960  # plein ecran de telephone (srcset)
+THUMB_SIZES = (THUMB_SMALL, THUMB_MAIN, THUMB_LARGE)
 WEBP_QUALITY = 78
 _OK_TTL = 86400
 _FAIL_TTL = 300

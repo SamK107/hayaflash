@@ -1,76 +1,102 @@
 /* Fil de vente anime (templates/analytics/partials/_sale_feed.html).
    Feuille dediee, independante du build Tailwind fige. */
-.hf-feed-spacer { height: calc(202px + env(safe-area-inset-bottom, 0px)); }  /* zone + marge du bas */
+.hf-feed-spacer { height: calc(232px + env(safe-area-inset-bottom, 0px)); }  /* zone + marge du bas */
 
 .hf-feed {
   position: fixed;
-  left: 12px;
+  left: 10px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
-  width: min(72vw, 300px);
-  height: 190px;
+  width: min(70vw, 250px);
+  height: 220px;
   /* Sous les tiroirs, la visionneuse et l'ecran de fin (z-index >= 9997), au-dessus du contenu. */
   z-index: 40;
   overflow: hidden;
   transition: bottom .3s ease;
-  -webkit-mask-image: linear-gradient(to top, #000 70%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 70%, transparent 100%);
 }
 /* Le fil ne capte jamais un toucher : les boutons dessous restent utilisables. */
 .hf-feed, .hf-feed * { pointer-events: none; }
 
+/* Pastille claire : photo cerclee de la couleur du message, deux lignes courtes. */
 .hf-feed-msg,
 .hf-feed-welcome {
-  position: absolute;
-  left: 0;
-  bottom: 0;
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 8px;
   max-width: 100%;
   box-sizing: border-box;
   margin: 0;
-  padding: 7px 12px 7px 10px;
-  border-radius: 14px;
-  border-left: 3px solid var(--hf-feed-accent, #FFFFFF);
-  background: rgba(17, 24, 39, .80);
-  color: #FFFFFF;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.hf-feed-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+  padding: 3px 14px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid #E5E7EB;
+  background: #FFFFFF;
+  color: #111827;
+  line-height: 1.25;
 }
 
-/* 10,5 s = LIFE x SPAWN_MS (static/js/hf-sale-feed.js). */
-.hf-feed-msg { opacity: 0; animation: hf-feed-rise 10.5s linear forwards; }
-@keyframes hf-feed-rise {
-  0%   { opacity: 0; transform: translateY(16px); filter: blur(0); }
-  5%   { opacity: 1; transform: translateY(0); }
-  62%  { opacity: 1; filter: blur(0); }
-  100% { opacity: 0; transform: translateY(-175px); filter: blur(5px); }
+.hf-feed-ring {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--hf-feed-accent, #1A1A2E);
+  background: #F9FAFB;
+}
+.hf-feed-photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.hf-feed-bolt { width: 20px; height: 20px; fill: var(--hf-feed-accent, #1A1A2E); }
+.hf-feed-text { min-width: 0; display: block; }
+.hf-feed-title,
+.hf-feed-detail { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hf-feed-title { font-size: 13px; font-weight: 700; }
+.hf-feed-detail { font-size: 11px; font-weight: 500; color: #4B5563; }
+
+/* Chaque pastille occupe un cran (--0 en bas), donne par son age dans
+   static/js/hf-sale-feed.js. A chaque nouveau message toute la pile glisse d'un
+   cran ; les plus anciennes palissent puis se floutent. La position depend de
+   l'etat, pas d'une minuterie CSS : jamais de chevauchement. */
+.hf-feed-slot,
+.hf-feed-welcome { position: absolute; left: 0; bottom: 0; }
+.hf-feed-slot {
+  width: 100%;
+  transition: transform 1s cubic-bezier(.45, .05, .25, 1), opacity 1s ease, filter 1s ease;
+}
+.hf-feed-slot--1 { transform: translateY(-53px); }
+.hf-feed-slot--2 { transform: translateY(-106px); opacity: .85; }
+.hf-feed-slot--3 { transform: translateY(-159px); opacity: .55; filter: blur(.6px); }
+.hf-feed-slot--4 { transform: translateY(-205px); opacity: 0; filter: blur(5px); }
+/* La nouvelle pousse la pile par le bas : meme duree et meme courbe, pour monter ensemble. */
+.hf-feed-msg { animation: hf-feed-push 1s cubic-bezier(.45, .05, .25, 1) both; }
+@keyframes hf-feed-push {
+  from { opacity: 0; transform: translateY(53px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-.hf-feed-msg--stock, .hf-feed-msg--time { --hf-feed-accent: #E63946; }
+.hf-feed-msg--stock, .hf-feed-msg--time { --hf-feed-accent: var(--hf-rouge); }
 .hf-feed-msg--promo { --hf-feed-accent: #FFB800; }
 .hf-feed-msg--orders { --hf-feed-accent: #22C55E; }
+.hf-feed-msg--product { --hf-feed-accent: #1A1A2E; }
 
-.hf-feed-welcome { background: #1A1A2E; --hf-feed-accent: #FFB800; animation: hf-feed-in .4s ease-out both; }
+.hf-feed-welcome { --hf-feed-accent: #FFB800; animation: hf-feed-in .4s ease-out both; }
 @keyframes hf-feed-in {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateX(-28px) scale(.94); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 .hf-feed--paused .hf-feed-msg,
 .hf-feed--paused .hf-feed-welcome { animation-play-state: paused; }
 
 .hf-feed--reduced { transition: none; }
+.hf-feed--reduced .hf-feed-slot,
 .hf-feed--reduced .hf-feed-msg,
-.hf-feed--reduced .hf-feed-welcome { animation: none; opacity: 1; }
+.hf-feed--reduced .hf-feed-welcome { animation: none; transition: none; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .hf-feed { transition: none; }
-  .hf-feed-msg, .hf-feed-welcome { animation: none; opacity: 1; }
+  .hf-feed-slot, .hf-feed-msg, .hf-feed-welcome { animation: none; transition: none; opacity: 1; }
 }
 
 @media print {

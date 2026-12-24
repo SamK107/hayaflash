@@ -23,7 +23,7 @@
     {% endwith %}
     <div class="dx-grow">
       <div class="dx-name">{{ row.product.name }}</div>
-      <div class="dx-meta">Gros {{ row.product.wholesale_price|floatformat:0 }} FCFA · minimum {{ row.product.min_retail_price|floatformat:0 }} FCFA</div>
+      <div class="dx-meta">Gros {{ row.product.wholesale_price|floatformat:0 }} FCFA · conseillé {{ row.product.min_retail_price|floatformat:0 }} FCFA</div>
       <div class="dx-meta">Stock {{ row.product.stock_total }} · alloué {{ row.allocated }} · disponible {{ row.available }}</div>
     </div>
     {% if row.product.is_active %}<span class="dx-badge dx-badge-ok">Visible</span>{% else %}<span class="dx-badge">Masqué</span>{% endif %}
