@@ -37,6 +37,16 @@ def build_seller_seo(request: HttpRequest, context: dict[str, Any]) -> dict[str,
     )
 
 
+def _sale_image_url(sale, products) -> str:
+    """Image du lien partage : affiche de la vente, sinon photo principale d'un produit."""
+    if sale.cover_image:
+        return sale.cover_image.url
+    for product in products:
+        if product.primary_image:
+            return product.primary_image.file.url
+    return static("img/og-default.png")
+
+
 def build_flash_sale_seo(
     request: HttpRequest, context: dict[str, Any]
 ) -> dict[str, Any]:
@@ -47,7 +57,7 @@ def build_flash_sale_seo(
         "Commandez en direct sur HayaFlash."
     )
     canonical = context["flash_sale_url"]
-    og_image = absolute_url(request, static("img/og-default.png"))
+    og_image = absolute_url(request, _sale_image_url(sale, context.get("products", [])))
     offers = []
     for product in context.get("products", []):
         offers.append(

@@ -59,7 +59,12 @@ class MarketStatsBase(TestCase):
 
     def transit(self, sale: FlashSale, status=Delivery.Status.IN_TRANSIT) -> Delivery:
         o = self.order(sale)
-        return Delivery.objects.create(order=o, address_text="x", cod_amount=0, status=status)
+        delivery = Delivery.objects.create(order=o, address_text="x", cod_amount=0, status=status)
+        self.touched(delivery, NOW - timedelta(hours=1))
+        return delivery
+
+    def touched(self, delivery: Delivery, at: datetime) -> None:
+        Delivery.objects.filter(pk=delivery.pk).update(updated_at=at)
 
 
 class ThresholdTests(MarketStatsBase):
@@ -85,6 +90,15 @@ class ThresholdTests(MarketStatsBase):
         self.transit(sale, Delivery.Status.PENDING)  # ne compte pas
         self.assertIsNone(compute_market_stats(NOW)["deliveries_in_transit"])
         self.transit(self.shop("B"))
+        self.assertEqual(compute_market_stats(NOW)["deliveries_in_transit"], MARKET_MIN_DELIVERIES)
+
+    def test_forgotten_deliveries_not_counted(self) -> None:
+        shops = (self.shop("A"), self.shop("B"))
+        for i in range(MARKET_MIN_DELIVERIES):
+            self.touched(self.transit(shops[i % 2]), NOW - timedelta(hours=49))
+        self.assertIsNone(compute_market_stats(NOW)["deliveries_in_transit"])
+        for i in range(MARKET_MIN_DELIVERIES):
+            self.touched(self.transit(shops[i % 2]), NOW - timedelta(hours=47))
         self.assertEqual(compute_market_stats(NOW)["deliveries_in_transit"], MARKET_MIN_DELIVERIES)
 
     def test_cancelled_orders_and_deliveries_not_counted(self) -> None:

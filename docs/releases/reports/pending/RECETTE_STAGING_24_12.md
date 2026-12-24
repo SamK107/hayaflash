@@ -1,0 +1,17 @@
+# Recette staging du 24/12/2026 (`a50134d`)
+
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| Déploiement, migrations, `/health/`, smoke 6/6, `rembg` absent | réussi | sorties VPS du mainteneur |
+| Test 11 : vente programmée ouverte seule | réussi | `auto_open_scheduled_sales : 1 vente(s) ouvertes`, 10:45:35 |
+| Test 12 : stock modifié pendant une commande (deux appareils) | réussi | refus « il en reste 1 », puis hausse acceptée après rechargement |
+| Commande, confirmation cliente, « Livré et payé » | réussi | commande 1864, 40 000 FCFA encaissés |
+| Relance WhatsApp : lien cliquable en entier | réussi | commande 1865 |
+| Installation de l'application (HTTPS) | réussi | icône et écran d'ouverture sur Android |
+| Fermeture automatique | réussi | `auto_close_live_sales : 1 vente(s) fermees`, 12:45:39 |
+| Message vocal d'adresse et position GPS | réussi | commande 1866, vente 116 : vocal de 11 s écouté côté boutique, carte ouverte ; précision annoncée ~2000 m (F-234) |
+| Inscription « être alertée » et réservation côté boutique | réussi | réservation reçue à 13:28 |
+| « Prévenir » : message WhatsApp prérempli envoyé et reçu | réussi | vente « TEST GPS PLUS », 14:14 ; « Marquer comme prévenu » non testé |
+| Partage de l'image, réseau mobile, numéro de paiement | **non testés** | |
+
+Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
