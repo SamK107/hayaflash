@@ -292,7 +292,9 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         version=version,
         extra=f"{page_state}:{len(products)}:"
         + (f"{next_sale.pk}@{next_sale.start_time:%Y%m%d%H%M}" if next_sale else "-")
-        + (f":{ended['ended_stats']['items_sold']}" if ended else ""),
+        + (f":{ended['ended_stats']['items_sold']}" if ended else "")
+        # F-237 : un numero de paiement change doit toujours changer l'ETag.
+        + ":" + "|".join(r["orange_money_number"] or r["payment_phone"] for r in product_links),
     )
 
     return {

@@ -59,6 +59,15 @@ class PaymentPhoneLineTests(TestCase):
         self.assertIn(f"{LINE} +22376123456", html)
         self.assertEqual(html.count("payment-phone-line"), 1)
 
+    def test_error_block_sits_right_above_the_order_button(self):
+        # F-238 : en haut du tiroir, le message etait hors de l'ecran.
+        html = self._page()
+        button = html.index('@click="submitOrder()"')
+        error = html.index('x-text="orderError"')
+        self.assertLess(error, button)
+        self.assertLess(button - error, 300)
+        self.assertIn('role="alert"', html[error - 300 : error + 100])
+
 
 class DrawerConfirmationBlockTests(TestCase):
     def setUp(self):
@@ -100,3 +109,35 @@ class DrawerConfirmationBlockTests(TestCase):
         self.assertIn("Voir et confirmer ma commande", html)
         # page servie en cache : aucun jeton CSRF dans son HTML
         self.assertNotIn("csrfmiddlewaretoken", html)
+
+
+class PaymentNumberFreshnessTests(TestCase):
+    """F-237 : une cliente deja venue ne doit pas garder l'ancien numero (ETag)."""
+
+    def setUp(self):
+        cache.clear()
+        self.seller = make_seller("+22370000003")
+        self.seller.payment_phone = "+22376000001"
+        self.seller.save(update_fields=["payment_phone"])
+        now = timezone.now()
+        self.sale = FlashSale.objects.create(
+            title="Vente fraiche",
+            start_time=now - timedelta(hours=1),
+            end_time=now + timedelta(hours=2),
+            status=FlashSaleStatus.LIVE,
+            owner=self.seller,
+        )
+        product = Product.objects.create(
+            owner=self.seller, name="Sac", price=Decimal("4500"),
+            stock_available=5, stock_initial=5,
+        )
+        FlashSaleProduct.objects.create(flash_sale=self.sale, product=product)
+
+    def test_new_number_is_served_to_a_returning_visitor(self):
+        url = f"/f/{self.sale.public_slug}/"
+        etag = self.client.get(url)["ETag"]
+        self.assertEqual(self.client.get(url, HTTP_IF_NONE_MATCH=etag).status_code, 304)
+        self.seller.payment_phone = "+22376000002"
+        self.seller.save(update_fields=["payment_phone", "updated_at"])
+        response = self.client.get(url, HTTP_IF_NONE_MATCH=etag)
+        self.assertContains(response, f"{LINE} +22376000002")
