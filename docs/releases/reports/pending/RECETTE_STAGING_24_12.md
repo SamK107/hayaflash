@@ -32,3 +32,11 @@
 | Commande en données mobiles | **non concluant** : « Aucune connexion Internet » à l'écran, bouton sans réaction visible (F-238) | captures du mainteneur |
 
 Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
+
+## Staging `01defed` (25/12, 17 h 30)
+
+| Contrôle | Résultat |
+|---|---|
+| Formulaire du numéro de paiement sur PC | réussi : cases vides |
+| « Commander » sans réseau | réussi : « Connexion impossible » au-dessus du bouton |
+| Numéro sous « Commander · prix » | pas encore testé : aucun numéro enregistré sur la boutique |
