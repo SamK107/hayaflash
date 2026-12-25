@@ -46,5 +46,5 @@ Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
 | Contrôle | Validé ? | Preuve |
 |---|---|---|
 | « Marquer comme prévenu » | oui | ligne grisée « Prévenu le 25/12 à 06:28 » (capture du mainteneur) ; marque perdue si la personne se réinscrit (F-240) |
-| Commande en données mobiles (Wi-Fi coupé) | **non, échec** | 18:42, 4G : « Connexion impossible » (F-246) |
+| Commande en données mobiles (Wi-Fi coupé) | oui (21 h 19) | commande n° 1868 passée en 4G avec de la data ; les échecs de 18:42 et 19:14 venaient d'un forfait à zéro (F-246) |
 | Vente mêlant deux grossistes et la boutique | test automatisé seulement | **non essayée à la main sur le staging** (F-245) |
