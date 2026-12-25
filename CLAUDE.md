@@ -77,7 +77,7 @@ partners/       → Programme partenaires (créateurs de contenu) : Partner, Ref
                   Payout, acceptations immuables. Règles : docs/releases/reports/partenaires_regles.md
 distrib/        → Grossistes et revendeurs (Distrib V1, interrupteur DISTRIB_ENABLED) ; spec
                   docs/specs/SPEC_03_DISTRIB_V1.md
-studio/         → HayaStudio V1 (détourage rembg `silueta`, affiches, appliquer au produit, lot) : codé sur la branche task/hayastudio-v1, **non fusionné** (docs/specs/SPEC_09_HAYASTUDIO_V1.md ; interrupteur `STUDIO_ENABLED` faux par défaut)
+studio/         → HayaStudio V1 (détourage rembg `silueta`, affiches, appliquer au produit, lot) : **dans `main`, désactivé** ; seul `4702bd6` (envoi fiable des photos, task/hayastudio-v1) reste hors `main` (docs/specs/SPEC_09_HAYASTUDIO_V1.md ; interrupteur `STUDIO_ENABLED` faux par défaut)
 ```
 
 Décisions de référence V2 : `docs/EXECUTION_V2.md` (prévaut sur le brief de gouvernance v2).
