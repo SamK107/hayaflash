@@ -32,3 +32,19 @@
 | Commande en données mobiles | **non concluant** : « Aucune connexion Internet » à l'écran, bouton sans réaction visible (F-238) | captures du mainteneur |
 
 Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
+
+## Staging `01defed` (25/12, 17 h 30)
+
+| Contrôle | Résultat |
+|---|---|
+| Formulaire du numéro de paiement sur PC | réussi : cases vides |
+| « Commander » sans réseau | réussi : « Connexion impossible » au-dessus du bouton |
+| Numéro sous « Commander · prix » | réussi : affiché sous le bouton après enregistrement (25/12, 17 h 58) |
+
+## État au 25/12 au soir
+
+| Contrôle | Validé ? | Preuve |
+|---|---|---|
+| « Marquer comme prévenu » | oui | ligne grisée « Prévenu le 25/12 à 06:28 » (capture du mainteneur) ; marque perdue si la personne se réinscrit (F-240) |
+| Commande en données mobiles (Wi-Fi coupé) | oui (21 h 19) | commande n° 1868 passée en 4G avec de la data ; les échecs de 18:42 et 19:14 venaient d'un forfait à zéro (F-246) |
+| Vente mêlant deux grossistes et la boutique | test automatisé seulement | **non essayée à la main sur le staging** (F-245) |

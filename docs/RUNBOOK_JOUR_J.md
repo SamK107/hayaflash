@@ -40,7 +40,12 @@ commande de ce runbook ne doit les toucher (voir l'étape 5 bis).
   `ALLOWED_HOSTS` contient `localhost` (le healthcheck du conteneur interroge `localhost`).
 - Un `docker compose restart` **ne relit pas** le `.env` : pour appliquer un changement de
   variable, recréer les conteneurs avec `deploy_vps.sh` (ou `up -d --force-recreate`).
-Déploiement : `infra/scripts/deploy_vps.sh <dossier_pile>` (manuel outillé).
+Déploiement : `infra/scripts/deploy_vps.sh <dossier_pile> --ref <référence>` (manuel outillé).
+- ⚠ **Ne jamais lancer `deploy_vps.sh` sans `--ref`** : sans lui, le script déploie
+  `origin/main`, quoi qu'il contienne. Staging : la branche validée ; **production : un tag
+  validé sur le staging**, jamais `origin/main`.
+- `--dry-run` ne fait pas le `git fetch` : lancer `git fetch --tags origin` avant, sinon la
+  cible affichée peut être périmée.
 L'ancien `infra/scripts/deploy.sh` (images GHCR) ne sert plus tant que les jobs
 `deploy-*` de GitHub Actions sont en `if: false`.
 
@@ -130,12 +135,12 @@ vérification de `/health/` et affichage du retour arrière.
 - [ ] **3.1 Essai à blanc (staging)**
   ```bash
   cd /srv/hayaflash && git fetch origin
-  bash infra/scripts/deploy_vps.sh /srv/hayaflash --dry-run
+  bash infra/scripts/deploy_vps.sh /srv/hayaflash --ref <branche-ou-tag-validé> --dry-run
   ```
   Attendu : les 7 étapes affichées, rien de modifié.
 - [ ] **3.2 Déploiement réel (staging)**
   ```bash
-  bash infra/scripts/deploy_vps.sh /srv/hayaflash
+  bash infra/scripts/deploy_vps.sh /srv/hayaflash --ref <branche-ou-tag-validé>
   ```
   Attendu : liste des commits et des changements sensibles, confirmation à taper
   (`oui`), puis `✓ Deploiement termine`. À **chaque** déploiement, après la recréation de
@@ -160,7 +165,7 @@ vérification de `/health/` et affichage du retour arrière.
 - [ ] **4.1 Sentry** : un projet Sentry **distinct** pour la prod (celui du
   staging garde son propre DSN). Ajouter **à la main** la ligne `SENTRY_DSN=...`
   dans `/srv/hayaflash-prod/.env` (600), puis recréer les conteneurs avec
-  `bash infra/scripts/deploy_vps.sh /srv/hayaflash-prod` : un simple `restart`
+  `bash infra/scripts/deploy_vps.sh /srv/hayaflash-prod --ref <tag-validé>` : un simple `restart`
   **ne relit pas** le `.env`.
   Puis déclencher une erreur de test (`cd /srv/hayaflash-prod && docker compose -f docker-compose.production.yml
   exec -T web python manage.py shell -c "import sentry_sdk; sentry_sdk.capture_message('test prod')"`) et vérifier dans
@@ -273,8 +278,9 @@ Tout est détaillé dans `docs/SAUVEGARDES.md`. Ordre imposé par l'ADR-0001
   `/srv/backups/hayaflash/`. Ne pas démarrer la prod sans cette sauvegarde du staging.
 - [ ] **5b.4 Premier déploiement**
   ```bash
-  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod --dry-run
-  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod
+  cd /srv/hayaflash-prod && git fetch --tags origin
+  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod --ref <tag-validé> --dry-run
+  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod --ref <tag-validé>
   ```
   Puis créer le compte administrateur :
   `docker compose --project-directory /srv/hayaflash-prod -f /srv/hayaflash-prod/docker-compose.production.yml exec web python manage.py createsuperuser`.
