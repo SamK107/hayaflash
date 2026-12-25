@@ -40,3 +40,11 @@ Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
 | Formulaire du numéro de paiement sur PC | réussi : cases vides |
 | « Commander » sans réseau | réussi : « Connexion impossible » au-dessus du bouton |
 | Numéro sous « Commander · prix » | réussi : affiché sous le bouton après enregistrement (25/12, 17 h 58) |
+
+## État au 25/12 au soir
+
+| Contrôle | Validé ? | Preuve |
+|---|---|---|
+| « Marquer comme prévenu » | oui | ligne grisée « Prévenu le 25/12 à 06:28 » (capture du mainteneur) ; marque perdue si la personne se réinscrit (F-240) |
+| Commande en données mobiles (Wi-Fi coupé) | **non** | aucune commande prouvée par ce réseau (F-246) |
+| Vente mêlant deux grossistes et la boutique | test automatisé seulement | **non essayée à la main sur le staging** (F-245) |

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -40,8 +41,8 @@ class OrangeMoneyLineTests(TestCase):
         FlashSaleProduct.objects.create(flash_sale=self.sale, product=product)
         return product
 
-    def _import(self, product, number):
-        d = make_distributor(orange_money_number=number)
+    def _import(self, product, number, distributor_phone="+22371000001"):
+        d = make_distributor(phone=distributor_phone, orange_money_number=number)
         wp = make_wholesale(d)
         invite = ResellerInvite.objects.create(
             distributor=d, display_name="Awa", phone="+22370000001",
@@ -69,3 +70,35 @@ class OrangeMoneyLineTests(TestCase):
     def test_nothing_shown_when_distributor_number_is_empty(self):
         self._import(self._product("Robe importee"), "")
         self.assertNotIn(LINE, self._page())
+
+    def test_mixed_sale_shows_the_number_of_each_source(self):
+        """Deux grossistes + boutique sur une meme vente : chaque produit, son numero."""
+        self.seller.payment_phone = "+22376999999"
+        self.seller.save(update_fields=["payment_phone"])
+        from_a = self._product("Robe A")
+        from_b = self._product("Robe B")
+        from_c = self._product("Robe sans numero")
+        own = self._product("Sac maison")
+        self._import(from_a, "76 11 11 11", "+22371000001")
+        self._import(from_b, "76 22 22 22", "+22371000002")
+        self._import(from_c, "", "+22371000003")
+
+        cards = self._cards(self._page())
+
+        expected = {
+            from_a.pk: f"{LINE} 76 11 11 11",
+            from_b.pk: f"{LINE} 76 22 22 22",
+            from_c.pk: None,  # jamais de repli sur le numero de la boutique
+            own.pk: "Paiement sur le numéro +22376999999",
+        }
+        for pk, line in expected.items():
+            with self.subTest(product=pk):
+                found = re.findall(r"Paiement (?:par Orange Money sur|sur le numéro) [^<]+", cards[pk])
+                self.assertEqual(found, [line] if line else [])
+
+    @staticmethod
+    def _cards(html):
+        """Bloc « Commander » de chaque produit, jusqu'au bloc suivant."""
+        parts = re.split(r'id="order-cta-(\d+)"', html)
+        # Le dernier bloc s'arrete avant le pied de page : rien d'autre n'affiche ces libelles.
+        return {int(pk): block for pk, block in zip(parts[1::2], parts[2::2])}
