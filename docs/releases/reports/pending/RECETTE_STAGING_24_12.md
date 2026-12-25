@@ -23,6 +23,12 @@
 | Image du lien partagé (F-235) | réussi après un second correctif (affiche PNG de 2 Mo refusée par WhatsApp) | aperçu WhatsApp avec l'affiche, `?v=5` |
 | `/health/` public après déploiement | 200 | `curl` sur le VPS |
 
-Restent à tester : numéro de paiement de la boutique, réseau mobile, « Marquer comme prévenu ».
+## Tests du 25/12
+
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| « Marquer comme prévenu » | réussi (la marque est perdue après une nouvelle inscription, F-240) | ligne grisée « Prévenu le 25/12 à 06:28 » |
+| Numéro de paiement | enregistré et aperçu affiché ; **non vérifié sur la page de vente** (F-237, F-239) | captures du mainteneur |
+| Commande en données mobiles | **non concluant** : « Aucune connexion Internet » à l'écran, bouton sans réaction visible (F-238) | captures du mainteneur |
 
 Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
