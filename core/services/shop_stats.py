@@ -1,4 +1,8 @@
-"""Comptage distinct des boutiques et inscriptions a prendre en charge (SPEC_06 F2.2). Lecture seule."""
+"""Comptage distinct des boutiques (SPEC_06 F2.2). Lecture seule.
+
+L'alerte d'inscription est celle de `accounts/services/signup.py` (branche alertes) : une seule
+implementation.
+"""
 
 from __future__ import annotations
 
@@ -23,23 +27,3 @@ def shop_breakdown() -> dict[str, int]:
         "house": SellerProfile.objects.filter(is_house_shop=True).count(),
         "distributors": Distributor.objects.count(),
     }
-
-
-def new_signups():
-    """Vraies vendeuses inscrites seules et pas encore prises en charge (niveau de confiance 0).
-
-    Exclut les boutiques maison, les boutiques affiliees ou invitees par un grossiste,
-    les grossistes et l'equipe. Aucun envoi externe.
-    """
-    return (
-        SellerProfile.objects.filter(
-            is_house_shop=False,
-            trust_level=SellerProfile.TrustLevel.UNVERIFIED,
-            user__is_staff=False,
-            user__distributor__isnull=True,
-        )
-        .exclude(pk__in=_affiliated_ids())
-        .exclude(user__phone__in=ResellerInvite.objects.values("phone"))
-        .select_related("user")
-        .order_by("-created_at")
-    )

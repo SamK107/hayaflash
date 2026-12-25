@@ -41,6 +41,7 @@ LOCAL_APPS = [
     "notifications",
     "delivery",
     "distrib",
+    "studio",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -237,6 +238,7 @@ CLIENT_CONFIRMATION_AUTO_CANCEL = False
 
 # HayaFlash
 HAYAFLASH_PUBLIC_BASE_URL = "http://testserver"
+TEAM_ALERT_EMAILS: list[str] = []  # les tests d'alerte l'activent (override_settings)
 VIRAL_STATS_CACHE_SECONDS = 0
 VIRAL_PAGE_VERSION_TTL_SECONDS = 0
 PAYMENTS_WEBHOOK_SECRET = "test-webhook-secret"
@@ -263,3 +265,6 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = []
 X_FRAME_OPTIONS = "DENY"
 DATABASE_ROUTERS = ["config.db_router.DefaultRouter"]
+
+STUDIO_ENABLED = False  # les tests studio l'activent via override_settings
+STUDIO_REMBG_MODEL = "silueta"

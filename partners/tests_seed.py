@@ -8,6 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 
+from accounts.models import SellerProfile
 from partners.models import CommissionEntry, Partner, Payout, Referral
 from partners.tests_models import make_partner, make_seller
 
@@ -48,6 +49,11 @@ class SeedTests(TestCase):
             CommissionEntry.objects.count(),
             Payout.objects.count(),
         )
+
+    def test_demo_shops_are_marked_as_created_by_the_team(self):
+        run()
+        origins = SellerProfile.objects.values_list("signup_origin", flat=True)
+        self.assertEqual(set(origins), {"team"})
 
     def test_creates_three_partners_with_referrals_and_commissions(self):
         run()

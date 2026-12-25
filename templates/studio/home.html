@@ -1,0 +1,64 @@
+{% extends "studio/_layout.html" %}
+{% load static %}
+{% block title %}HayaStudio — HayaFlash{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div class="min-w-0">
+      <h1 class="text-2xl font-bold text-gray-900">HayaStudio</h1>
+      <p class="text-gray-500 text-sm">{{ shop_name }}{% if is_staff_mode %} · <a class="underline" href="{% url 'studio:pick' %}">changer de boutique</a>{% endif %}</p>
+    </div>
+    <div class="flex gap-4 text-sm font-semibold text-primary">
+      {% if lots %}<a href="#studio-lots-title">Mes lots</a>{% endif %}
+      <a href="{% url 'studio:poster' %}{{ shop_qs }}">Affiches</a>
+      <a href="{% url 'studio:brand' %}{{ shop_qs }}">Charte de la boutique</a>
+      {% if is_staff_mode %}<a href="{% url 'studio:indicators' %}">Indicateurs</a>{% endif %}
+    </div>
+  </div>
+  {% if remaining is not None %}<p class="text-xs text-gray-500 mb-3">Il te reste {{ remaining }} traitement{{ remaining|pluralize }} aujourd'hui.</p>{% endif %}
+
+  {% include "studio/_guide.html" %}
+  <form method="post" action="{% url 'studio:upload' %}" data-studio-submit="Envoi…" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 mb-6">
+    {% csrf_token %}
+    {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
+    <label class="block font-semibold text-gray-900 mb-1" for="studio-photos">Ajouter des photos</label>
+    <p class="text-xs text-gray-500 mb-3">Pose le produit sur une surface unie, en lumière du jour. JPEG, PNG ou WebP, 10 Mo max.</p>
+    <input id="studio-photos" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple class="block w-full text-sm mb-3">
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-60">Importer</button>
+  </form>
+
+  {% if lots %}
+  <section class="mb-6" aria-labelledby="studio-lots-title">
+    <h2 id="studio-lots-title" class="font-semibold text-gray-900 mb-2">Mes lots</h2>
+    <ul class="bg-white rounded-xl border divide-y">
+      {% for lot in lots %}
+      <li data-studio-lot><a href="{% url 'studio:batch' lot.token %}{{ shop_qs }}" class="flex items-center justify-between gap-3 px-4 min-h-[56px] text-sm">
+        <span class="min-w-0">
+          <span class="block font-medium text-gray-900">Lot du {{ lot.created_at|date:"d/m à H:i" }}</span>
+          <span class="block text-xs text-gray-500">{{ lot.total }} photo{{ lot.total|pluralize }}</span>
+        </span>
+        {% if lot.to_sort %}<span class="shrink-0 text-xs font-semibold text-primary">{{ lot.to_sort }} à trier</span>
+        {% else %}<span class="shrink-0 text-xs text-gray-500">tout est trié</span>{% endif %}
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if assets %}
+  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+    {% for a in assets %}
+    <a href="{% url 'studio:photo' a.pk %}{{ shop_qs }}" class="block bg-white rounded-xl border overflow-hidden">
+      {% with c=a.creations.all|first %}
+      <img loading="lazy" class="w-full aspect-square object-cover bg-gray-100" alt="{{ a.original_name }}"
+           src="{% if c %}{% url 'studio:file' 'creation' c.pk %}{% else %}{% url 'studio:file' 'original' a.pk %}{% endif %}{{ shop_qs }}">
+      {% endwith %}
+      <div class="p-2 text-xs text-gray-600 truncate">{{ a.original_name }}{% if a.creations.all %} · ✓{% endif %}</div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-gray-500 text-sm">Aucune photo pour le moment.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -40,7 +40,7 @@
     {% if current_flash_sale_id and can_view %}
     <div
       hx-get="{% url 'orders:seller_deliveries_summary' %}?flash_sale_id={{ current_flash_sale_id }}"
-      hx-trigger="load"
+      hx-trigger="load, every 10s"
       hx-swap="innerHTML"
     >
       {% include "delivery/partials/delivery_summary.html" %}

@@ -16,8 +16,8 @@
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
   var STALE_MS = 90000;      // au-dela, des messages non rafraichis ne sont plus montres
-  var SPAWN_MS = 3500;       // un nouveau message ; LIFE x SPAWN_MS = duree CSS (10,5 s)
-  var LIFE = 3;
+  var SPAWN_MS = 3000;       // un nouveau message ; une pastille reste VISIBLE x SPAWN_MS = 12 s
+  var VISIBLE = 4;           // quatre pastilles au plus ; la cinquieme s'efface en sortant
   var REDUCED_MS = 6000;
   var WELCOME_MS = 4500;
 
@@ -190,21 +190,34 @@
       spawn: function (minutes) {
         var list = data.messages.slice();
         if (data.time_template && minutes >= 1) {
-          list.splice(1, 0, { id: 'time', kind: 'time', text: data.time_template.replace('{min}', minutes) });
+          list.splice(1, 0, {
+            id: 'time',
+            kind: 'time',
+            text: data.time_template,
+            title: data.time_title,
+            detail: data.time_detail,
+            image: ''
+          });
         }
         var kept = this.reduced ? [] : this.items.filter(function (m) {
           m.age += 1;
-          return m.age < LIFE;
+          return m.age <= VISIBLE;
         });
         var previous = this.items.length ? this.items[this.items.length - 1].id : null;
         for (var i = 0; i < list.length; i++) {
           var next = list[cursor % list.length];
           cursor += 1;
-          // Jamais deux fois le meme message a l'ecran.
-          if (kept.some(function (m) { return m.id === next.id; })) continue;
+          // Jamais deux fois le meme message, ni deux fois la meme photo, a l'ecran.
+          if (kept.some(function (m) {
+            if (m.age >= VISIBLE) return false;  // en train de disparaitre
+            return m.id === next.id || (next.image && m.image === next.image);
+          })) continue;
           if (this.reduced && list.length > 1 && next.id === previous) continue;
           seq += 1;
-          kept.push({ key: seq, id: next.id, kind: next.kind, text: next.text, age: 0 });
+          kept.push({
+            key: seq, id: next.id, kind: next.kind, text: next.text,
+            title: next.title, detail: next.detail, image: next.image, age: 0
+          });
           break;
         }
         this.items = kept;

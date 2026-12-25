@@ -5,11 +5,15 @@ from __future__ import annotations
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
+
+from flash_sales.models import FlashSaleStatus
+from products.models import FlashSaleProduct
 
 from .access import distributor_required, reseller_required
 from .models import ImportedProduct, ResellerInvite, WholesaleProduct
-from .services import allocation, ceilings
+from .services import allocation, ceilings, pricing
 from .services.catalog import allocated_total, available_qty
 
 
@@ -18,6 +22,18 @@ def _text(exc: ValidationError) -> str:
 
 
 # ── Grossiste ─────────────────────────────────────────────────────────────
+
+
+def _lowest_price(product):
+    """Prix le plus bas auquel la boutique propose ce produit : prix normal ou promo
+    d'une vente en cours ou à venir (F-195)."""
+    promos = FlashSaleProduct.objects.filter(
+        product=product,
+        is_active=True,
+        promo_price__isnull=False,
+        flash_sale__end_time__gt=timezone.now(),
+    ).exclude(flash_sale__status__in=[FlashSaleStatus.CANCELLED, FlashSaleStatus.CLOSED])
+    return min([product.price, *promos.values_list("promo_price", flat=True)])
 
 
 @distributor_required
@@ -39,7 +55,7 @@ def stock(request):
                         "imported": i,
                         "in_shop": i.product.stock_available,
                         "sold": allocation.sold_qty(i),
-                        "below_minimum": i.product.price < wp.min_retail_price,
+                        "price_alert": pricing.price_alert(wp, _lowest_price(i.product)),
                         "blocked": ceilings.allocation_block_reason(distributor, i.invite),
                     }
                     for i in imports
@@ -102,7 +118,10 @@ def _my_invite(request, invite_pk: int) -> ResellerInvite:
 
 @reseller_required
 def reseller_catalog(request, invite_pk: int):
-    invite = _my_invite(request, invite_pk)
+    return _render_catalog(request, _my_invite(request, invite_pk))
+
+
+def _render_catalog(request, invite: ResellerInvite, pending: dict | None = None):
     imported_by_wp = {
         i.wholesale_product_id: i
         for i in invite.imports.select_related("product")
@@ -118,6 +137,7 @@ def reseller_catalog(request, invite_pk: int):
             "items": items,
             "suspended": invite.distributor.is_suspended,
             "blocked": ceilings.allocation_block_reason(invite.distributor, invite),
+            "pending": pending,
         },
     )
 
@@ -134,7 +154,11 @@ def reseller_import(request, invite_pk: int, wp_pk: int):
             wholesale_product=wp,
             retail_price=request.POST.get("retail_price", ""),
             actor=request.user,
+            price_confirm=request.POST.get("price_confirm", ""),
         )
+    except pricing.PriceNeedsConfirmation as exc:
+        pending = {"wp_pk": wp.pk, "price": request.POST.get("retail_price", ""), **exc.alert}
+        return _render_catalog(request, invite, pending)
     except ValidationError as exc:
         messages.error(request, _text(exc))
     else:

@@ -8,7 +8,7 @@ class ProductMediaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProductMedia
-        fields = ["media_type", "file_url", "video_url", "order"]
+        fields = ["media_type", "file_url", "video_url", "order", "role", "is_primary"]
 
     def get_file_url(self, obj):
         request = self.context.get("request")

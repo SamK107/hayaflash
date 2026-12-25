@@ -44,10 +44,10 @@ def _clean_fields(*, name, wholesale_price, min_retail_price, stock_total) -> di
     if not name:
         raise ValidationError("Indiquez le nom du produit.")
     wholesale = _whole_fcfa(wholesale_price, "Le prix de gros")
-    minimum = _whole_fcfa(min_retail_price, "Le prix de vente minimum")
+    minimum = _whole_fcfa(min_retail_price, "Le prix de vente conseillé")
     if minimum < wholesale:
         raise ValidationError(
-            "Le prix de vente minimum ne peut pas être inférieur au prix de gros "
+            "Le prix de vente conseillé ne peut pas être inférieur au prix de gros "
             "(le revendeur n'aurait aucune marge)."
         )
     if int(stock_total) < 0:

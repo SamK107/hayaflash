@@ -96,7 +96,13 @@ jobs:
             -lll -x "*/tests*.py,*/migrations/*,*/settings/test*.py" -q
 
       - name: pip-audit (CVE sur requirements.txt)
-        run: pip-audit -r requirements.txt --desc on
+        # Exception autorisee par le mainteneur le 23/12/2026, pour CETTE SEULE alerte :
+        # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), Pillow 13.0.0, ImageMath (division entiere).
+        # Aucune version corrigee a ce jour ; ImageMath n'est appele ni par notre code ni
+        # par nos dependances (seule mention : un commentaire dans qrcode).
+        # A FAIRE : passer a Pillow 13.1.0 des sa publication et RETIRER cette exception.
+        # A revoir au plus tard le 15/01/2027. Suivi : F-224 (docs/releases/v1.0.0-rc1.md).
+        run: pip-audit -r requirements.txt --desc on --ignore-vuln CVE-2026-137940
 
       - name: gitleaks (secrets dans l'historique)
         uses: gitleaks/gitleaks-action@v3

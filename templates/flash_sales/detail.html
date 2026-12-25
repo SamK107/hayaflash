@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load hf_images %}
 {% block title %}{{ sale.title }} — HayaFlash{% endblock %}
 {% block navbar %}{% include "partials/_nav_seller.html" %}{% endblock %}
 
@@ -12,7 +13,8 @@
     <span class="text-gray-700 font-medium truncate max-w-xs">{{ sale.title }}</span>
   </nav>
 
-  <div class="grid lg:grid-cols-3 gap-6">
+  {# grid-cols-1 : sans lui, la colonne prend la largeur de son plus long contenu et deborde sur mobile. #}
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
     <!-- Colonne principale -->
     <div class="lg:col-span-2 space-y-5">
@@ -27,11 +29,8 @@
         {% endif %}
         <div class="p-6">
           <div class="flex items-start justify-between gap-4">
-            <div>
+            <div class="min-w-0">
               <h1 class="text-xl font-bold text-gray-900">{{ sale.title }}</h1>
-              {% if sale.description %}
-              <p class="text-gray-500 text-sm mt-1">{{ sale.description }}</p>
-              {% endif %}
               {% with interest_count=sale.interests.count %}
               {% if interest_count > 0 %}
               <a href="{% url 'flash_sales:interests_detail' pk=sale.pk %}"
@@ -46,6 +45,10 @@
             <!-- Badge etat (calcule par l'heure, pas par le statut brut) -->
             {% include "flash_sales/partials/_seller_state_badge.html" with sale=sale large=True %}
           </div>
+
+          {% if sale.description %}
+          <div class="mt-3">{% include "partials/_description.html" with text=sale.description css="text-gray-500 text-sm" %}</div>
+          {% endif %}
 
           <div class="grid grid-cols-2 gap-4 mt-5 pt-5 border-t border-gray-50">
             <div>
@@ -74,16 +77,16 @@
 
       <!-- Produits -->
       <div class="bg-white rounded-2xl border border-gray-100 shadow-sm">
-        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-50">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-gray-50">
           <h2 class="font-bold text-gray-900 flex items-center gap-2">
             <i data-lucide="package" class="w-5 h-5 text-gray-400"></i>
             Produits ({{ products|length }})
           </h2>
-          {% if sale.status == "scheduled" %}
+          {% if sale.seller_state == "upcoming" or sale.seller_state == "live" %}
           <div class="flex items-center gap-2">
             <a href="{% url 'products:quick_publish' sale.pk %}"
                class="flex items-center gap-1.5 text-sm text-primary font-semibold hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors">
-              <i data-lucide="zap" class="w-4 h-4"></i>Publication rapide
+              <i data-lucide="zap" class="w-4 h-4"></i>{% if sale.seller_state == "live" %}Augmenter le stock{% else %}Publication rapide{% endif %}
             </a>
             <a href="{% url 'products:create' sale.pk %}"
                class="flex items-center gap-1.5 text-sm text-primary font-semibold hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors">
@@ -92,13 +95,19 @@
           </div>
           {% endif %}
         </div>
+        {% if sale.seller_state == "live" %}
+        <p class="px-6 py-2 text-xs text-amber-800 bg-amber-50">Vente en cours : tu peux ajouter des produits et augmenter le stock. Les prix déjà en vente sont figés.</p>
+        {% elif sale.seller_state != "upcoming" %}
+        <p class="px-6 py-2 text-xs text-gray-500 bg-gray-50">Vente terminée : lecture seule.</p>
+        {% endif %}
 
         {% if products %}
         <div class="divide-y divide-gray-50">
           {% for product in products %}
-          <div class="flex items-center gap-4 px-6 py-4 hover:bg-gray-50/50 transition-colors">
-            {% if product.media.all.0 %}
-            <img src="{{ product.media.all.0.file.url }}" alt="{{ product.name }}"
+          <div class="flex items-center gap-3 px-4 py-4 hover:bg-gray-50/50 transition-colors">
+            {% with img=product.primary_image %}
+            {% if img %}
+            <img {% photo_attrs img "48px" %} alt="{{ product.name }}"
                  class="w-12 h-12 rounded-xl object-cover flex-shrink-0 cursor-zoom-in"
                  loading="lazy" decoding="async"
                  data-zoom title="Double-clic pour agrandir">
@@ -107,13 +116,15 @@
               <i data-lucide="package" class="w-6 h-6 text-gray-300"></i>
             </div>
             {% endif %}
+            {% endwith %}
             <div class="flex-1 min-w-0">
-              <p class="font-medium text-gray-900 truncate">{{ product.name }}</p>
-              <p class="text-sm text-gray-400">{{ product.price|floatformat:"0g" }} FCFA · {{ product.unit }}</p>
+              <p class="font-medium text-gray-900 leading-snug">{{ product.name }}</p>
+              {% if product.promo_discount %}<p class="text-sm text-gray-400 whitespace-nowrap"><s><span class="sr-only">Prix normal </span>{{ product.catalog_price|floatformat:"0g" }} FCFA</s></p>{% endif %}
+              <p class="text-sm text-gray-400"><span class="whitespace-nowrap{% if product.promo_discount %} font-semibold text-green-700{% endif %}">{{ product.price|floatformat:"0g" }} FCFA</span> <span class="whitespace-nowrap">· {{ product.unit }}</span></p>
             </div>
             <!-- Barre de stock -->
             <div class="text-right flex-shrink-0">
-              <p class="text-sm font-semibold text-gray-700">{{ product.stock_available }}/{{ product.stock_initial }}</p>
+              <p class="text-sm font-semibold text-gray-700">{{ product.stock_available }}/{{ product.stock_capacity }}</p>
               <div class="w-20 h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
                 <div class="h-full rounded-full transition-all
                   {% if product.stock_percentage > 50 %}bg-green-400
@@ -122,7 +133,7 @@
                      style="width: {{ product.stock_percentage }}%"></div>
               </div>
             </div>
-            {% if sale.status == "scheduled" %}
+            {% if sale.seller_state == "upcoming" or sale.seller_state == "live" %}
             <a href="{% url 'products:edit' sale.pk product.pk %}"
                class="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors">
               <i data-lucide="pencil" class="w-4 h-4"></i>
@@ -135,7 +146,7 @@
         <div class="text-center py-10 text-gray-400">
           <i data-lucide="package-open" class="w-10 h-10 mx-auto mb-2 opacity-30"></i>
           <p class="text-sm">Aucun produit ajouté.</p>
-          {% if sale.status == "scheduled" %}
+          {% if sale.seller_state == "upcoming" or sale.seller_state == "live" %}
           <a href="{% url 'products:create' sale.pk %}"
              class="inline-flex items-center gap-1.5 mt-3 text-sm text-primary font-semibold hover:underline">
             <i data-lucide="plus" class="w-4 h-4"></i>Ajouter le premier produit
@@ -201,16 +212,10 @@
             <i data-lucide="square" class="w-4 h-4"></i>{% if st == "ended" %}Clôturer la vente{% else %}Fermer la vente{% endif %}
           </button>
         </form>
+        {% if st == "ended" %}{% include "flash_sales/_duplicate_button.html" %}{% endif %}
 
         {% else %}
-        <form method="post" action="{% url 'flash_sales:clone' sale.pk %}">
-          {% csrf_token %}
-          <button type="submit"
-                  class="w-full flex items-center justify-center gap-2 bg-primary text-white py-3 rounded-xl font-semibold hover:bg-red-700 transition-colors"
-                  data-hf-confirm="Reprendre cette vente ? Une copie sera créée avec les mêmes produits.">
-            <i data-lucide="copy-plus" class="w-5 h-5"></i>Reprendre cette vente
-          </button>
-        </form>
+        {% include "flash_sales/_duplicate_button.html" %}
         <a href="{% url 'orders:seller_dashboard' %}?flash_sale_id={{ sale.pk }}"
            class="w-full flex items-center justify-center gap-2 border border-gray-200 text-gray-600 py-2.5 rounded-xl font-medium hover:bg-gray-50 transition-colors">
           <i data-lucide="list" class="w-4 h-4"></i>Voir les commandes
@@ -249,3 +254,5 @@
   </div>
 </div>
 {% endblock %}
+
+{% block extra_js %}{% include "partials/_autorefresh.html" %}{% endblock %}

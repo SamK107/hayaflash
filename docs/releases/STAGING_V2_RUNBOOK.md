@@ -300,7 +300,7 @@ Ce qui doit être vrai pour autoriser **(a)** la fusion de la PR #111 (`integrat
 
 ## 7. Staging : toutes les images répondent 404 (`/media/`)
 
-**Statut : documentation seulement (phase C, 03/12/2026). Aucun serveur touché, rien de vérifié par l'assistant sur le VPS.**
+**Statut : F-169 corrigé sur le staging le 07/12/2026 (appliqué par le mainteneur, voir § 7.5). À refaire si HestiaCP régénère le vhost : le modèle personnalisé est reporté.**
 
 ### 7.1 Constat (rapporté par le fondateur, déjà cité dans F-169)
 
@@ -323,7 +323,16 @@ Hestia a déjà réintroduit ce bloc (`docs/RUNBOOK_JOUR_J.md:303`) : une correc
 - L'adresse d'une image affichée sur une page de vente de staging répond 200 avec un type `image/…`.
 - `https://staging.hayaflash.com/health/`, `https://hayaflash.com/health/`, `https://symain.africa` et `https://services.symain.africa` répondent 200.
 - Si l'image répond encore 404 alors que le bloc est supprimé : le fichier manque dans le volume des médias de staging (autre sujet).
+- Sonde automatique (F-169) : `infra/scripts/smoke_test.sh` demande la première image de `/ventes/`. Pour traverser le Nginx de l'hôte, la lancer avec l'URL publique : `SMOKE_PUBLIC_URL=https://staging.hayaflash.com SMOKE_HOST=staging.hayaflash.com bash infra/scripts/smoke_test.sh http://127.0.0.1:8020`. Sans `SMOKE_PUBLIC_URL`, la sonde passe par la pile et affiche « NOTE … l'hôte n'est pas couvert ». `SMOKE_REQUIRE_MEDIA=1` rend l'absence d'image fatale. Tests : `core/tests_smoke_script.py::SmokeMediaProbeTests`.
 
 ### 7.4 Retour arrière
 
 Remettre les deux copies sauvegardées, `nginx -t`, recharger.
+
+### 7.5 Application du 07/12/2026 (rapportée par le mainteneur)
+
+- Symptôme relevé après le déploiement de `7fab2b6` : images cassées partout ; la pile (`127.0.0.1:8020`) répondait `200 image/png`, le domaine public `404 text/html`. Cause : la règle de l'hôte (F-169), pas le déploiement.
+- Correction : seul le bloc `location /media/` a été retiré (`nginx.conf` lignes 10-13, `nginx.ssl.conf` lignes 12-15) ; `nginx -t` OK, Nginx rechargé.
+- Vérification : `/media/sellers/avatars/891e19f985d543e0b24a921118961fa7.png` par le domaine public : `200 image/png` ; `/health/` du staging et de la prod, `symain.africa` et `services.symain.africa` : 200.
+- Sauvegardes sur le serveur : `/root/staging-nginx.conf.20261207-0035`, `/root/staging-nginx.ssl.conf.20261207-0035`.
+- **Reste à faire** : modèle de vhost HestiaCP personnalisé (reporté). Tant qu'il n'existe pas, toute régénération du vhost remet le bloc : relancer la sonde `/media/` (§ 7.3) après chaque déploiement et après toute opération sur le domaine, puis refaire 7.2 si elle échoue.

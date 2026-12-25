@@ -16,7 +16,7 @@
   {% endwith %}
   <h2 class="dx-h2">{{ item.product.name }}</h2>
   {% if item.product.description %}<p class="dx-meta" style="margin-bottom:.5rem;">{{ item.product.description|linebreaksbr }}</p>{% endif %}
-  <p class="dx-meta">Prix de gros {{ item.product.wholesale_price|floatformat:0 }} FCFA · vente minimum {{ item.product.min_retail_price|floatformat:0 }} FCFA</p>
+  <p class="dx-meta">Prix de gros {{ item.product.wholesale_price|floatformat:0 }} FCFA · prix de vente conseillé {{ item.product.min_retail_price|floatformat:0 }} FCFA</p>
 
   {% if item.imported %}
   <div class="dx-alert dx-alert-ok" style="margin-top:.75rem;">
@@ -26,8 +26,15 @@
   {% else %}
   <form method="post" action="{% url 'distrib:reseller_import' invite.pk item.product.pk %}" hx-boost="false" class="dx-inline" style="margin-top:.75rem;">
     {% csrf_token %}
+    {% if pending and pending.wp_pk == item.product.pk %}
+    <div class="dx-alert dx-alert-bad" role="alert" style="width:100%;">
+      <strong>{{ pending.message }}</strong>
+      <label style="display:block;margin-top:.5rem;"><input type="checkbox" name="price_confirm" value="{{ pending.level }}" required>
+        {% if pending.level == "loss" %}Je confirme vendre à perte{% else %}Je confirme ce prix{% endif %}</label>
+    </div>
+    {% endif %}
     <div><label class="hf-label" for="price-{{ item.product.pk }}">Mon prix de vente (FCFA)</label>
-      <input class="hf-input" type="number" min="{{ item.product.min_retail_price|floatformat:0 }}" step="1" inputmode="numeric" name="retail_price" id="price-{{ item.product.pk }}" value="{{ item.product.min_retail_price|floatformat:0 }}" required></div>
+      <input class="hf-input" type="number" min="1" step="1" inputmode="numeric" name="retail_price" id="price-{{ item.product.pk }}" value="{% if pending and pending.wp_pk == item.product.pk %}{{ pending.price }}{% else %}{{ item.product.min_retail_price|floatformat:0 }}{% endif %}" required></div>
     <button type="submit" class="dx-btn">Importer</button>
   </form>
   {% endif %}

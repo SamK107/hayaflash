@@ -44,7 +44,7 @@
   </div>
   {% if row.confirmation.send_url %}
   <a href="{{ row.confirmation.send_url }}" target="_blank" rel="noopener"
-     class="flex items-center justify-center w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-xl text-sm">Envoyer la demande de confirmation</a>
+     class="flex items-center justify-center w-full border border-green-600 text-green-700 font-semibold py-2.5 rounded-xl text-sm">Relancer sur WhatsApp</a>
   {% elif row.confirmation.by_distributor %}
   <p class="text-xs text-gray-500">La demande de confirmation part du grossiste.</p>
   {% endif %}

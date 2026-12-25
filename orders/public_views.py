@@ -11,10 +11,12 @@ from functools import wraps
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from core.services import rate_limit
 from distrib.services.phones import display_phone
+from flash_sales.services.ordering import is_orderable_now
 from orders.models import Order, OrderStatus
 from orders.services import client_confirmation as service
 
@@ -52,17 +54,36 @@ def _order(token: str) -> Order:
     return order
 
 
+def _progress(order: Order) -> tuple[str, bool]:
+    """Etat affiche a la cliente et « deja paye ». Vide pour une commande annulee."""
+    if order.status == OrderStatus.CANCELLED:
+        return "", False
+    delivery = getattr(order, "delivery", None)
+    if delivery and delivery.cod_collected:
+        return "Commande livrée et payée. Merci !", True
+    if order.status == OrderStatus.DELIVERED:
+        return "Commande livrée. Le paiement reste à régler.", False
+    if delivery and delivery.status == delivery.Status.FAILED:
+        return "La livraison n'a pas abouti. La boutique te recontactera.", False
+    return {
+        OrderStatus.PENDING: "La boutique a reçu ta commande.",
+        OrderStatus.CONFIRMED: "La boutique prépare ta commande.",
+        OrderStatus.OUT_FOR_DELIVERY: "Ta commande est en cours de livraison.",
+    }.get(order.status, ""), False
+
+
 def _page(request, order: Order, *, error: str = "", status: int = 200) -> HttpResponse:
     seller = order.flash_sale.owner
     state = service.effective_state(order)
     items = [
         {
             "item": item,
-            "photo": next((m for m in item.product.media.all() if m.file), None),
+            "photo": item.product.primary_image,
             "line_total": item.price_snapshot * item.quantity,
         }
         for item in order.items.all()
     ]
+    progress, paid = _progress(order)
     return render(
         request,
         "orders/confirmation.html",
@@ -77,6 +98,15 @@ def _page(request, order: Order, *, error: str = "", status: int = 200) -> HttpR
             "expired": state == Order.ClientConfirmation.EXPIRED,
             "can_confirm": service.can_confirm(order),
             "can_decline": service.can_decline(order),
+            "progress": progress,
+            "paid": paid,
+            "shop_slug": seller.public_slug,
+            # Vente encore ouverte : la cliente y retourne directement pour continuer ses achats.
+            "sale_url": (
+                reverse("public_flash_sale", args=[order.flash_sale.public_slug])
+                if is_orderable_now(order.flash_sale)
+                else ""
+            ),
             "error": error,
         },
         status=status,

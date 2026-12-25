@@ -313,6 +313,12 @@ class PlanConfig(models.Model):
     duration_days = models.PositiveIntegerField(
         default=31, verbose_name="Durée (jours)"
     )
+    max_photos_per_product = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Photos par produit",
+        help_text="Vide = valeur par défaut (Gratuit 3, Medium 5, Pro 8, Business 10).",
+    )
     features = models.JSONField(
         default=list,
         blank=True,

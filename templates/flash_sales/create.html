@@ -107,7 +107,11 @@
             </template>
           </div>
         </div>
-        {{ form.description }}
+        <div x-data="{ n: 0 }" x-init="n = $el.querySelector('textarea').value.length" @input="n = $event.target.value.length">
+          {{ form.description }}
+          <p class="text-xs text-gray-400 mt-1 text-right" data-testid="description-counter"><span x-text="n">0</span> / 500</p>
+        </div>
+        {% if form.description.errors %}<p class="hf-error">{{ form.description.errors.0 }}</p>{% endif %}
         <p class="text-xs text-gray-400 mt-1">Vous pouvez dicter en bambara, français, wolof…</p>
         <input type="file" name="description_audio" class="hidden" x-ref="audioInput" accept="audio/*">
       </div>

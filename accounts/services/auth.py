@@ -4,7 +4,7 @@ from django.contrib.auth import authenticate, login
 from django.db import transaction
 from rest_framework.exceptions import AuthenticationFailed
 
-from accounts.models import SellerProfile, User
+from accounts.models import SellerProfile, SignupOrigin, User
 from core.legal import record_legal_acceptances
 
 
@@ -19,7 +19,9 @@ def register_user(validated_data: dict, request=None) -> User:
     user = User.objects.create_user(password=password, **validated_data)
 
     if create_seller_profile:
-        SellerProfile.objects.create(user=user, business_name=business_name)
+        SellerProfile.objects.create(
+            user=user, business_name=business_name, signup_origin=SignupOrigin.DIRECT
+        )
 
     record_legal_acceptances(user, request)
 

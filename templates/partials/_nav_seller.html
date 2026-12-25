@@ -1,4 +1,6 @@
-{% load static %}
+{% load hf_filters %}
+{% load static studio_tags %}
+{% studio_enabled as studio_on %}
 {# Navigation vendeur — inclus dans les templates du dashboard vendeur #}
 <nav class="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm"
      x-data="{ mobileOpen: false }">
@@ -85,7 +87,7 @@
           <button @click="open = !open" @click.outside="open = false"
                   class="flex items-center gap-2 p-1.5 rounded-xl hover:bg-gray-50 transition-colors">
             <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
-              <span class="text-primary font-bold text-sm">{{ request.user.get_short_name|default:request.user.phone|slice:":1"|upper }}</span>
+              {% with shop=request.user.seller_profile %}{% if shop.avatar %}<img src="{{ shop.avatar.url }}" alt="" class="w-full h-full rounded-full object-cover">{% else %}{% with letters=shop.business_name|default:request.user.display_name|initials %}{% if letters %}<span class="text-primary font-bold text-sm">{{ letters }}</span>{% else %}<i data-lucide="user" class="w-4 h-4 text-primary" aria-hidden="true"></i>{% endif %}{% endwith %}{% endif %}{% endwith %}
             </div>
             <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 transition-transform" :class="{ 'rotate-180': open }"></i>
           </button>
@@ -162,6 +164,13 @@
         {% endif %}
       </a>
 
+      {% if studio_on %}
+      <a href="{% url 'studio:home' %}"
+         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+        <i data-lucide="camera" class="w-5 h-5 text-primary"></i>HayaStudio
+      </a>
+      {% endif %}
+
       {% if user.is_staff %}
       <a href="{% url 'platform_admin' %}"
          class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-amber-700 hover:bg-gray-50 transition-colors">
@@ -175,7 +184,7 @@
                 class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
           <span class="flex items-center gap-3">
             <div class="w-5 h-5 bg-primary/10 rounded-full flex items-center justify-center">
-              <span class="text-primary font-bold text-xs">{{ request.user.get_short_name|default:request.user.phone|slice:":1"|upper }}</span>
+              {% with shop=request.user.seller_profile %}{% if shop.avatar %}<img src="{{ shop.avatar.url }}" alt="" class="w-full h-full rounded-full object-cover">{% else %}{% with letters=shop.business_name|default:request.user.display_name|initials %}{% if letters %}<span class="text-primary font-bold text-xs">{{ letters }}</span>{% else %}<i data-lucide="user" class="w-3 h-3 text-primary" aria-hidden="true"></i>{% endif %}{% endwith %}{% endif %}{% endwith %}
             </div>
             Mon compte
           </span>

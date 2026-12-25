@@ -25,9 +25,10 @@ class ImportedStockCapTests(Base):
     def setUp(self):
         super().setUp()
         now = timezone.now()
+        # Vente a venir : une vente en cours n'accepte pas de nouveau produit (F-192).
         self.sale = FlashSale.objects.create(
             owner=self.invite.seller, title="Vente",
-            start_time=now - timedelta(minutes=5), end_time=now + timedelta(hours=1),
+            start_time=now + timedelta(days=1), end_time=now + timedelta(days=1, hours=1),
         )
         self.api = APIClient()
         self.api.force_authenticate(user=self.invite.seller.user)

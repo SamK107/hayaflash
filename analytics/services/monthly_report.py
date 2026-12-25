@@ -143,7 +143,7 @@ def wa_link(phone: str) -> str:
 # --------------------------------------------------------------------------- liste
 
 
-def list_shops(*, search: str = "", newest_first: bool = False) -> list[dict]:
+def list_shops(*, search: str = "", newest_first: bool = False, origin: str = "") -> list[dict]:
     """Toutes les boutiques par ordre d'inscription — une seule requête agrégée."""
     now = timezone.now()
     sellers = (
@@ -169,11 +169,15 @@ def list_shops(*, search: str = "", newest_first: bool = False) -> list[dict]:
                 # SPEC_06 R-M1 : aucun lien vers le numero d'une boutique maison.
                 "wa_url": "" if seller.is_house_shop else wa_link(seller.user.phone),
                 "registered_at": seller.created_at,
+                "origin_label": seller.get_signup_origin_display(),
                 "plan": effective_plan(seller),
                 "last_sale": seller.last_sale,
                 "is_active": bool(seller.last_sale and seller.last_sale >= threshold),
             }
         )
+    # Filtres apres la numerotation : le rang reste le rang d'inscription global.
+    if origin:
+        rows = [r for r in rows if r["seller"].signup_origin == origin]
     needle = search.strip().lower()
     if needle:
         digits = "".join(ch for ch in needle if ch.isdigit())

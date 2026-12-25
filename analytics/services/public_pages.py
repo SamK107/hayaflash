@@ -6,7 +6,11 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from accounts.models import SellerProfile
-from analytics.aggregators.seller_stats import get_seller_public_stats
+from analytics.aggregators.seller_stats import (
+    PUBLIC_COUNT_MIN_ORDERS,
+    get_seller_public_stats,
+    public_order_count,
+)
 from analytics.services.cache import (
     flash_page_version_key,
     get_page_version,
@@ -27,6 +31,7 @@ from analytics.services.share_links import (
 )
 from flash_sales.models import FlashSale, FlashSaleStatus
 from flash_sales.services.ordering import ORDERABLE_STATUSES, live_now_q, upcoming_q
+from flash_sales.services.refresh import shop_refresh
 
 
 def _seller_display_name(profile: SellerProfile) -> str:
@@ -98,6 +103,12 @@ def _ended_sale_context(flash_sale: FlashSale) -> dict[str, Any]:
     }
 
 
+def _initials(name: str) -> str:
+    """« BAMBA DIXER » -> « BD » ; vide si le nom ne commence par aucune lettre."""
+    words = [w for w in name.split() if w[:1].isalpha()]
+    return "".join(w[0] for w in words[:2]).upper()
+
+
 def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any]:
     cleaned = (slug or "").strip().lower()
     if not cleaned or len(cleaned) > 80:
@@ -112,6 +123,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
             "business_name",
             "user__display_name",
             "updated_at",
+            "avatar",
         )
         .first()
     )
@@ -154,7 +166,8 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         slug=cleaned,
         version=version,
         extra=(
-            f"{stats['total_orders']}:{len(active_sales)}:"
+            f"{stats['total_orders']}:{len(active_sales)}:{seller.avatar.name}:"
+            f"{_seller_display_name(seller)}:"
             + ",".join(f"{s.pk}@{s.start_time:%Y%m%d%H%M}" for s in upcoming_sales)
         ),
     )
@@ -164,10 +177,14 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "seller_name": _seller_display_name(seller),
         "seller_slug": seller.public_slug,
         "seller_id": seller.pk,
+        "shop_avatar_url": seller.avatar.url if seller.avatar else "",
+        "shop_initials": _initials(_seller_display_name(seller)),
         "active_sales": active_sales,
         "upcoming_sales": upcoming_sales,
+        "refresh": shop_refresh(active_sales, upcoming_sales),
         "total_orders": stats["total_orders"],
         "products_sold": stats["products_sold"],
+        "show_counts": stats["total_orders"] >= PUBLIC_COUNT_MIN_ORDERS,
         "seller_url": seller_url,
         "whatsapp_url": whatsapp_tracked,
         "whatsapp_mobile_url": wa["mobile"],
@@ -275,7 +292,9 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         version=version,
         extra=f"{page_state}:{len(products)}:"
         + (f"{next_sale.pk}@{next_sale.start_time:%Y%m%d%H%M}" if next_sale else "-")
-        + (f":{ended['ended_stats']['items_sold']}" if ended else ""),
+        + (f":{ended['ended_stats']['items_sold']}" if ended else "")
+        # F-237 : un numero de paiement change doit toujours changer l'ETag.
+        + ":" + "|".join(r["orange_money_number"] or r["payment_phone"] for r in product_links),
     )
 
     return {
@@ -284,6 +303,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         "seller_name": _seller_display_name(flash_sale.owner),
         "seller_slug": flash_sale.owner.public_slug,
         "seller_id": flash_sale.owner_id,
+        "shop_orders": public_order_count(flash_sale.owner_id),
         "is_live": is_live,
         "client_confirmation_enabled": confirmation_enabled(),
         "page_state": page_state,

@@ -16,6 +16,8 @@ import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from ._team_alerts import parse_email_list
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env", override=False)
@@ -244,6 +246,7 @@ INSTALLED_APPS = [
     "delivery",
     "assist",
     "distrib",
+    "studio",
     # Requis par `celery beat --scheduler django_celery_beat.schedulers:DatabaseScheduler`
     # (docker-compose.production.yml) : sans lui, beat ne demarre pas (F-20).
     "django_celery_beat",
@@ -380,7 +383,11 @@ PROTECTED_MEDIA_URL_PREFIX = "/_protected_media/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
-# Public base URL f
+# URL publique de base (liens partages, QR codes, e-mails internes). Vide : l'hote de la
+# requete est utilise.
+HAYAFLASH_PUBLIC_BASE_URL = os.environ.get("HAYAFLASH_PUBLIC_BASE_URL", "").strip()
+
+# E-mail (SMTP)
 # ---------------------------------------------------------------------------
 # Console par defaut (dev, tests) ; en staging/prod, EMAIL_BACKEND=
 # django.core.mail.backends.smtp.EmailBackend + les variables EMAIL_* (SMTP LWS
@@ -404,6 +411,9 @@ if os.environ.get("DEFAULT_FROM_EMAIL"):
 SERVER_EMAIL = os.environ.get("SERVER_EMAIL") or globals().get(
     "DEFAULT_FROM_EMAIL", "root@localhost"
 )
+# Alerte a l'equipe a chaque inscription publique : adresses separees par des virgules.
+# Vide (defaut) = desactive. A renseigner dans le .env du serveur.
+TEAM_ALERT_EMAILS = parse_email_list(os.environ.get("TEAM_ALERT_EMAILS", ""))
 
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -449,6 +459,8 @@ CELERY_TIMEZONE = TIME_ZONE
 # docker-compose*.yml (core/tests_celery_queues.py). F-89 : sans file par defaut
 # explicite, les taches partaient dans « celery », que personne ne consommait.
 CELERY_WORKER_QUEUES = ("default", "flash_sales", "notifications")
+# HayaStudio : file dediee, consommee par le seul service worker-studio (SPEC_09).
+CELERY_TASK_ROUTES = {"studio.*": {"queue": "studio"}}
 CELERY_TASK_DEFAULT_QUEUE = "default"
 CELERY_TASK_TRACK_STARTED = True
 
@@ -676,3 +688,10 @@ SENTRY_DSN = (os.environ.get("SENTRY_DSN") or "").strip()
 # Note: do not open DB connections here — Django is still binding settings to
 # ``django.db.connections`` during import. Use ``python manage.py migrate`` or a
 # deployment probe to verify connectivity after startup.
+
+# ── HayaStudio (SPEC_09) ──────────────────────────────────────────────────────
+STUDIO_ENABLED = _env_bool("STUDIO_ENABLED", default="false")
+STUDIO_REMBG_MODEL = (os.environ.get("STUDIO_REMBG_MODEL") or "silueta").strip()
+if STUDIO_ENABLED:
+    # Purge quotidienne (file `studio`, consommee par worker-studio uniquement).
+    CELERY_BEAT_SCHEDULE["studio-cleanup"] = {"task": "studio.cleanup", "schedule": 86400.0}

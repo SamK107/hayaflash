@@ -344,3 +344,54 @@ class TokenLogMaskTests(SimpleTestCase):
         self.assertIn("(?<hf_cpfx>/c/)", conf)
         self.assertIn("(?<hf_crpfx>.*?/c/)", conf)
         self.assertIn("location ^~ /c/", conf)
+
+
+@ON
+class ConfirmationProgressTests(ConfirmationBase):
+    """La page de la cliente suit la commande et ramene a la boutique."""
+
+    def page(self, order):
+        return self.client.get(self.url(order))
+
+    def test_open_sale_leads_back_to_the_sale_and_offers_the_shop(self) -> None:
+        order = self.order()
+        resp = self.page(order)
+        self.assertContains(resp, "Continuer mes achats")
+        self.assertContains(resp, reverse("public_flash_sale", args=[order.flash_sale.public_slug]))
+        self.assertContains(resp, reverse("public_seller", args=[self.seller.public_slug]))
+
+    def test_closed_sale_only_offers_the_shop(self) -> None:
+        order = self.order()
+        type(order.flash_sale).objects.filter(pk=order.flash_sale_id).update(
+            end_time=timezone.now() - timedelta(minutes=1)
+        )
+        resp = self.page(order)
+        self.assertNotContains(resp, "Continuer mes achats")
+        self.assertContains(resp, "Voir la boutique")
+
+    def test_follows_preparation_and_delivery(self) -> None:
+        order = self.order()
+        self.assertContains(self.page(order), "La boutique a reçu ta commande")
+        self.seller_action(order, "confirm")
+        self.assertContains(self.page(order), "La boutique prépare ta commande")
+        self.seller_action(order, "start_delivery", assigned_to="Moussa")
+        self.assertContains(self.page(order), "en cours de livraison")
+
+    def test_paid_order_hides_the_payment_text(self) -> None:
+        order = self.order()
+        self.seller_action(order, "confirm")
+        self.seller_action(order, "start_delivery", assigned_to="Moussa")
+        self.seller_action(order, "mark_delivered", cod_collected=True)
+        resp = self.page(order)
+        self.assertContains(resp, "Commande livrée et payée")
+        self.assertNotContains(resp, "te contactera pour le paiement")
+        self.assertNotContains(resp, WARNING)
+
+    def test_delivered_but_unpaid_keeps_the_payment_block(self) -> None:
+        order = self.order()
+        self.seller_action(order, "confirm")
+        self.seller_action(order, "start_delivery", assigned_to="Moussa")
+        self.seller_action(order, "mark_delivered", cod_collected=False)
+        resp = self.page(order)
+        self.assertContains(resp, "Le paiement reste à régler")
+        self.assertContains(resp, WARNING)

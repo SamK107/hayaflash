@@ -316,7 +316,7 @@ class DistribSettlement(models.Model):
     quantity = models.PositiveIntegerField()
     sale_amount = _fcfa()
     wholesale_amount = _fcfa()
-    reseller_margin = _fcfa()
+    reseller_margin = _fcfa()  # negative = vente a perte, jamais masquee (F-199)
     commission_amount = _fcfa(default=Decimal("0"))
     commission_billable = models.BooleanField(default=False)
 
@@ -355,6 +355,10 @@ class DistribSettlement(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def is_loss(self) -> bool:
+        return self.reseller_margin < 0
 
     class Meta:
         ordering = ["-created_at", "-pk"]

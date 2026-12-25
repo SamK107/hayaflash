@@ -13,10 +13,21 @@ Aucune donnee par visiteur dans ce HTML : compatible avec le cache public de la 
        :style="{ '--hf-feed-lift': lift + 'px' }">
     <div aria-hidden="true">
       <template x-for="m in items" :key="m.key">
-        <p class="hf-feed-msg" :class="'hf-feed-msg--' + m.kind"><span class="hf-feed-text" x-text="m.text"></span></p>
+        <div class="hf-feed-slot" :class="'hf-feed-slot--' + m.age">
+          <p class="hf-feed-msg" :class="'hf-feed-msg--' + m.kind">
+            <span class="hf-feed-ring">
+              <template x-if="m.image"><img class="hf-feed-photo" :src="m.image" alt=""></template>
+              <template x-if="!m.image"><svg class="hf-feed-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></template>
+            </span>
+            <span class="hf-feed-text"><span class="hf-feed-title" x-text="m.title"></span><span class="hf-feed-detail" x-text="m.detail"></span></span>
+          </p>
+        </div>
       </template>
     </div>
-    <p class="hf-feed-welcome" role="status" x-show="welcome" x-cloak><span class="hf-feed-text" x-text="welcome"></span></p>
+    <p class="hf-feed-welcome" role="status" x-show="welcome" x-cloak>
+      <span class="hf-feed-ring"><svg class="hf-feed-bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span>
+      <span class="hf-feed-text"><span class="hf-feed-title" x-text="welcome"></span></span>
+    </p>
   </div>
 </div>
 {% if load_buyer %}<script src="{% static 'js/hf-live-pulse.js' %}" defer></script>

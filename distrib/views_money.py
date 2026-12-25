@@ -74,6 +74,7 @@ def statement_detail(request, pk: int):
         request,
         "distrib/statement_detail.html",
         {"distributor": request.distributor, "statement": statement, "lines": lines,
+         "loss_count": sum(1 for line in lines if line.is_loss),
          "payouts": statement.payouts.order_by("attempt")},
     )
 

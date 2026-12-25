@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load hf_images %}
 {% block title %}Ma commande — HayaFlash{% endblock %}
 {% block meta_description %}Confirmation d'une commande HayaFlash.{% endblock %}
 {# Lien privé : aucune balise canonique ni Open Graph (elles reprendraient le jeton). #}
@@ -20,6 +21,10 @@
       <p class="text-sm text-gray-500">Boutique : {{ shop_name }}</p>
     </div>
 
+    {% if progress %}
+    <div class="bg-white border border-gray-100 shadow-sm rounded-2xl p-4 text-sm font-semibold text-gray-900" role="status" data-testid="order-progress">{{ progress }}</div>
+    {% endif %}
+
     {% if error %}
     <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
       <p class="font-semibold">{{ error }}</p>
@@ -39,7 +44,7 @@
       {% for row in items %}
       <div class="flex items-start gap-3">
         {% if row.photo %}
-        <img src="{{ row.photo.file.url }}" alt="{{ row.item.product_name_snapshot }}" class="w-20 h-20 rounded-xl object-cover shrink-0" decoding="async">
+        <img {% photo_attrs row.photo "80px" %} alt="{{ row.item.product_name_snapshot }}" class="w-20 h-20 rounded-xl object-cover shrink-0" decoding="async">
         {% endif %}
         <div class="flex-1">
           <p class="font-semibold text-gray-900">{{ row.item.product_name_snapshot }}</p>
@@ -55,7 +60,7 @@
       {% if delivery_zones %}<p class="text-sm text-gray-600">Zones de livraison de la boutique : {{ delivery_zones }}</p>{% endif %}
     </div>
 
-    {% if not cancelled %}
+    {% if not cancelled and not paid %}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
       {% if payment_phone %}
       <p class="text-sm text-gray-600">Numéro qui recevra le paiement (Orange Money)</p>
@@ -78,6 +83,12 @@
       {% csrf_token %}
       <button type="submit" class="text-sm text-gray-500 underline py-2" data-hf-confirm="Annuler ta commande ?">Annuler ma commande</button>
     </form>
+    {% endif %}
+    {% if sale_url %}
+    <a href="{{ sale_url }}" class="block w-full text-center font-semibold py-3 rounded-xl text-sm {% if can_confirm %}border border-gray-200 bg-white text-gray-700{% else %}bg-primary text-white{% endif %}" data-testid="continue-shopping">Continuer mes achats</a>
+    {% if shop_slug %}<p class="text-center"><a href="{% url 'public_seller' shop_slug %}" class="inline-block text-sm text-gray-500 underline py-2" data-testid="back-to-shop">Voir la boutique</a></p>{% endif %}
+    {% elif shop_slug %}
+    <a href="{% url 'public_seller' shop_slug %}" class="block w-full text-center border border-gray-200 bg-white text-gray-700 font-semibold py-3 rounded-xl text-sm" data-testid="back-to-shop">Voir la boutique</a>
     {% endif %}
   </div>
 </div>

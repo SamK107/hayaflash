@@ -40,7 +40,12 @@ commande de ce runbook ne doit les toucher (voir l'étape 5 bis).
   `ALLOWED_HOSTS` contient `localhost` (le healthcheck du conteneur interroge `localhost`).
 - Un `docker compose restart` **ne relit pas** le `.env` : pour appliquer un changement de
   variable, recréer les conteneurs avec `deploy_vps.sh` (ou `up -d --force-recreate`).
-Déploiement : `infra/scripts/deploy_vps.sh <dossier_pile>` (manuel outillé).
+Déploiement : `infra/scripts/deploy_vps.sh <dossier_pile> --ref <référence>` (manuel outillé).
+- ⚠ **Ne jamais lancer `deploy_vps.sh` sans `--ref`** : sans lui, le script déploie
+  `origin/main`, quoi qu'il contienne. Staging : la branche validée ; **production : un tag
+  validé sur le staging**, jamais `origin/main`.
+- `--dry-run` ne fait pas le `git fetch` : lancer `git fetch --tags origin` avant, sinon la
+  cible affichée peut être périmée.
 L'ancien `infra/scripts/deploy.sh` (images GHCR) ne sert plus tant que les jobs
 `deploy-*` de GitHub Actions sont en `if: false`.
 
@@ -97,7 +102,8 @@ L'ancien `infra/scripts/deploy.sh` (images GHCR) ne sert plus tant que les jobs
   ```
   Minimum requis : `ENVIRONMENT=prod` (ou `staging`), `SECRET_KEY`,
   `ALLOWED_HOSTS`, `DATABASE_URL` ou `DB_*`, `REDIS_URL`, `PROD_DOMAIN`, les
-  clés Orange Money, variables e-mail `EMAIL_*` (`.env.example`).
+  clés Orange Money, variables e-mail `EMAIL_*` (`.env.example`) ; facultatif :
+  `TEAM_ALERT_EMAILS` (voir « Alertes d'inscription » en fin de runbook).
   **Ne pas** définir `CSP_REPORT_ONLY` (défaut `true`, voir étape 6).
   Attendu : `stat -c '%a %U' /srv/hayaflash/.env` → `600 sam`.
   Retour arrière : éditer le fichier. Il n'est jamais commité.
@@ -129,12 +135,12 @@ vérification de `/health/` et affichage du retour arrière.
 - [ ] **3.1 Essai à blanc (staging)**
   ```bash
   cd /srv/hayaflash && git fetch origin
-  bash infra/scripts/deploy_vps.sh /srv/hayaflash --dry-run
+  bash infra/scripts/deploy_vps.sh /srv/hayaflash --ref <branche-ou-tag-validé> --dry-run
   ```
   Attendu : les 7 étapes affichées, rien de modifié.
 - [ ] **3.2 Déploiement réel (staging)**
   ```bash
-  bash infra/scripts/deploy_vps.sh /srv/hayaflash
+  bash infra/scripts/deploy_vps.sh /srv/hayaflash --ref <branche-ou-tag-validé>
   ```
   Attendu : liste des commits et des changements sensibles, confirmation à taper
   (`oui`), puis `✓ Deploiement termine`. À **chaque** déploiement, après la recréation de
@@ -159,7 +165,7 @@ vérification de `/health/` et affichage du retour arrière.
 - [ ] **4.1 Sentry** : un projet Sentry **distinct** pour la prod (celui du
   staging garde son propre DSN). Ajouter **à la main** la ligne `SENTRY_DSN=...`
   dans `/srv/hayaflash-prod/.env` (600), puis recréer les conteneurs avec
-  `bash infra/scripts/deploy_vps.sh /srv/hayaflash-prod` : un simple `restart`
+  `bash infra/scripts/deploy_vps.sh /srv/hayaflash-prod --ref <tag-validé>` : un simple `restart`
   **ne relit pas** le `.env`.
   Puis déclencher une erreur de test (`cd /srv/hayaflash-prod && docker compose -f docker-compose.production.yml
   exec -T web python manage.py shell -c "import sentry_sdk; sentry_sdk.capture_message('test prod')"`) et vérifier dans
@@ -272,8 +278,9 @@ Tout est détaillé dans `docs/SAUVEGARDES.md`. Ordre imposé par l'ADR-0001
   `/srv/backups/hayaflash/`. Ne pas démarrer la prod sans cette sauvegarde du staging.
 - [ ] **5b.4 Premier déploiement**
   ```bash
-  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod --dry-run
-  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod
+  cd /srv/hayaflash-prod && git fetch --tags origin
+  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod --ref <tag-validé> --dry-run
+  bash /srv/hayaflash-prod/infra/scripts/deploy_vps.sh /srv/hayaflash-prod --ref <tag-validé>
   ```
   Puis créer le compte administrateur :
   `docker compose --project-directory /srv/hayaflash-prod -f /srv/hayaflash-prod/docker-compose.production.yml exec web python manage.py createsuperuser`.
@@ -398,3 +405,33 @@ programme partenaires. Chaque étape est une décision explicite du mainteneur.
   Publication rapide, abonnement, installation PWA. Console sans « Refused to… ».
   Retour arrière (immédiat, sans redéploiement) : retirer
   `CSP_REPORT_ONLY=false` du `.env`, puis redémarrer `web`.
+
+---
+
+## Alertes d'inscription et prise en charge des nouvelles boutiques
+
+### Réglage (dans le `.env` **du serveur**, jamais dans le dépôt)
+
+- `TEAM_ALERT_EMAILS=adresse1,adresse2` : un e-mail à ces adresses à chaque inscription publique.
+  Vide ou absent = désactivé. Le fichier compose n'est pas modifié.
+- L'envoi passe par le worker Celery et exige les variables `EMAIL_*` en SMTP (étape 2.1) ; avec le
+  backend console, l'e-mail s'écrit seulement dans les journaux du worker.
+- `HAYAFLASH_PUBLIC_BASE_URL` (facultatif) : s'il est renseigné, il prime pour le lien de l'e-mail
+  **et** pour les liens de partage et QR codes. ⚠️ Avant ce changement la variable n'était pas lue :
+  vérifier sa valeur dans le `.env` de chaque pile avant de déployer.
+- Après modification du `.env`, recréer `web` et `worker` (un simple `restart` ne relit pas le `.env`).
+- Le déploiement applique les migrations `accounts 0010` et `0011` (ajout de champs et reprise
+  depuis les parrainages).
+
+### Procédure « chaque matin »
+
+1. Ouvrir `/platform-admin/` : tuile « Nouvelles inscriptions (7 jours) », répartition par origine.
+2. Cliquer sur « À prendre en charge : N » (liste d'admin filtrée, toutes anciennetés).
+3. Pour chaque boutique : ouvrir sa fiche (`/platform-admin/boutiques/`, tri « Plus récentes
+   d'abord », colonne Origine) et contacter la vendeuse sur WhatsApp.
+4. Revenir à la liste d'admin, cocher les boutiques contactées, action « Marquer comme prise en
+   charge ». La date est enregistrée, le journal d'audit reçoit `seller.handled`, le compteur baisse.
+5. Ouvrir le tableau de bord partenaires : panneau Alertes (dont « essai échu »).
+
+L'e-mail n'est pas réessayé en cas de panne : la tuile reste la référence.
+

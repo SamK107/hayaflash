@@ -32,3 +32,22 @@ class HomeHeaderMobileTests(TestCase):
         self.client.logout()
         html = self.client.get("/").content.decode()
         self.assertNotIn("hf-nav-dash", html.split("</style>")[-1])
+
+    def test_single_logo_and_account_menu_stays_above_the_home_header(self):
+        html = self.client.get("/").content.decode()
+        self.assertNotIn('class="nav-brand"', html)
+        self.assertIn("z-index:40; border-bottom", html)
+
+    def test_anonymous_keeps_the_home_logo(self):
+        self.client.logout()
+        self.assertIn('class="nav-brand"', self.client.get("/").content.decode())
+
+
+class AccountInitialTests(TestCase):
+    def test_initials_are_letters_or_nothing(self):
+        from core.templatetags.hf_filters import initials
+
+        self.assertEqual(initials("bamba dixer"), "BD")
+        self.assertEqual(initials(" Élise"), "É")
+        for name in ("", None, "+22311223344", "7 77"):
+            self.assertEqual(initials(name), "")

@@ -1,0 +1,15 @@
+{% extends "studio/_layout.html" %}
+{% block title %}Charte — HayaStudio{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-6">
+  <a href="{% url 'studio:home' %}{{ shop_qs }}" class="text-sm text-gray-500">← HayaStudio</a>
+  <h1 class="text-xl font-bold text-gray-900 mt-1 mb-4">Charte de {{ shop_name }}</h1>
+  <form method="post" enctype="multipart/form-data" class="bg-white rounded-xl border p-4 space-y-3">
+    {% csrf_token %}
+    {% if is_staff_mode %}<input type="hidden" name="shop" value="{{ shop.pk }}">{% endif %}
+    {{ form.as_p }}
+    {% if kit.logo %}<img class="h-16" alt="Logo" src="{% url 'studio:file' 'logo' kit.pk %}{{ shop_qs }}">{% endif %}
+    <button type="submit" class="bg-primary text-white px-5 py-2.5 rounded-xl font-semibold">Enregistrer</button>
+  </form>
+</div>
+{% endblock %}

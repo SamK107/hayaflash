@@ -16,7 +16,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.models import SellerProfile
+from accounts.models import SellerProfile, SignupOrigin
 from flash_sales.models import FlashSale, FlashSaleStatus
 from orders.models import Order
 from partners.models import (
@@ -145,7 +145,9 @@ class Command(BaseCommand):
             if created:
                 user.set_unusable_password()
                 user.save()
-            seller, _ = SellerProfile.objects.get_or_create(user=user, defaults=dict(business_name=shop))
+            seller, _ = SellerProfile.objects.get_or_create(
+                user=user, defaults=dict(business_name=shop, signup_origin=SignupOrigin.TEAM)
+            )
             referral, _ = Referral.objects.get_or_create(
                 seller=seller,
                 defaults=dict(

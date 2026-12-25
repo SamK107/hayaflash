@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Numéro de paiement — HayaFlash{% endblock %}
 {% block navbar %}{% include "partials/_nav_seller.html" %}{% endblock %}
+{% block extra_head %}{% include "partials/_hf_form_styles.html" %}{% endblock %}
 
 {% block content %}
 <div class="max-w-2xl mx-auto px-4 py-8 space-y-5">
@@ -19,9 +20,9 @@
     {% include "accounts/_payment_phone_notice.html" %}
     <p class="text-sm text-gray-700">
       {% if current %}Numéro actuel : <strong>{{ current }}</strong>
-      {% elif profile.is_house_shop %}Aucun numéro de paiement n'est indiqué.
-      {% else %}Aucun autre numéro : tes clientes voient ton numéro de connexion, <strong>{{ request.user.phone }}</strong>.{% endif %}
+      {% else %}Aucun numéro de paiement indiqué : aucun numéro n'est affiché à tes clientes.{% endif %}
     </p>
+    {% if current %}{% include "accounts/_payment_phone_preview.html" with number=current %}{% endif %}
     <p class="text-xs text-gray-400">Pour les produits d'un grossiste, c'est le numéro du grossiste qui est affiché. Les commandes déjà passées gardent leur numéro.</p>
 
     <form method="post" class="space-y-4">
@@ -38,8 +39,9 @@
         {% if form.national.errors %}<p class="text-xs text-red-500 mt-1">{{ form.national.errors.0 }}</p>{% endif %}
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1.5" for="{{ form.current_password.id_for_label }}">Ton mot de passe HayaFlash</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5" for="{{ form.current_password.id_for_label }}">{{ form.current_password.label }}</label>
         {{ form.current_password }}
+        <p class="text-xs text-gray-500 mt-1">Ce n'est <strong>pas</strong> ton code secret Orange Money. Ne le saisis jamais ici.</p>
         {% if form.current_password.errors %}<p class="text-xs text-red-500 mt-1">{{ form.current_password.errors.0 }}</p>{% endif %}
       </div>
       <button type="submit" class="w-full bg-primary text-white py-3.5 rounded-xl font-semibold">Enregistrer</button>

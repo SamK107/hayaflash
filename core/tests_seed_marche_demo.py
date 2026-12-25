@@ -97,6 +97,9 @@ class SeedContentTests(TestCase):
     def demo_sales(self):
         return FlashSale.objects.filter(owner__user__phone__startswith=DEMO_PHONE_PREFIX)
 
+    def test_shops_are_marked_as_created_by_the_team(self) -> None:
+        self.assertEqual(set(SellerProfile.objects.values_list("signup_origin", flat=True)), {"team"})
+
     def test_shops_are_clearly_demo_with_avatars(self) -> None:
         shops = SellerProfile.objects.filter(user__phone__startswith=DEMO_PHONE_PREFIX)
         self.assertEqual(shops.count(), 8)

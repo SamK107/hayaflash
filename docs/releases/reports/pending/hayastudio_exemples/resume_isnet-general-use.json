@@ -1,0 +1,83 @@
+{
+ "model": "isnet-general-use",
+ "images": 10,
+ "load_s": 0.92,
+ "mem_base_mb": 165,
+ "mem_after_load_mb": 531,
+ "mem_peak_mb": 1719,
+ "cutout_s_mean": 4.48,
+ "cutout_s_max": 5.52,
+ "cutout_s_first": 4.48,
+ "rows": [
+  {
+   "image": "chaussures/baskets-bleu-marine.jpg",
+   "cutout_s": 4.48,
+   "total_s": 4.69,
+   "alpha_ratio": 0.297,
+   "rss_mb": 1016
+  },
+  {
+   "image": "chaussures/escarpins-dores.png",
+   "cutout_s": 4.84,
+   "total_s": 5.12,
+   "alpha_ratio": 0.208,
+   "rss_mb": 1691
+  },
+  {
+   "image": "cosmetiques/beurre-de-karite-pur.jpg",
+   "cutout_s": 3.88,
+   "total_s": 4.08,
+   "alpha_ratio": 0.574,
+   "rss_mb": 1691
+  },
+  {
+   "image": "cosmetiques/savon-noir-africain.jpg",
+   "cutout_s": 4.28,
+   "total_s": 4.44,
+   "alpha_ratio": 0.329,
+   "rss_mb": 1691
+  },
+  {
+   "image": "habits/boubou-bazin-brode.png",
+   "cutout_s": 4.38,
+   "total_s": 4.59,
+   "alpha_ratio": 0.348,
+   "rss_mb": 1691
+  },
+  {
+   "image": "habits/robe-wax-cintree.png",
+   "cutout_s": 4.69,
+   "total_s": 4.89,
+   "alpha_ratio": 0.242,
+   "rss_mb": 1696
+  },
+  {
+   "image": "parfums/parfum-cristal-or.jpg",
+   "cutout_s": 4.2,
+   "total_s": 4.36,
+   "alpha_ratio": 0.215,
+   "rss_mb": 1696
+  },
+  {
+   "image": "parfums/parfum-flacon-noir-or.jpg",
+   "cutout_s": 5.52,
+   "total_s": 5.75,
+   "alpha_ratio": 0.211,
+   "rss_mb": 1696
+  },
+  {
+   "image": "sacs/sac-a-main-cuir-camel.png",
+   "cutout_s": 4.3,
+   "total_s": 4.59,
+   "alpha_ratio": 0.353,
+   "rss_mb": 1702
+  },
+  {
+   "image": "sacs/sac-a-main-cuir-noir.jpg",
+   "cutout_s": 4.2,
+   "total_s": 4.55,
+   "alpha_ratio": 0.513,
+   "rss_mb": 1719
+  }
+ ]
+}

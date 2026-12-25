@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load studio_tags %}
 {% block title %}Tableau de bord — HayaFlash{% endblock %}
 {% block navbar %}{% include "partials/_nav_seller.html" %}{% endblock %}
 
@@ -9,6 +10,15 @@
   <div class="mb-6 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3" data-testid="payment-phone-banner">
     <p class="text-sm text-amber-900 font-semibold">Ajoute le numéro où tes clientes te paient.</p>
     <a href="{% url 'seller_payment_phone' %}" class="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold">Ajouter mon numéro</a>
+  </div>
+  {% endif %}
+  {% if payment_phone_current and not shop_suspended %}
+  <div class="mb-6 bg-white border border-gray-100 shadow-sm rounded-xl p-4" data-testid="payment-phone-card">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <p class="text-sm text-gray-700">Tes clientes te paient sur <strong class="text-base text-gray-900">{{ payment_phone_current }}</strong></p>
+      <a href="{% url 'seller_payment_phone' %}" class="px-4 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50">Modifier</a>
+    </div>
+    {% include "accounts/_payment_phone_preview.html" with number=payment_phone_current %}
   </div>
   {% endif %}
 
@@ -35,6 +45,19 @@
     </a>
     {% endif %}
   </div>
+
+  {% studio_enabled as studio_on %}
+  {% if studio_on and not shop_suspended %}
+  <a href="{% url 'studio:home' %}"
+     class="flex items-center gap-4 bg-white rounded-2xl p-4 mb-8 border border-gray-100 shadow-sm hover:border-primary/30 hover:shadow-md transition-all">
+    <span class="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0"><i data-lucide="camera" class="w-6 h-6"></i></span>
+    <span class="flex-1 min-w-0">
+      <span class="block font-semibold text-gray-900">HayaStudio — mes photos</span>
+      <span class="block text-xs text-gray-500 mt-0.5">Détoure tes photos de produits et crée tes affiches.</span>
+    </span>
+    <i data-lucide="chevron-right" class="w-4 h-4 text-gray-300 flex-shrink-0"></i>
+  </a>
+  {% endif %}
 
   <!-- KPI cards -->
   <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-10">

@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_PRICES = {Plan.FREE: 0, Plan.MEDIUM: 2000, Plan.PRO: 5000, Plan.BUSINESS: 10000}
 DEFAULT_MONTHLY_LIMITS = {Plan.FREE: 3, Plan.MEDIUM: 10, Plan.PRO: None, Plan.BUSINESS: None}
 DEFAULT_DURATION_DAYS = 31
+DEFAULT_MAX_PHOTOS = {Plan.FREE: 3, Plan.MEDIUM: 5, Plan.PRO: 8, Plan.BUSINESS: 10}
 # Sans la ligne du quota : elle est generee par quota_label() pour rester
 # toujours coherente avec la limite configuree.
 DEFAULT_FEATURES = {
@@ -95,7 +96,7 @@ def plan_has_feature(plan: str, feature: str) -> bool:
     return PLAN_INHERITS.get(plan, plan) in PLAN_FEATURES[feature]
 
 
-CACHE_KEY = "subscriptions:plan_config:v1"
+CACHE_KEY = "subscriptions:plan_config:v2"
 CACHE_TIMEOUT = 60
 
 
@@ -108,6 +109,7 @@ class PlanValues:
     features: tuple[str, ...]
     is_active: bool
     from_db: bool
+    max_photos: int
 
 
 def _default(plan: str) -> PlanValues:
@@ -119,6 +121,7 @@ def _default(plan: str) -> PlanValues:
         features=tuple(DEFAULT_FEATURES[plan]),
         is_active=plan != Plan.BUSINESS,
         from_db=False,
+        max_photos=DEFAULT_MAX_PHOTOS[plan],
     )
 
 
@@ -135,6 +138,8 @@ def _load_from_db() -> dict[str, PlanValues]:
             features=tuple(str(f) for f in (row.features or [])),
             is_active=row.is_active,
             from_db=True,
+            max_photos=row.max_photos_per_product
+            or DEFAULT_MAX_PHOTOS.get(row.plan, DEFAULT_MAX_PHOTOS[Plan.FREE]),
         )
     return values
 
@@ -195,6 +200,10 @@ def get_official_price(plan: str) -> int:
 
 def get_monthly_limit(plan: str) -> int | None:
     return get_plan_config(plan).monthly_sales_limit
+
+
+def get_max_photos(plan: str) -> int:
+    return get_plan_config(plan).max_photos
 
 
 def get_duration_days(plan: str) -> int:
