@@ -39,4 +39,4 @@ Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.
 |---|---|
 | Formulaire du numéro de paiement sur PC | réussi : cases vides |
 | « Commander » sans réseau | réussi : « Connexion impossible » au-dessus du bouton |
-| Numéro sous « Commander · prix » | pas encore testé : aucun numéro enregistré sur la boutique |
+| Numéro sous « Commander · prix » | réussi : affiché sous le bouton après enregistrement (25/12, 17 h 58) |
