@@ -14,4 +14,21 @@
 | « Prévenir » : message WhatsApp prérempli envoyé et reçu | réussi | vente « TEST GPS PLUS », 14:14 ; « Marquer comme prévenu » non testé |
 | Partage de l'image, réseau mobile, numéro de paiement | **non testés** | |
 
+## Corrections déployées le soir (`df09bf9` puis `62b9362`)
+
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| GPS imprécis annoncé à la boutique (F-234) | réussi | livraison de la commande 1866 |
+| Compteur « En cours de livraison » (F-231) | réussi | la case à 52 a disparu du Marché |
+| Image du lien partagé (F-235) | réussi après un second correctif (affiche PNG de 2 Mo refusée par WhatsApp) | aperçu WhatsApp avec l'affiche, `?v=5` |
+| `/health/` public après déploiement | 200 | `curl` sur le VPS |
+
+## Tests du 25/12
+
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| « Marquer comme prévenu » | réussi (la marque est perdue après une nouvelle inscription, F-240) | ligne grisée « Prévenu le 25/12 à 06:28 » |
+| Numéro de paiement | enregistré et aperçu affiché ; **non vérifié sur la page de vente** (F-237, F-239) | captures du mainteneur |
+| Commande en données mobiles | **non concluant** : « Aucune connexion Internet » à l'écran, bouton sans réaction visible (F-238) | captures du mainteneur |
+
 Constats : F-229 à F-236 ; récidive de F-169 (vhost) corrigée.

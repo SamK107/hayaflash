@@ -187,3 +187,16 @@ class PaymentPageRenderingTests(TestCase):
         self.assertContains(resp, label)
         self.assertEqual(resp.context["form"].fields["current_password"].label, label)
         self.assertContains(resp, "Ce n'est <strong>pas</strong> ton code secret Orange Money. Ne le saisis jamais ici.")
+
+
+@ON
+class BrowserAutofillTests(TestCase):
+    """F-239 : le navigateur ne doit pas remplir le numero avec un identifiant enregistre."""
+
+    def test_password_field_does_not_invite_login_autofill(self) -> None:
+        cache.clear()
+        seller = make_seller("+22370000009")
+        self.client.force_login(seller.user)
+        html = self.client.get(reverse("seller_payment_phone")).content.decode()
+        self.assertNotIn('autocomplete="current-password"', html)
+        self.assertIn('autocomplete="new-password"', html)
