@@ -56,6 +56,11 @@ class AssistedSaleForm(FlashSaleForm):
         self.slots = upcoming_slots(self.now)
         for name in ("title", "start_time", "duration_preset"):
             self.fields[name].required = False
+        # A 360 px : l'exemple des apercus tient en entier, le libelle vide aussi.
+        self.fields["teasers"].widget.attrs["rows"] = 6
+        self.fields["category"].choices = [("", "Comme ma boutique")] + list(
+            self.fields["category"].choices
+        )[1:]
 
         if source_sale is None:
             self.initial["delivery_zone"] = default_zone(seller)

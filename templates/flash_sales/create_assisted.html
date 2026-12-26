@@ -117,10 +117,17 @@
           {% for error in form.teasers.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
         </div>
 
-        <div class="hf-sa-field">
-          <label class="hf-label" for="id_cover_image">{{ form.cover_image.label }}</label>
-          {% if source.cover_image %}<img class="hf-sa-cover" src="{{ source.cover_image.url }}" alt="">{% endif %}
-          <input type="file" id="id_cover_image" name="cover_image" accept="image/*">
+        <div class="hf-sa-field" x-data="{ name: '', url: '' }">
+          <span class="hf-label">{{ form.cover_image.label }}</span>
+          {% if source.cover_image %}<img class="hf-sa-cover" src="{{ source.cover_image.url }}" alt="" x-show="!url">{% endif %}
+          <img class="hf-sa-cover" :src="url" alt="" x-show="url" x-cloak>
+          <label class="hf-sa-file">
+            <i data-lucide="image-plus" aria-hidden="true"></i>
+            <span>Choisir une photo</span>
+            <input type="file" id="id_cover_image" name="cover_image" accept="image/*"
+                   @change="const f = $event.target.files[0]; name = f ? f.name : ''; url = f ? URL.createObjectURL(f) : ''">
+          </label>
+          <p class="hf-hint" x-show="name" x-text="name" x-cloak></p>
           {% for error in form.cover_image.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
         </div>
 
