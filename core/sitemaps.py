@@ -20,6 +20,7 @@ from django.urls import reverse
 from accounts.models import SellerProfile
 from flash_sales.models import FlashSale
 from flash_sales.services.ordering import live_now_q, upcoming_q
+from flash_sales.services.sale_products import listable_sales_q
 
 
 LEGAL_PAGES = ("legal_privacy", "legal_terms", "legal_notice")
@@ -47,7 +48,7 @@ class FlashSaleSitemap(Sitemap):
         # une vente terminée/annulée n'a plus d'intérêt pour un moteur de
         # recherche et sa page affiche un état "vente terminée".
         return FlashSale.objects.filter(
-            live_now_q() | upcoming_q(), owner__is_active=True
+            live_now_q() | upcoming_q(), listable_sales_q(), owner__is_active=True
         ).order_by("-start_time")
 
     def location(self, item):

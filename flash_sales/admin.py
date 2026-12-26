@@ -4,6 +4,7 @@ from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.forms.models import BaseInlineFormSet
 
 from flash_sales.models import FlashSale, FlashSaleStatus, MarketSettings, MarketWindow
 from flash_sales.services.description import (
@@ -19,7 +20,29 @@ from flash_sales.services.market_windows import DEFAULT_WINDOWS
 from products.models import FlashSaleProduct
 
 
+class FlashSaleProductFormSet(BaseInlineFormSet):
+    """Vente assistee : pas de passage a « En cours » sans produit actif (lignes
+    telles qu'elles seront apres cet enregistrement)."""
+
+    def clean(self):
+        super().clean()
+        sale = self.instance
+        if not assisted_sale_enabled() or sale.status != FlashSaleStatus.LIVE:
+            return
+        if sale.pk and FlashSale.objects.filter(pk=sale.pk, status=FlashSaleStatus.LIVE).exists():
+            return  # deja en cours : rien ne change
+        for form in self.forms:
+            data = getattr(form, "cleaned_data", None) or {}
+            if data.get("DELETE") or not data.get("is_active"):
+                continue
+            product = data.get("product")
+            if product is not None and product.is_active:
+                return
+        raise ValidationError("Impossible de mettre en cours une vente sans produit actif.")
+
+
 class FlashSaleProductInline(admin.TabularInline):
+    formset = FlashSaleProductFormSet
     model = FlashSaleProduct
     extra = 0
     fields = ("product", "promo_price", "display_order", "is_active")

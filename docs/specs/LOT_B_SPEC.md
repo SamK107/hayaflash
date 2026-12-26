@@ -346,3 +346,16 @@ fermées pour les livraisons. À terme, le marché pourra être libre 24 h/24.
   cours et à venir), de la « prochaine vente » d'une page terminée et des « autres ventes » après commande ; sa page
   /f/ reste accessible, sans bouton de partage. L'ouverture automatique à l'heure prévue est inchangée.
 - « Refaire » : le titre n'est jamais recopié ; la vendeuse peut choisir ou saisir un autre titre (32 caractères).
+
+### 8.3 Corrections après revue
+- Libellés des boutons : chacun désigne une seule date. À une semaine ou plus, le quantième est ajouté
+  (« Dimanche 3, 20 h », « Lundi 1er, 9 h ») ; après minuit, l'heure de nuit du lendemain se dit « Mardi soir 1 h »
+  et non « Ce soir ». Le titre suit la même règle.
+- « Refaire » part de la dernière vente non annulée **qui a un produit actif** (remplace le § 3.2) ; sinon il n'est pas
+  proposé. La zone pré-remplie vient toujours de la dernière vente.
+- Grille : « au moins un jour » ne vaut que pour une ligne active ; l'heure proposée (ou l'ouverture si elle est
+  vide) est à 15 minutes au moins de la fermeture. Nouveau texte : « L'heure proposée doit être au moins 15 minutes
+  avant la fermeture. ».
+- Plan du site et liste de l'API : ventes vides absentes (interrupteur activé).
+- Admin : passage à « En cours » refusé sans produit actif. Nouveau texte : « Impossible de mettre en cours une vente
+  sans produit actif. ».

@@ -156,7 +156,7 @@ Non vérifié : « Autre », audio, photo, « Refaire », refus après créneau 
 
 ### Points ouverts
 - Une plage ne passe pas minuit : avec deux lignes 22 h-00 h et 00 h-2 h, une vente à cheval sur minuit est refusée.
-- Non filtrés : plan du site, API publique des ventes, page /f/ elle-même, QR code dessiné sur les affiches HayaStudio
+- Non filtrés : détail d'une vente par l'API, page /f/ elle-même, QR code dessiné sur les affiches HayaStudio
   (désactivé), rappels SMS (désactivés).
 
 ### Contrôle à l'écran (375 px, interrupteur activé)
@@ -175,3 +175,13 @@ Non vérifié : « Autre », audio, photo, « Refaire », refus après créneau 
 ### Vérifications
 - Suite complète (`pytest --ds=config.settings.test`, sans `DISTRIB_ENABLED`) : 3230 réussis, 10 ignorés, 1042 sous-tests,
   809,40 s (13 min 29). ruff propre ; `manage.py check` sans problème ; `makemigrations --check` : rien. Aucun build.
+
+## Corrections après revue des ajustements
+
+- Faites : grille (jour exigé si active, 15 minutes avant la fermeture), libellés de boutons sans doublon, plan du site
+  et liste API, admin (pas de « En cours » sans produit, contrôlé sur les lignes après enregistrement), « Refaire » sur
+  la dernière vente qui a un produit, aucune requête de plus sur la page Réservations interrupteur coupé.
+- Tests renforcés : photo réellement rendue, titre recréé avec un créneau daté, ouverture automatique après changement
+  de grille, partage HayaStudio et « autres ventes » d'une vente vide.
+- Noté, non modifié : une vente à cheval sur minuit reste refusée (les plages ne passent pas minuit, deux lignes
+  voisines ne sont pas fusionnées).
