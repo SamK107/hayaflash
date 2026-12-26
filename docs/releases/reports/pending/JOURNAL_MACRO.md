@@ -19,7 +19,13 @@ Base commune : `origin/integration/spec06-fil` = `9f0d75f` (même contenu que `m
 
 ## En cours
 
-- Étape 0 : specs A et B (sous-agents) ; F-247 (pilote).
+- Étape 0 : specs A et B (sous-agents en cours).
+- F-247 corrigé et commité (`0482199`, branche `task/f247-double-commande`) : test reproduisant
+  la double commande d'abord en échec (2 commandes au lieu d'1), puis vert ; 446 tests
+  orders/analytics/CSP ; aucun fichier commun avec `4702bd6`. Suite complète en cours ; essai
+  dans un vrai navigateur à faire.
+- Limite connue F-247 : après une réponse perdue, modifier seulement l'adresse ou la note puis
+  réappuyer renvoie la commande déjà créée, avec l'ancienne adresse.
 
 ## À faire
 
