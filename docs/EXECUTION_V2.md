@@ -59,6 +59,11 @@ Dans tout ce qui concerne les partenaires : « partenaire », « lien personnel 
 
 **F11 (assistant de conversation).** Écartée. Remplacée par « Questions de la vente » (questions publiques une fois répondues, réponses texte ou audio préenregistrées, interrupteur actif/pause par vente, aucune escalade vers l'admin). Spécification seulement, aucun code avant décision du fondateur.
 
+**26/12/2026.** Commission calculée vente par vente : boutiques maison aucune ; revendeur d'un grossiste 6 %,
+minimum 100 F sous 3 000 F sinon 250 F, maximum 1 500 F ; vendeur indépendant aucune ; fin de l'essai par
+défaut (dates promises respectées). Marché à heures fixes : 9 h – 12 h et 17 h – 00 h au départ, réglables
+dans l'admin, avec une case « Marché libre 24 h/24 ». Interrupteurs coupés jusqu'à ordre du mainteneur.
+
 ## 4. Documents de référence
 
 Le « Brief de gouvernance v2.1 » devient une archive. Après la tâche de gouvernance, la référence est `docs/specs/SPEC_05_PLANS_ET_BUSINESS.md` et `docs/ROADMAP_V2_V3.md`.

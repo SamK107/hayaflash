@@ -111,6 +111,8 @@ Permettre à l'équipe de créer des boutiques réelles (vrais produits, vraies 
 - **R-M2.** Les numéros fictifs sont pré-enregistrés par le grossiste dans sa liste de revendeuses Distrib (vérification existante à la création de boutique).
 - **R-M3.** Abonnement des boutiques maison : plan attribué par l'admin, aucun paiement Orange Money déclenché.
 - **R-M4.** Mot de passe : gestion par l'admin uniquement (pas de procédure WhatsApp, inutilisable sur un numéro fictif).
+- **R-M5.** Aucune commission HayaFlash sur les ventes d'une boutique maison (lot A,
+  `DISTRIB_COMMISSION_V2_ENABLED`).
 
 ---
 
