@@ -119,3 +119,10 @@ Après corrections (commit `7e90724`) : suite complète 3183 réussis, 10 ignor�
   environ 90 requêtes après la transaction). Piste : un seul recalcul par vente et par transaction.
 - M6 : admin, si un produit est ajouté pendant qu'on modifie une vente automatique, l'ancien texte reposté
   passe pour une saisie et la vente garde le vieux texte.
+
+## Contrôle à 375 px (pilote, 26/12, serveur local, compte de test)
+
+Vérifié : 4 boutons sur 2 colonnes, aucun coché, « Plus d'options » fermé, pas de défilement horizontal ;
+« Choisis quand vendre. » ; titre qui suit le créneau puis le type de produits ; durée personnalisée
+désactivée hors « custom » ; publication puis page d'ajout de produit ; aucune erreur en console.
+Non vérifié : « Autre », audio, photo, « Refaire », refus après créneau expiré, vrai téléphone.
