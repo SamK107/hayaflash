@@ -38,8 +38,9 @@ ce document ne fixe que l'ordre, le parallélisme, les arrêts et la sécurité.
 | 4 | Pousser, fusionner ; staging ; décider de l'activation de `VARIANTS_ENABLED` |
 
 En dehors de ces arrêts, le fil ne s'arrête que pour les règles a à g d'`EXECUTION_V2.md`.
-**Changement par rapport au prompt** : les arrêts entre sous-lots de C et D deviennent des
-comptes rendus sans attente.
+**Changement par rapport au prompt** (approuvé le 25/12) : les arrêts entre sous-lots de C et D
+deviennent des comptes rendus sans attente, **sauf un** dans le lot C, après la partie
+« commande » : résultat et tests présentés à Alex avant de continuer.
 
 La production, l'activation de HayaStudio et toute action VPS ne sont pas dans ce plan.
 
@@ -56,5 +57,12 @@ La production, l'activation de HayaStudio et toute action VPS ne sont pas dans c
 5. Migrations additives ; numéros vérifiés avant chaque fusion ; interrupteur par
    fonctionnalité et retour arrière décrit (exigence du prompt).
 6. Une suite complète par lot ; rien n'est annoncé terminé sans sortie de test.
-7. Coût élevé en jetons (phase 0 à quatre agents, puis au moins un agent et une relecture
-   par tâche).
+7. Deux sous-agents en parallèle au plus. Commit à chaque tâche terminée ; journal de reprise
+   `docs/releases/reports/pending/JOURNAL_MACRO.md`.
+8. HayaStudio reste désactivé. Tout changement Docker ou de dépendances est signalé à Alex
+   avant d'être proposé au staging.
+9. Coût élevé en jetons.
+
+## État actuel
+
+Voir `docs/releases/reports/pending/JOURNAL_MACRO.md` (sur `task/macro-specs`).
