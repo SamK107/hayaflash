@@ -15,7 +15,7 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 | T6 Formulaire assisté | fait |
 | T7 Vue et interrupteur | fait |
 | T8 Écran mobile | fait (contrôle visuel 375 px à faire par le pilote) |
-| T9 Refaire ma dernière vente | à faire |
+| T9 Refaire ma dernière vente | fait |
 | T10 Fin de lot | à faire |
 
 ## Décisions
@@ -62,3 +62,5 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 5. Publier sans choisir « Quand ? » : « Choisis quand vendre. » sous le bloc ; les saisies restent.
 6. Console : aucune violation CSP ni erreur Alpine.
 7. « Refaire » : champs repris, miniature de la couverture, puis retour sur la page de la vente.
+- T9 : « Refaire » reprend le titre et les aperçus ; « Dupliquer » est inchangé (hors décalage de T3 bis), mais la
+  copie garde `description_auto` pour continuer à suivre ses produits.

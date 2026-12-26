@@ -299,3 +299,130 @@ class ScreenTests(FormBase):
         resp = client.post(self.url, self._data(csrfmiddlewaretoken=token))
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(FlashSale.objects.count(), 1)
+
+
+class RedoTests(FormBase):
+    url = property(lambda self: reverse("flash_sales:create") + "?refaire=1")
+
+    def setUp(self):
+        super().setUp()
+        self.source = self._sale(
+            start=timezone.now() - timedelta(days=3),
+            status=FlashSaleStatus.COMPLETED,
+            title="Mes robes",
+            description="Texte à moi",
+            delivery_zone="Kati",
+            category="beaute",
+            max_orders=7,
+            teasers="8 robes",
+            cover_image="flash_sales/covers/a.jpg",
+            description_audio="audio/sales/a.webm",
+        )
+        self.product = create_product(owner=self.seller, name="Robe", price=8000, stock=0)
+        attach_product_to_sale(
+            flash_sale=self.source, product=self.product, promo_price=6000, display_order=3
+        )
+
+    def _redo_data(self, **extra):
+        """Ce que l'ecran pre-rempli poste."""
+        form = self.client.get(self.url).context["form"]
+        data = {}
+        for name in ("title", "description", "delivery_zone", "category", "max_orders", "teasers",
+                     "duration_preset", "custom_duration_minutes"):
+            value = form[name].value()
+            data[name] = "" if value is None else value
+        data["when"] = self.value
+        data.update(extra)
+        return data
+
+    def _redo(self, **extra):
+        before = FlashSale.objects.count()
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(self.url, self._redo_data(**extra))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(FlashSale.objects.count(), before + 1)
+        return resp, FlashSale.objects.latest("pk")
+
+    def test_clone_default_unchanged(self):
+        clone = clone_flash_sale(sale=self.source, seller=self.seller)
+        self.assertEqual(clone.title, "Copie de Mes robes")
+        self.assertEqual(clone.end_time - clone.start_time, timedelta(hours=2))
+        self.assertAlmostEqual(
+            clone.start_time, timezone.now() + timedelta(days=1), delta=timedelta(minutes=1)
+        )
+        self.assertEqual(clone.teasers, "")
+
+    def test_clone_with_past_start_refused(self):
+        past = timezone.now() - timedelta(minutes=2)
+        with self.assertRaises(ValidationError):
+            clone_flash_sale(
+                sale=self.source, seller=self.seller, start_time=past, end_time=past + timedelta(hours=1)
+            )
+
+    @ON
+    def test_redo_copies_everything_but_date(self):
+        resp, sale = self._redo()
+        self.assertRedirects(resp, reverse("flash_sales:detail", args=[sale.pk]), fetch_redirect_response=False)
+        self.assertEqual(
+            [str(m) for m in get_messages(resp.wsgi_request)],
+            ["Vente publiée avec les mêmes produits."],
+        )
+        for field in ("title", "description", "delivery_zone", "category", "max_orders", "teasers"):
+            self.assertEqual(getattr(sale, field), getattr(self.source, field), field)
+        self.assertEqual(sale.cover_image.name, self.source.cover_image.name)
+        self.assertEqual(sale.description_audio.name, self.source.description_audio.name)
+        self.assertEqual(sale.start_time, self.start)
+        self.assertEqual(sale.end_time, self.start + timedelta(hours=1))
+        self.assertEqual(sale.status, FlashSaleStatus.SCHEDULED)
+        self.assertFalse(sale.description_auto)
+        link = sale.flash_sale_products.get()
+        self.assertEqual((link.product, link.promo_price, link.display_order), (self.product, 6000, 3))
+        self.assertEqual(sale.orders.count(), 0)
+
+    @ON
+    def test_redo_replaces_proposed_title_keeps_typed_title(self):
+        _, sale = self._redo(title="Autre titre")
+        self.assertEqual(sale.title, "Autre titre")
+        old = "La beauté de lundi soir"
+        sale.delete()
+        FlashSale.objects.filter(pk=self.source.pk).update(title=old)
+        start = _future_day(4).replace(hour=10)
+        _, sale = self._redo(title=old, when="autre", start_time=_local(start))
+        self.assertEqual(sale.title, "La beauté en vente")
+
+    @ON
+    def test_redo_auto_description_recomputed(self):
+        FlashSale.objects.filter(pk=self.source.pk).update(description_auto=True)
+        _, sale = self._redo()
+        self.assertTrue(sale.description_auto)
+        self.assertEqual(sale.description, "1 article à 6 000 F. En promo. Livraison à Kati.")
+
+    @ON
+    def test_redo_applies_quota_daily_limit_and_overlap(self):
+        self._sale(start=self.start)
+        resp = self.client.post(self.url, self._redo_data())
+        self.assertContains(resp, "Choisissez un autre créneau")
+        day = _future_day(6)
+        for hour in (9, 17, 20):
+            self._sale(start=day.replace(hour=hour))
+        resp = self.client.post(self.url, self._redo_data(when=_local(day.replace(hour=23))))
+        self.assertContains(resp, "3 ventes ce jour-là")
+        _set_plan(self.seller, Plan.FREE)
+        self.assertTemplateUsed(self.client.get(self.url), "flash_sales/quota_exceeded.html")
+
+    @ON
+    def test_redo_only_own_shop(self):
+        other = SellerProfile.objects.create(
+            user=get_user_model().objects.create_user(
+                phone="+22370000099", password="x", display_name="Autre"
+            )
+        )
+        foreign = FlashSale.objects.create(
+            owner=other,
+            title="Pas a moi",
+            start_time=_future_day(2),
+            end_time=_future_day(2) + timedelta(hours=1),
+        )
+        self.assertEqual(self.client.get(self.url).context["source"], self.source)
+        with self.assertRaises(PermissionDenied):
+            clone_flash_sale(sale=foreign, seller=self.seller)
