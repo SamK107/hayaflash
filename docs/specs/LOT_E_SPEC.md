@@ -1,6 +1,8 @@
-# Lot E : nom de produit sans écrire (SPEC, à valider)
+# Lot E : nom de produit sans écrire (SPEC)
 
-Branche `task/nom-produit`, partie de `origin/integration/spec06-fil` (`1414597`). **Aucun code avant validation.**
+**Validée le 26/12.** Réponses : D2 et lot E réunis (§ 2.1) ; listes du § 4 retenues ; quantité visible, départ 1.
+
+Branche `task/nom-produit`, partie de `origin/integration/spec06-fil` (`1414597`).
 
 Objectif : une vendeuse peu ou pas lettrée ajoute un produit en touchant des images.
 
