@@ -144,6 +144,36 @@ function onlineStatus() {
 }
 
 // ---------------------------------------------------------------------------
+// Identifiant d'envoi d'une commande (F-247).
+// Tant qu'aucun succes n'est recu, reappuyer sur « Commander » pour la meme
+// commande (vente, produit, numero, quantite) reprend le MEME identifiant : le
+// serveur renvoie alors la commande deja creee au lieu d'en creer une seconde.
+// Garde en sessionStorage pour survivre a un rechargement de la page.
+// ---------------------------------------------------------------------------
+const hfOrderIds = {};
+
+function hfOrderKey(saleId, productId, phone, qty) {
+  return 'hf-order:' + [saleId, productId, String(phone).replace(/[^0-9+]/g, ''), qty].join(':');
+}
+
+function hfOrderRequestId(key) {
+  let id = hfOrderIds[key];
+  if (!id) {
+    try { id = sessionStorage.getItem(key); } catch (e) { /* stockage refuse */ }
+  }
+  if (!id) id = 'hf-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  hfOrderIds[key] = id;
+  try { sessionStorage.setItem(key, id); } catch (e) { /* stockage refuse */ }
+  return id;
+}
+
+// Succes recu : la prochaine commande identique est une nouvelle commande.
+function hfOrderDone(key) {
+  delete hfOrderIds[key];
+  try { sessionStorage.removeItem(key); } catch (e) { /* stockage refuse */ }
+}
+
+// ---------------------------------------------------------------------------
 // clientOrderForm(config)
 // Usage: x-data="clientOrderForm({ flashSaleId, productId, shareRef,
 //        trackingSource, price, maxQty, apiUrl })" sur le wrapper englobant
@@ -184,9 +214,8 @@ function clientOrderForm(config) {
         return;
       }
 
-      const clientRequestId = (window.crypto && crypto.randomUUID)
-        ? crypto.randomUUID()
-        : ('order-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+      const orderKey = hfOrderKey(cfg.flashSaleId, cfg.productId, phone, this.qty);
+      const clientRequestId = hfOrderRequestId(orderKey);
 
       const payload = {
         flash_sale_id: cfg.flashSaleId,
@@ -224,6 +253,7 @@ function clientOrderForm(config) {
           }));
           return;
         }
+        hfOrderDone(orderKey);
         this.orderResult = data;
         this.submitted = true;
         if (window.hfInstallInvite) window.hfInstallInvite('buyer', { delay: 2500 });
