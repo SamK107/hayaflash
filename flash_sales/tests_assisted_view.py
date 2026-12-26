@@ -1,0 +1,156 @@
+"""Creation d'une vente sans rien rediger : formulaire, vue, ecran (spec lot B)."""
+
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import Client, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import escape
+
+from accounts.models import SellerProfile
+
+from flash_sales.forms_assisted import AssistedSaleForm
+from flash_sales.models import FlashSale, FlashSaleStatus
+from flash_sales.services.assisted import upcoming_slots
+from flash_sales.services.crud import clone_flash_sale
+from flash_sales.services.phrases import moment_for, title_proposals
+from flash_sales.tests_rules import RulesBase, _future_day, _set_plan
+from products.services.crud import attach_product_to_sale, create_product
+from subscriptions.models import Plan
+
+MARKET_ON = override_settings(HAYAFLASH_MARKET_WINDOWS_ENABLED=True)
+
+
+def _local(value):
+    return timezone.localtime(value).strftime("%Y-%m-%dT%H:%M")
+
+
+def _proposal(category, start):
+    local = timezone.localtime(start)
+    return title_proposals(
+        category, moment_for(start), local.date(), today=local.date() == timezone.localdate()
+    )[0]
+
+
+class FormBase(RulesBase):
+    def setUp(self):
+        super().setUp()
+        _set_plan(self.seller, Plan.PRO)
+        self.seller.category = "mode"
+        self.seller.save()
+        self.value, _, self.start = upcoming_slots(timezone.now())[1]
+
+    def _data(self, **extra):
+        data = {"when": self.value, "title": "", "description": "", "duration_preset": "60"}
+        data.update(extra)
+        return data
+
+    def _form(self, source=None, **extra):
+        return AssistedSaleForm(self._data(**extra), seller=self.seller, source_sale=source)
+
+
+class AssistedFormTests(FormBase):
+    def test_slot_sets_start_and_end(self):
+        form = self._form()
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["start_time"], self.start)
+        self.assertEqual(form.cleaned_data["end_time"], self.start + timedelta(hours=1))
+
+    def test_missing_duration_means_one_hour(self):
+        data = self._data()
+        del data["duration_preset"]
+        form = AssistedSaleForm(data, seller=self.seller)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["end_time"], self.start + timedelta(hours=1))
+
+    def test_missing_when(self):
+        for value in ("", "bientot"):
+            form = self._form(when=value)
+            self.assertFalse(form.is_valid())
+            self.assertEqual(form.errors["when"], ["Choisis quand vendre."])
+            self.assertEqual(list(form.errors), ["when"])
+
+    def test_past_slot(self):
+        form = self._form(when=_local(timezone.now() - timedelta(minutes=2)))
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors["when"], ["Ce moment est passé : choisis un autre moment."])
+
+    def test_slot_ignores_the_start_time_field(self):
+        form = self._form(start_time="2001-01-01T10:00")
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_autre_requires_start_time(self):
+        form = self._form(when="autre")
+        self.assertFalse(form.is_valid())
+        self.assertIn("start_time", form.errors)
+        start = _future_day(4).replace(hour=14)
+        form = self._form(when="autre", start_time=_local(start))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["start_time"], start)
+        self.assertEqual(form.cleaned_data["title"], "La mode en vente")
+
+    def test_blank_title_takes_first_proposal(self):
+        form = self._form()
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["title"], _proposal("mode", self.start))
+
+    def test_title_limit_32(self):
+        self.assertFalse(self._form(title="x" * 33).is_valid())
+        self.assertTrue(self._form(title="x" * 32).is_valid())
+
+    def test_long_unchanged_title_of_source_accepted(self):
+        source = self._sale(start=_future_day(9), title="Un tres long titre repris de la vente passee")
+        form = self._form(source=source, title=source.title)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["title"], source.title)
+
+    def test_rules_still_apply(self):
+        day = _future_day(4)
+        for hour in (9, 17, 20):
+            self._sale(start=day.replace(hour=hour))
+        cases = [
+            (day.replace(hour=23), "3 ventes ce jour-là", {}),
+            (day.replace(hour=9, minute=30), "3 ventes ce jour-là", {}),
+            (_future_day(5).replace(hour=9), "120", {"duration_preset": "custom", "custom_duration_minutes": "121"}),
+        ]
+        for start, text, extra in cases[:2]:
+            form = self._form(when=_local(start), **extra)
+            self.assertFalse(form.is_valid())
+            self.assertIn(text, str(form.errors["start_time"]))
+        form = self._form(when=_local(cases[2][0]), **cases[2][2])
+        self.assertFalse(form.is_valid())
+        self.assertIn("custom_duration_minutes", form.errors)
+
+    def test_overlap_refused(self):
+        self._sale(start=self.start)
+        form = self._form()
+        self.assertFalse(form.is_valid())
+        self.assertIn("Choisissez un autre créneau", str(form.errors["start_time"]))
+
+    @MARKET_ON
+    def test_default_duration_shortened_to_fit_the_window(self):
+        start = _future_day(4).replace(hour=11, minute=30)
+        form = self._form(when="autre", start_time=_local(start))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["end_time"], start + timedelta(minutes=30))
+
+    @MARKET_ON
+    def test_chosen_two_hours_not_shortened(self):
+        start = _future_day(4).replace(hour=11)
+        form = self._form(when="autre", start_time=_local(start), duration_preset="120")
+        self.assertFalse(form.is_valid())
+        self.assertIn("Le marché est ouvert", str(form.errors["start_time"]))
+
+    def test_default_duration_not_shortened_when_switch_off(self):
+        start = _future_day(4).replace(hour=11, minute=30)
+        form = self._form(when="autre", start_time=_local(start))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["end_time"], start + timedelta(minutes=60))

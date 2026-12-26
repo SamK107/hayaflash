@@ -12,7 +12,7 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 | T3 Créneaux et valeurs par défaut | fait |
 | T4 Champ, migration, description | fait |
 | T5 Suivi des produits, marquage manuel | fait |
-| T6 Formulaire assisté | à faire |
+| T6 Formulaire assisté | fait |
 | T7 Vue et interrupteur | à faire |
 | T8 Écran mobile | à faire |
 | T9 Refaire ma dernière vente | à faire |
@@ -38,3 +38,9 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
   un texte vidé ne redevient pas automatique.
 - T5 : admin, si un produit est ajouté entre l'ouverture et l'enregistrement d'une vente automatique, l'ancien
   texte reposté compte comme une modification (cas rare, réservé à l'équipe ; non traité).
+- T6 : un « Quand ? » périmé (page restée ouverte) donne « Ce moment est passé : choisis un autre moment. »
+  (remplace « Ce soir est passé », les créneaux fixes étant abandonnés). La valeur postée est la date du début
+  de plage, pas sa position : un envoi tardif ne glisse jamais sur la plage suivante.
+- T6 : la durée d'une heure n'est raccourcie que si elle vaut « 1 heure », l'interrupteur des plages activé,
+  et s'il reste au moins 15 min dans la plage.
+- T6 : « Autre » propose les titres génériques (§ 4.1, colonne « Autre »).
