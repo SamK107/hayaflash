@@ -150,10 +150,21 @@ def update_flash_sale(*, sale: FlashSale, seller, **kwargs) -> FlashSale:
     return sale
 
 
-def clone_flash_sale(*, sale: FlashSale, seller) -> FlashSale:
+@transaction.atomic
+def clone_flash_sale(
+    *,
+    sale: FlashSale,
+    seller,
+    start_time=None,
+    end_time=None,
+    overrides: dict | None = None,
+) -> FlashSale:
     """Clone une vente et ses produits (sans commandes ni stock consomme).
 
-    La nouvelle vente est SCHEDULED avec des dates provisoires (J+1). Elle est
+    Sans `start_time` (bouton « Dupliquer ») : dates provisoires (J+1) et titre
+    « Copie de ... ». Avec les dates (« Refaire ma derniere vente ») : titre et
+    apercus repris, puis `overrides` (valeurs saisies sur l'ecran).
+    La nouvelle vente est SCHEDULED. Elle est
     soumise aux memes regles qu'une creation (quota mensuel, 3 ventes/jour,
     duree), et revérifiées a l'ouverture (FlashSale.open_sale).
     """
@@ -161,22 +172,35 @@ def clone_flash_sale(*, sale: FlashSale, seller) -> FlashSale:
         raise PermissionDenied("Cette vente ne vous appartient pas.")
     _ensure_shop_can_sell(seller)
 
-    new_start, new_end = _copy_times(timezone.now())
-    enforce_creation_rules(seller, new_start, new_end)
+    fields = {
+        "title": f"Copie de {sale.title}",
+        "description": sale.description,
+        "description_auto": sale.description_auto,
+        "delivery_zone": sale.delivery_zone,
+        "category": sale.category,
+        "max_orders": sale.max_orders,
+    }
+    if start_time is None:
+        start_time, end_time = _copy_times(timezone.now())
+    else:
+        if start_time < timezone.now():
+            raise ValidationError("La date de début ne peut pas être dans le passé.")
+        fields.update(title=sale.title, teasers=sale.teasers)
+        fields.update(overrides or {})
+    cover_image = fields.pop("cover_image", None)
+    enforce_creation_rules(seller, start_time, end_time)
 
     new_sale = FlashSale(
         owner=seller,
-        title=f"Copie de {sale.title}",
-        description=sale.description,
-        delivery_zone=sale.delivery_zone,
-        category=sale.category,
-        max_orders=sale.max_orders,
-        start_time=new_start,
-        end_time=new_end,
+        start_time=start_time,
+        end_time=end_time,
         status=FlashSaleStatus.SCHEDULED,
+        **fields,
     )
     # Reutilise la meme image de couverture (pas de copie physique du fichier)
-    if sale.cover_image:
+    if cover_image:
+        new_sale.cover_image = cover_image
+    elif sale.cover_image:
         new_sale.cover_image = sale.cover_image.name
     if sale.description_audio:
         new_sale.description_audio = sale.description_audio.name
@@ -202,4 +226,7 @@ def clone_flash_sale(*, sale: FlashSale, seller) -> FlashSale:
             is_active=True,
         )
 
+    if new_sale.description_auto:  # aussi sans produit : la phrase de livraison
+        sale_id = new_sale.pk
+        transaction.on_commit(lambda: refresh_auto_description_safely(sale_id), robust=True)
     return new_sale
