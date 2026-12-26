@@ -139,6 +139,11 @@ MARKET_REQUIRE_VERIFIED = _env_bool("MARKET_REQUIRE_VERIFIED", default="false")
 # Coupe par defaut : URLs /distrib/ en 404, aucun bandeau, aucun suivi. Les produits
 # deja importes restent des produits normaux des boutiques.
 DISTRIB_ENABLED = _env_bool("DISTRIB_ENABLED", default="false")
+# Lot A (26/12) : bareme de commission vente par vente (boutiques maison a 0, petit
+# minimum, plus d'essai par defaut) et note de la cliente sur la carte du grossiste.
+# Coupes par defaut ; sans effet si DISTRIB_ENABLED est faux.
+DISTRIB_COMMISSION_V2_ENABLED = _env_bool("DISTRIB_COMMISSION_V2_ENABLED", default="false")
+DISTRIB_CLIENT_NOTE_ENABLED = _env_bool("DISTRIB_CLIENT_NOTE_ENABLED", default="false")
 
 # Confirmation de la commande par la cliente (docs/specs/SPEC_06_CONFIRMATION_CLIENTE_NUMEROS.md).
 # Coupee par defaut : aucun jeton, aucune page /c/, aucun bouton, aucune interface du numero de

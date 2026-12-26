@@ -10,6 +10,7 @@
   </div>
   <p class="dx-meta">Cliente : {{ line.order.customer_name }} · {{ line.order.customer_phone }}</p>
   {% if row.address %}<p class="dx-meta">Adresse : {{ row.address }}</p>{% endif %}
+  {% if row.note %}<p class="dx-meta">Note de la cliente : {{ row.note }}</p>{% endif %}
   {% if row.confirmation %}
   <p class="dx-meta">Confirmation cliente : <span class="dx-badge{% if row.confirmation.tone == 'green' %} dx-badge-ok{% elif row.confirmation.tone == 'red' %} dx-badge-bad{% endif %}">{{ row.confirmation.label }}</span></p>
   {% if row.confirmation.send_url %}<a href="{{ row.confirmation.send_url }}" target="_blank" rel="noopener" class="dx-btn dx-btn-ghost dx-btn-block" style="margin-top:.5rem;">Relancer sur WhatsApp</a>{% endif %}
@@ -19,7 +20,7 @@
   {% if line.status == 'paid_confirmed' %}
   <p class="dx-meta">Confirmée le {{ line.paid_confirmed_at|date:"d/m/Y H:i" }}{% if line.confirmation_source %} ({{ line.get_confirmation_source_display|lower }}){% endif %}.
     Marge du revendeur {{ line.reseller_margin|floatformat:0 }} FCFA ·
-    {% if line.commission_billable %}commission {{ line.commission_amount|floatformat:0 }} FCFA{% else %}Commission offerte (période d'essai){% endif %}</p>
+    {% if commission_v2 and not line.commission_amount %}Aucune commission{% elif line.commission_billable %}commission {{ line.commission_amount|floatformat:0 }} FCFA{% elif row.house_shop %}Aucune commission{% else %}Commission offerte (période d'essai){% endif %}</p>
   {% endif %}
   {% if line.customer_confirmed_at %}<p class="dx-meta">La cliente a confirmé la réception le {{ line.customer_confirmed_at|date:"d/m/Y H:i" }}{% if line.customer_om_reference %} · réf. Orange Money {{ line.customer_om_reference }}{% endif %}.</p>{% endif %}
   {% if line.status == 'not_delivered' %}<p class="dx-meta">Motif : {{ line.get_not_delivered_reason_display }}{% if line.not_delivered_note %} — {{ line.not_delivered_note }}{% endif %}</p>{% endif %}

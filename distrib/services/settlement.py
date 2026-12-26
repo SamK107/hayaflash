@@ -17,6 +17,7 @@ import secrets
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -227,8 +228,9 @@ def reconcile() -> int:
 
 
 def _mark_paid(line: DistribSettlement, *, source: str, by, at) -> None:
+    house_shop = settings.DISTRIB_COMMISSION_V2_ENABLED and commission_service.is_house_line(line)
     amount, billable = commission_service.commission_for(
-        line.distributor, line.sale_amount, timezone.localtime(at).date()
+        line.distributor, line.sale_amount, timezone.localtime(at).date(), house_shop=house_shop
     )
     line.status = S.PAID_CONFIRMED
     line.paid_confirmed_at = at

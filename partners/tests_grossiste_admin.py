@@ -33,6 +33,8 @@ def form_data(distributor, **extra):
         "commission_rate": "6",
         "commission_min": "250",
         "commission_max": "1500",
+        "commission_small_threshold": "3000",
+        "commission_min_small": "100",
         "pilot_until": "",
         "credit_ceiling": "10000",
         "reseller_credit_ceiling": "10000",

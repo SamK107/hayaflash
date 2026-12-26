@@ -6,6 +6,7 @@ Cloisonnement : uniquement les lignes portant sur SES produits importes ; jamais
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
@@ -18,6 +19,7 @@ from orders.services import client_confirmation
 
 from .models import DistribSettlement, ImportedProduct
 from .services import dashboard
+from .services.commission import is_house_line
 from .services import settlement as settlement_service
 
 S = DistribSettlement.Status
@@ -81,6 +83,7 @@ def _orders_context(request) -> dict:
         "order__delivery",
         "order__flash_sale__owner__user",
         "imported_product__wholesale_product",
+        "imported_product__product__owner",
     ).prefetch_related("order__items")
     if status in {value for value, _ in DistribSettlement.Status.choices}:
         lines = lines.filter(status=status)
@@ -97,6 +100,8 @@ def _orders_context(request) -> dict:
             "product_id", flat=True
         )
     )
+    show_note = settings.DISTRIB_CLIENT_NOTE_ENABLED
+    commission_v2 = settings.DISTRIB_COMMISSION_V2_ENABLED
     for line in lines[:100]:
         delivery = getattr(line.order, "delivery", None)
         rows.append(
@@ -104,6 +109,8 @@ def _orders_context(request) -> dict:
                 "line": line,
                 "countdown": auto_confirm_info(line, now),
                 "address": delivery.address_text if delivery else "",
+                "note": delivery.delivery_notes.strip() if show_note and delivery else "",
+                "house_shop": commission_v2 and is_house_line(line),
                 "can_act": line.status in settlement_service.OPEN_STATUSES,
                 "confirmation": _confirmation(request, line, own_products),
             }
@@ -111,6 +118,7 @@ def _orders_context(request) -> dict:
     return {
         "distributor": distributor,
         "client_confirmation_enabled": enabled,
+        "commission_v2": commission_v2,
         "follow_up": follow_up,
         "rows": rows,
         "status": status,

@@ -48,9 +48,19 @@ class Distributor(models.Model):
     )
     commission_min = _fcfa(verbose_name="Commission minimum (FCFA)", default=Decimal("250"))
     commission_max = _fcfa(verbose_name="Commission maximum par commande (FCFA)", default=Decimal("1500"))
+    # Lot A : petit minimum des ventes sous le seuil. `db_default` : un retour a l'image
+    # precedente (qui ignore ces colonnes) peut encore creer un grossiste.
+    commission_small_threshold = _fcfa(
+        verbose_name="Seuil des petites ventes (FCFA)",
+        default=Decimal("3000"), db_default=Decimal("3000"),
+    )
+    commission_min_small = _fcfa(
+        verbose_name="Commission minimum des petites ventes (FCFA)",
+        default=Decimal("100"), db_default=Decimal("100"),
+    )
     pilot_until = models.DateField(
-        "Période d'essai jusqu'au", null=True, blank=True,
-        help_text="Avant cette date, la commission n'est pas facturable.",
+        "Commission offerte jusqu'au", null=True, blank=True,
+        help_text="Vide = aucune période offerte.",
     )
     credit_ceiling = _fcfa(verbose_name="Plafond d'encours de commission (FCFA)", default=Decimal("10000"))
     reseller_credit_ceiling = _fcfa(

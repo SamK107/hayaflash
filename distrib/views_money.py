@@ -6,6 +6,7 @@ reference Orange Money, le revendeur ne repond que « Oui » ou « Pas recu » (
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
@@ -31,6 +32,10 @@ def statements_list(request):
     distributor = request.distributor
     now = timezone.now()
     outstanding = ceilings.commission_outstanding(distributor)
+    # Lot A : une promesse d'essai passee n'est plus affichee.
+    promise_until = distributor.pilot_until
+    if settings.DISTRIB_COMMISSION_V2_ENABLED and promise_until and promise_until < timezone.localdate(now):
+        promise_until = None
     resellers = []
     for invite in distributor.invites.filter(status__in=("accepted", "revoked")):
         due = ceilings.reseller_due(invite)
@@ -57,6 +62,7 @@ def statements_list(request):
             "status_choices": DistribStatement.Status.choices,
             "resellers": resellers,
             "outstanding": outstanding,
+            "promise_until": promise_until,
             "commission_level": ceilings.level(outstanding, distributor.credit_ceiling),
             "overdue": statements.overdue_statements(distributor, now),
             "payments": DistribPayment.objects.filter(distributor=distributor)[:10],
