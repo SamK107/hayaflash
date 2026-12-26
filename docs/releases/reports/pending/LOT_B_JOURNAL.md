@@ -14,7 +14,7 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 | T5 Suivi des produits, marquage manuel | fait |
 | T6 Formulaire assisté | fait |
 | T7 Vue et interrupteur | fait |
-| T8 Écran mobile | à faire |
+| T8 Écran mobile | fait (contrôle visuel 375 px à faire par le pilote) |
 | T9 Refaire ma dernière vente | à faire |
 | T10 Fin de lot | à faire |
 
@@ -45,3 +45,20 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
   et s'il reste au moins 15 min dans la plage.
 - T6 : « Autre » propose les titres génériques (§ 4.1, colonne « Autre »).
 - T7 : interrupteur `HAYAFLASH_ASSISTED_SALE` (faux). La modification garde l'écran actuel.
+- T8 : « Plus d'options » est un `<details>` natif ; la couverture est un sélecteur de fichier natif ; aucune
+  reconstruction de Tailwind (`static/css/hf-sale-assist.css`).
+- T8 : titre pré-choisi avant tout choix = proposition générique (« La mode en vente ») ; avec JavaScript, le
+  choix d'un créneau la remplace tant que le titre n'est pas saisi. Sans JavaScript, le titre générique reste.
+- T8 : changer le type dans « Plus d'options » ne change pas les titres proposés à l'écran.
+
+### Contrôle visuel à faire (375 px, `HAYAFLASH_ASSISTED_SALE=true`)
+1. `/seller/flash-sales/create/` : « Refaire » (si vente passée), « Quand ? » 4 gros boutons en 2 colonnes, aucun
+   coché ; titre ; 2 idées ; « Plus d'options » fermé ; « Publier » ; aucun défilement horizontal.
+2. Choisir un créneau : le titre suit ; saisir un titre puis changer de créneau : il ne bouge plus ; toucher une
+   idée : elle passe dans le titre.
+3. « Autre » affiche le champ date et heure ; il disparaît avec un autre choix.
+4. « Plus d'options » : durée personnalisée, enregistrement audio (démarrer, arrêter, écouter, supprimer),
+   photo depuis caméra ou galerie.
+5. Publier sans choisir « Quand ? » : « Choisis quand vendre. » sous le bloc ; les saisies restent.
+6. Console : aucune violation CSP ni erreur Alpine.
+7. « Refaire » : champs repris, miniature de la couverture, puis retour sur la page de la vente.

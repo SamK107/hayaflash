@@ -214,3 +214,88 @@ class CreateViewTests(FormBase):
         _set_plan(self.seller, Plan.FREE)
         self._old_sales(3)
         self.assertTemplateUsed(self.client.get(self.url), "flash_sales/quota_exceeded.html")
+
+
+@ON
+class ScreenTests(FormBase):
+    url = property(lambda self: reverse("flash_sales:create"))
+
+    def _html(self, resp=None):
+        return (resp or self.client.get(self.url)).content.decode()
+
+    def test_screen_order(self):
+        self._sale(start=_future_day(9))
+        html = self._html()
+        positions = [
+            html.index(text)
+            for text in (
+                "Refaire ma dernière vente",
+                "Quand ?",
+                'id="id_title"',
+                "Autres idées",
+                "Plus d'options",
+                ">Publier<",
+            )
+        ]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_no_redo_without_previous_sale(self):
+        self.assertNotIn("Refaire ma dernière vente", self._html())
+
+    def test_slots_and_no_when_preselected(self):
+        html = self._html()
+        radios = re.findall(r'<input type="radio" name="when"[^>]*>', html)
+        self.assertEqual(len(radios), 4)
+        self.assertFalse([r for r in radios if "checked" in r])
+        for _, label, _ in upcoming_slots(timezone.now()):
+            self.assertIn(escape(label), html)
+
+    def test_title_prefilled_with_two_other_ideas(self):
+        html = self._html()
+        self.assertIn('value="La mode en vente"', html)
+        self.assertIn("Notre vente mode", html)
+        self.assertIn("À vendre : la mode", html)
+
+    def test_options_closed_then_opened_when_error_inside(self):
+        self.assertNotRegex(self._html(), r'<details class="hf-sa-more"\s+open')
+        resp = self.client.post(self.url, self._data(description="x" * 501))
+        self.assertRegex(self._html(resp), r'<details class="hf-sa-more"\s+open')
+
+    def test_refusal_keeps_the_choice(self):
+        self._sale(start=self.start)
+        html = self._html(self.client.post(self.url, self._data()))
+        self.assertIn("Choisissez un autre créneau", html)
+        self.assertRegex(html, rf'value="{self.value}"[^>]*checked')
+
+    def test_no_inline_script(self):
+        html = self._html()
+        for attrs in re.findall(r"<script\b([^>]*)>", html):
+            self.assertTrue("src=" in attrs or "application/json" in attrs or "ld+json" in attrs, attrs)
+        self.assertIn('id="hf-assist-data"', html)
+
+    def test_classes_exist_in_stylesheets(self):
+        base = Path(settings.BASE_DIR)
+        source = (base / "templates/flash_sales/create_assisted.html").read_text(encoding="utf-8")
+        css = "".join(
+            (base / path).read_text(encoding="utf-8")
+            for path in (
+                "static/vendor/tailwind/tailwind-hayaflash.css",
+                "static/css/hf-sale-assist.css",
+                "templates/partials/_hf_form_styles.html",
+            )
+        ).replace("\\", "")
+        classes = set()
+        for value in re.findall(r'class="([^"]*)"', source):
+            classes.update(re.sub(r"{%.*?%}", " ", value).split())
+        self.assertTrue(classes)
+        missing = sorted(c for c in classes if not re.search(rf"\.{re.escape(c)}(?![\w-])", css))
+        self.assertEqual(missing, [])
+
+    def test_csrf_enforced_post_succeeds(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        client.get(self.url)
+        token = client.cookies["csrftoken"].value
+        resp = client.post(self.url, self._data(csrfmiddlewaretoken=token))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(FlashSale.objects.count(), 1)
