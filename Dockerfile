@@ -94,6 +94,8 @@ ENV U2NET_HOME=/models
 # l'execution, il doit avoir ete telecharge au build (--build-arg STUDIO_REMBG_MODEL=...).
 ARG STUDIO_REMBG_MODEL=silueta
 ENV STUDIO_REMBG_MODEL=${STUDIO_REMBG_MODEL}
+# F-229 : requirements-studio.txt inclut requirements.txt (-r), a copier a cote de lui.
+COPY requirements.txt /tmp/requirements.txt
 COPY requirements-studio.txt /tmp/requirements-studio.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-studio.txt && \
     mkdir -p /models && \
