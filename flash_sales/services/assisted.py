@@ -10,10 +10,16 @@ from flash_sales.models import FlashSale, FlashSaleStatus
 from flash_sales.services.market_windows import (
     hour_label,
     market_windows_enabled,
-    next_window_starts,
+    next_proposed_starts,
     window_end,
 )
-from flash_sales.services.phrases import WEEKDAYS
+from flash_sales.services.phrases import (
+    NIGHT_ENDS,
+    WEEKDAYS,
+    is_today,
+    moment_for,
+    sale_day,
+)
 
 SLOT_VALUE_FORMAT = "%Y-%m-%dT%H:%M"
 DEFAULT_DURATION_MINUTES = 60
@@ -21,21 +27,24 @@ MIN_DURATION_MINUTES = 15  # minimum de la duree personnalisee du formulaire
 ZONE_MAX_LENGTH = 200
 
 
-def _day_label(day, today) -> str:
-    if day == today:
-        return "Aujourd'hui"
-    if day == today + timedelta(days=1):
-        return "Demain"
-    return WEEKDAYS[day.weekday()].capitalize()
+def _day_label(start: datetime, now: datetime) -> str:
+    """« Ce soir », « Aujourd'hui », « Demain » ou le jour. Avant 5 h, l'heure
+    se dit avec le soir de la veille."""
+    if is_today(start, now):
+        return "Ce soir" if moment_for(start) == "soir" else "Aujourd'hui"
+    day = sale_day(start)
+    night = " soir" if timezone.localtime(start).hour < NIGHT_ENDS else ""
+    if day == timezone.localtime(now).date() + timedelta(days=1):
+        return f"Demain{night}"
+    return f"{WEEKDAYS[day.weekday()].capitalize()}{night}"
 
 
 def upcoming_slots(now: datetime) -> list[tuple[str, str, datetime]]:
     """Boutons « Quand ? » : (valeur postee, libelle, debut)."""
-    today = timezone.localtime(now).date()
     slots = []
-    for start in next_window_starts(now):
+    for start in next_proposed_starts(now):
         local = timezone.localtime(start)
-        label = f"{_day_label(local.date(), today)} {hour_label(local.time())}"
+        label = f"{_day_label(start, now)} {hour_label(local.time())}"
         slots.append((local.strftime(SLOT_VALUE_FORMAT), label, start))
     return slots
 

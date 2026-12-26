@@ -29,12 +29,29 @@ def _cap(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+# De 0 h a 4 h 59, la vente appartient au soir de la veille (spec § 7.1).
+NIGHT_ENDS = 5
+
+
+def sale_day(start: datetime) -> date:
+    """Jour de la vente tel qu'on le dit : la nuit compte pour la veille."""
+    return (timezone.localtime(start) - timedelta(hours=NIGHT_ENDS)).date()
+
+
+def is_today(start: datetime, now: datetime) -> bool:
+    """Vrai si la vente se dit « ce ... » : meme jour, ou soiree en cours."""
+    day = sale_day(start)
+    return day == timezone.localtime(now).date() or (
+        moment_for(start) == "soir" and day == sale_day(now)
+    )
+
+
 def moment_for(start: datetime) -> str:
-    """« matin » avant 12 h, « soir » a partir de 17 h, sinon « journee »."""
+    """« matin » de 5 h a 11 h 59, « journee » jusqu'a 16 h 59, sinon « soir »."""
     hour = timezone.localtime(start).hour
-    if hour < 12:
-        return "matin"
-    return "soir" if hour >= 17 else "journee"
+    if hour >= 17 or hour < NIGHT_ENDS:
+        return "soir"
+    return "matin" if hour < 12 else "journee"
 
 
 def title_proposals(category: str, moment: str, day: date, *, today: bool = False) -> list[str]:
@@ -62,11 +79,6 @@ def _every_proposal(category: str):
         for offset in range(7):
             for today in (False, True):
                 yield title_proposals(category, moment, monday + timedelta(days=offset), today=today)
-
-
-def is_proposed_title(title: str, category: str) -> bool:
-    """Vrai si le titre est l'une des propositions de ce type, quel que soit le jour."""
-    return any(title in titles for titles in _every_proposal(category))
 
 
 def proposal_index(title: str) -> int | None:

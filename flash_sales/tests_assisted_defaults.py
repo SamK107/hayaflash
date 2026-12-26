@@ -29,9 +29,9 @@ class SlotTests(RulesBase):
         self.assertEqual(
             upcoming_slots(NOW),
             [
-                ("2026-12-21T17:00", "Aujourd'hui 17 h", at(0, 17)),
+                ("2026-12-21T20:00", "Ce soir 20 h", at(0, 20)),
                 ("2026-12-22T09:00", "Demain 9 h", at(1, 9)),
-                ("2026-12-22T17:00", "Demain 17 h", at(1, 17)),
+                ("2026-12-22T20:00", "Demain 20 h", at(1, 20)),
             ],
         )
 

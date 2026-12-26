@@ -204,7 +204,7 @@ class MarketAdminTests(AdminBase):
     def test_admin_windows_are_editable(self):
         resp = self.client.post(
             reverse("admin:flash_sales_marketwindow_add"),
-            {"start_time": "13:00", "end_time": "15:00", "is_active": "on"},
+            {"start_time": "13:00", "end_time": "15:00", "monday": "on", "is_active": "on"},
         )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(MarketWindow.objects.count(), 1)

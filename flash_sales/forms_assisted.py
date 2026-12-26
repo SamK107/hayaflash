@@ -24,9 +24,10 @@ from .services.assisted import (
 )
 from .services.market_windows import check_market_window
 from .services.phrases import (
-    is_proposed_title,
+    is_today,
     moment_for,
     proposal_index,
+    sale_day,
     title_proposals,
 )
 from .services.rules import SaleRuleError
@@ -34,7 +35,7 @@ from .services.rules import SaleRuleError
 OTHER_SLOT = "autre"
 TITLE_MAX_LENGTH = 32
 MISSING_WHEN_MESSAGE = "Choisis quand vendre."
-PAST_SLOT_MESSAGE = "Ce moment est passé : choisis un autre moment."
+PAST_SLOT_MESSAGE = "Cette heure est passée. Choisis une autre heure."
 DEFAULT_PRESET = str(DEFAULT_DURATION_MINUTES)
 
 
@@ -78,17 +79,14 @@ class AssistedSaleForm(FlashSaleForm):
         )
 
     def _prefill(self, sale) -> None:
-        """« Refaire ma derniere vente » : tout sauf la date."""
+        """« Refaire ma derniere vente » : tout sauf la date et le titre, recree
+        pour la nouvelle date (spec § 7.3)."""
         manual = "" if sale.description_auto else sale.description
         # Une description manuelle plus longue que la limite reste acceptee.
         self.instance.description = manual
-        title = sale.title
-        if is_proposed_title(title, sale.effective_category):
-            title = ""  # la proposition du nouveau creneau la remplacera
         minutes = int((sale.end_time - sale.start_time).total_seconds() // 60)
         preset = str(minutes) if minutes in (60, 120) else "custom"
         self.initial.update(
-            title=title,
             description=manual,
             delivery_zone=sale.delivery_zone,
             category=sale.category,
@@ -116,9 +114,8 @@ class AssistedSaleForm(FlashSaleForm):
         start = start or (None if when == OTHER_SLOT else _parse_slot(when))
         if when == OTHER_SLOT or start is None:
             return title_proposals(category, "autre", timezone.localdate(self.now))
-        day = timezone.localtime(start).date()
         return title_proposals(
-            category, moment_for(start), day, today=day == timezone.localdate(self.now)
+            category, moment_for(start), sale_day(start), today=is_today(start, self.now)
         )
 
     def current_title(self, title: str, when: str, start: datetime | None = None) -> str:
@@ -131,6 +128,13 @@ class AssistedSaleForm(FlashSaleForm):
         return title if index is None else proposals[index]
 
     # -- validation ---------------------------------------------------------
+
+    def clean_start_time(self):
+        """« Autre heure » : une heure passee est refusee avec le meme texte."""
+        start = self.cleaned_data.get("start_time")
+        if start and start <= self.now:
+            raise ValidationError(PAST_SLOT_MESSAGE)
+        return super().clean_start_time()
 
     def _resolve_when(self) -> None:
         cleaned = self.cleaned_data
@@ -174,13 +178,12 @@ class AssistedSaleForm(FlashSaleForm):
         title = (self.cleaned_data.get("title") or "").strip()
         when = self.cleaned_data.get("when") or self.data.get("when", "")
         proposals = self.proposals_for(when, start)
-        unchanged = self.source_sale is not None and title == self.source_sale.title
         current = self.current_title(title, when, start)
         if not title:
             title = proposals[0]
         elif current != title:
             title = current
-        elif not unchanged:
+        else:
             try:
                 MaxLengthValidator(TITLE_MAX_LENGTH)(title)
             except ValidationError as exc:

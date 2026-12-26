@@ -5,7 +5,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from flash_sales.models import FlashSale, FlashSaleStatus, MarketWindow
+from flash_sales.models import FlashSale, FlashSaleStatus, MarketSettings, MarketWindow
 from flash_sales.services.description import (
     assisted_sale_enabled,
     refresh_auto_description_safely,
@@ -15,6 +15,7 @@ from flash_sales.services.rules import (
     check_shop_can_open,
     enforce_creation_rules,
 )
+from flash_sales.services.market_windows import DEFAULT_WINDOWS
 from products.models import FlashSaleProduct
 
 
@@ -76,7 +77,53 @@ class FlashSaleAdminForm(forms.ModelForm):
 
 @admin.register(MarketWindow)
 class MarketWindowAdmin(admin.ModelAdmin):
-    list_display = ("start_time", "end_time", "is_active")
+    """Grille des plages, modifiable dans la liste (spec lot B § 7.8)."""
+
+    _COLUMNS = ("start_time", "end_time", "proposed_time", *MarketWindow.DAY_FIELDS, "is_active")
+    list_display = ("row_label", *_COLUMNS)
+    list_display_links = ("row_label",)
+    list_editable = _COLUMNS
+
+    @admin.display(description="Plage")
+    def row_label(self, obj):
+        return "Ouvrir"
+
+    def changelist_view(self, request, extra_context=None):
+        # Grille vide : on montre les valeurs de depart, qui s'appliquent deja.
+        if (
+            request.method == "GET"
+            and self.has_add_permission(request)
+            and not MarketWindow.objects.exists()
+        ):
+            MarketWindow.objects.bulk_create(
+                MarketWindow(start_time=w.start, end_time=w.end, proposed_time=w.proposed)
+                for w in DEFAULT_WINDOWS
+            )
+        return super().changelist_view(request, extra_context)
+
+
+@admin.register(MarketSettings)
+class MarketSettingsAdmin(admin.ModelAdmin):
+    """Une seule ligne : la case « Marché libre 24 h/24 »."""
+
+    list_display = ("row_label", "free_market")
+    list_display_links = ("row_label",)
+    list_editable = ("free_market",)
+
+    @admin.display(description="Réglage")
+    def row_label(self, obj):
+        return str(obj)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        if self.has_change_permission(request):
+            MarketSettings.objects.get_or_create(pk=1)
+        return super().changelist_view(request, extra_context)
 
 
 @admin.register(FlashSale)

@@ -10,8 +10,8 @@ from django.utils import timezone
 from core.choices import SaleCategory
 from flash_sales.services.phrases import (
     MOMENTS,
-    is_proposed_title,
     moment_for,
+    proposal_index,
     title_proposals,
 )
 
@@ -69,7 +69,8 @@ class TitleProposalTests(SimpleTestCase):
 
     def test_moment_follows_the_start_hour(self):
         for hour, minute, expected in [(9, 0, "matin"), (11, 59, "matin"), (12, 0, "journee"),
-                                       (16, 59, "journee"), (17, 0, "soir"), (23, 0, "soir")]:
+                                       (16, 59, "journee"), (17, 0, "soir"), (23, 0, "soir"),
+                                       (4, 59, "soir"), (5, 0, "matin")]:
             start = timezone.make_aware(datetime(2026, 12, 21, hour, minute))
             with self.subTest(hour=hour, minute=minute):
                 self.assertEqual(moment_for(start), expected)
@@ -91,9 +92,9 @@ class TitleProposalTests(SimpleTestCase):
                 for word in ("promo", "stock", "nouveau", "nouveauté", "arrivage"):
                     self.assertNotIn(word, title.lower())
 
-    def test_is_proposed_title(self):
+    def test_every_proposal_is_recognised(self):
         for category, moment, day, today in _every_case():
-            for title in title_proposals(category, moment, day, today=today):
-                self.assertTrue(is_proposed_title(title, category), title)
-        self.assertFalse(is_proposed_title("Mes robes", "mode"))
-        self.assertFalse(is_proposed_title("", "mode"))
+            for index, title in enumerate(title_proposals(category, moment, day, today=today)):
+                self.assertEqual(proposal_index(title), index, title)
+        self.assertIsNone(proposal_index("Mes robes"))
+        self.assertIsNone(proposal_index(""))
