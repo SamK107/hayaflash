@@ -25,8 +25,11 @@ Branche `task/commission-maison-note`. Spec `docs/specs/LOT_A_SPEC.md` (§8 fait
   boutique maison est refusé ; montant 0 avec l'interrupteur activé : « Aucune commission » ; tests des défauts
   réels de `base.py` et du `db_default` (vérifiés en échec sur défaut volontairement cassé, puis restaurés).
 
+- Suite complète rejouée après corrections : 3113 réussis, 10 ignorés, 781 sous-tests réussis, aucun échec
+  (865,67 s) ; ruff, `check` et `makemigrations --check` propres.
+
 ## En cours
-- Suite complète après corrections.
+- Rien.
 
 ## À faire
 - Reporter les textes proposés (pilote) ; activation sur ordre du mainteneur.
