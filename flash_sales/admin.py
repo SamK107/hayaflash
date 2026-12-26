@@ -4,7 +4,7 @@ from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 
-from flash_sales.models import FlashSale, FlashSaleStatus
+from flash_sales.models import FlashSale, FlashSaleStatus, MarketWindow
 from flash_sales.services.rules import (
     SaleRuleError,
     check_shop_can_open,
@@ -43,6 +43,8 @@ class FlashSaleAdminForm(forms.ModelForm):
             return cleaned  # erreurs de champ deja signalees
 
         pk = self.instance.pk
+        # Plages du marche : a la creation, ou quand les horaires changent.
+        market = pk is None or bool({"start_time", "end_time"} & set(self.changed_data))
         if pk is None:
             quota = True
         else:
@@ -59,10 +61,17 @@ class FlashSaleAdminForm(forms.ModelForm):
         try:
             if pk is not None and "status" in self.changed_data and cleaned.get("status") == FlashSaleStatus.LIVE:
                 check_shop_can_open(owner)
-            enforce_creation_rules(owner, start, end, exclude_pk=pk, quota=quota)
+            enforce_creation_rules(
+                owner, start, end, exclude_pk=pk, quota=quota, market=market
+            )
         except SaleRuleError as exc:
             raise ValidationError(exc.messages) from exc
         return cleaned
+
+
+@admin.register(MarketWindow)
+class MarketWindowAdmin(admin.ModelAdmin):
+    list_display = ("start_time", "end_time", "is_active")
 
 
 @admin.register(FlashSale)

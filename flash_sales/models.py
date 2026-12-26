@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import time
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -255,6 +257,34 @@ class FlashSale(models.Model):
             )
         self.status = FlashSaleStatus.CANCELLED
         self.save(update_fields=["status", "updated_at"])
+
+
+class MarketWindow(models.Model):
+    """Plage d'ouverture du marche, reglable dans l'admin (spec lot B § 6.1).
+
+    Lue uniquement par flash_sales/services/market_windows.py.
+    """
+
+    start_time = models.TimeField(verbose_name="Ouverture")
+    end_time = models.TimeField(
+        verbose_name="Fermeture", help_text="00:00 = minuit, à la fin de la journée."
+    )
+    is_active = models.BooleanField(default=True, verbose_name="Active")
+
+    class Meta:
+        ordering = ["start_time"]
+        verbose_name = "Plage d'ouverture du marché"
+        verbose_name_plural = "Plages d'ouverture du marché"
+
+    def __str__(self):
+        return f"{self.start_time:%H:%M} - {self.end_time:%H:%M}"
+
+    def clean(self):
+        super().clean()
+        if self.start_time is None or self.end_time is None:
+            return
+        if self.end_time != time(0, 0) and self.end_time <= self.start_time:
+            raise ValidationError("La fermeture doit être après l'ouverture (00:00 = minuit).")
 
 
 class SaleInterest(models.Model):

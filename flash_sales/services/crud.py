@@ -9,6 +9,12 @@ from django.utils import timezone
 
 from core.validators import validate_file_field
 from flash_sales.models import FlashSale, FlashSaleStatus
+from flash_sales.services.market_windows import (
+    fits_market,
+    market_windows_enabled,
+    next_window_starts,
+    window_end,
+)
 from flash_sales.services.rules import (  # noqa: F401  (re-export : API historique)
     SaleRuleError,
     can_seller_create_sale,
@@ -25,6 +31,22 @@ def _ensure_shop_can_sell(owner) -> None:
     """Une boutique suspendue (SellerProfile.is_active faux) ne lance plus de vente."""
     if not owner.is_active:
         raise SaleRuleError(SHOP_SUSPENDED_MESSAGE)
+
+
+def _to_minute(value):
+    """Les formulaires saisissent des minutes : les secondes ne comptent pas."""
+    return value.replace(second=0, microsecond=0)
+
+
+def _copy_times(now):
+    """Dates provisoires d'une copie : J+1, 2 h. Plages du marche activees et
+    creneau ferme : prochaine ouverture apres J+1, sans depasser la fermeture."""
+    start = now + timedelta(days=1)
+    end = start + timedelta(hours=2)
+    if market_windows_enabled() and not fits_market(start, end):
+        start = next_window_starts(start, 1)[0]
+        end = min(start + timedelta(hours=2), window_end(start))
+    return start, end
 
 
 def create_flash_sale(
@@ -97,9 +119,15 @@ def update_flash_sale(*, sale: FlashSale, seller, **kwargs) -> FlashSale:
     }
     new_start = kwargs.get("start_time", sale.start_time)
     new_end = kwargs.get("end_time", sale.end_time)
+    # Horaires en base : le formulaire a deja ecrit les nouveaux sur `sale`.
+    saved = FlashSale.objects.values("start_time", "end_time").get(pk=sale.pk)
+    times_changed = (_to_minute(new_start), _to_minute(new_end)) != (
+        _to_minute(saved["start_time"]),
+        _to_minute(saved["end_time"]),
+    )
     # La vente est deja comptee dans le quota mensuel : duree + limite du jour.
     enforce_creation_rules(
-        seller, new_start, new_end, exclude_pk=sale.pk, quota=False
+        seller, new_start, new_end, exclude_pk=sale.pk, quota=False, market=times_changed
     )
 
     for key, value in kwargs.items():
@@ -122,9 +150,7 @@ def clone_flash_sale(*, sale: FlashSale, seller) -> FlashSale:
         raise PermissionDenied("Cette vente ne vous appartient pas.")
     _ensure_shop_can_sell(seller)
 
-    now = timezone.now()
-    new_start = now + timedelta(days=1)
-    new_end = now + timedelta(days=1, hours=2)
+    new_start, new_end = _copy_times(timezone.now())
     enforce_creation_rules(seller, new_start, new_end)
 
     new_sale = FlashSale(

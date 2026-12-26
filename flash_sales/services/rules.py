@@ -3,6 +3,8 @@
 - quota mensuel selon le plan (FREE 3 / MEDIUM 10 / PRO illimite), fail-closed ;
 - 3 ventes par jour maximum (tout statut sauf CANCELLED) ;
 - duree maximale de 2 h ;
+- plages d'ouverture du marche (interrupteur, services/market_windows.py) :
+  a la creation et quand les horaires changent, jamais a l'ouverture ;
 - pas de chevauchement de creneaux entre deux ventes du meme vendeur (F-90).
 
 Appele par TOUS les chemins : create_flash_sale, update_flash_sale,
@@ -21,6 +23,8 @@ from datetime import datetime, timedelta
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
+
+from flash_sales.services.market_windows import check_market_window
 
 # Nom de logger historique : le fail-closed du quota etait logue par crud.py
 # (alertes / tests existants filtrent dessus) — on le conserve.
@@ -128,12 +132,17 @@ def check_no_overlap(seller, start_time: datetime, end_time: datetime, *, exclud
     )
 
 
-def enforce_creation_rules(seller, start_time, end_time, *, exclude_pk=None, quota=True) -> None:
+def enforce_creation_rules(
+    seller, start_time, end_time, *, exclude_pk=None, quota=True, market=True
+) -> None:
     """Toutes les regles, pour une vente qui va etre creee ou modifiee.
 
     `quota=False` pour une modification (la vente est deja comptee).
+    `market=False` quand les horaires ne changent pas (plages du marche).
     """
     check_duration(start_time, end_time)
+    if market:
+        check_market_window(start_time, end_time)
     check_daily_limit(seller, start_time, exclude_pk=exclude_pk)
     check_no_overlap(seller, start_time, end_time, exclude_pk=exclude_pk)
     if quota:
@@ -158,4 +167,5 @@ def enforce_opening_rules(sale, start_time=None, end_time=None) -> None:
         start_time or sale.start_time,
         end_time or sale.end_time,
         exclude_pk=sale.pk,
+        market=False,
     )

@@ -147,6 +147,11 @@ CLIENT_CONFIRMATION_ENABLED = _env_bool("CLIENT_CONFIRMATION_ENABLED", default="
 CLIENT_CONFIRMATION_AUTO_CANCEL = _env_bool("CLIENT_CONFIRMATION_AUTO_CANCEL", default="false")
 
 
+# Plages d'ouverture du marche (docs/specs/LOT_B_SPEC.md § 6.1), reglables dans
+# l'admin. Coupe par defaut : aucune restriction d'horaire.
+HAYAFLASH_MARKET_WINDOWS_ENABLED = _env_bool("HAYAFLASH_MARKET_WINDOWS_ENABLED", default="false")
+
+
 def postgresql_database(*, conn_max_age: int) -> dict[str, dict]:
     """
     Build ``DATABASES`` using DB_* variables only (no DATABASE_URL).
