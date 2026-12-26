@@ -210,3 +210,71 @@ class PilotPeriodSwitchOffTests(TestCase):
         field = DistributorCreateForm().fields["pilot_until"]
         self.assertEqual(field.initial, timezone.localdate() + timedelta(days=60))
         self.assertIn("essai", field.help_text)
+
+
+PAGE, FRAGMENT = "/distrib/commandes/", "/distrib/commandes/direct/"
+
+
+@override_settings(DISTRIB_ENABLED=True, DISTRIB_COMMISSION_V2_ENABLED=True)
+class ScreenTests(HouseShopMixin, MoneyBase):
+    def cards(self):
+        self.client.force_login(self.d.user)
+        for url in (PAGE, FRAGMENT):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            yield response
+
+    def test_house_shop_card_says_no_commission(self):
+        self.make_house()
+        self.confirmed(timezone.now())
+        for response in self.cards():
+            self.assertContains(response, "Aucune commission")
+            self.assertNotContains(response, "période d'essai")
+
+    def test_legacy_billed_house_line_still_shows_amount(self):
+        with override_settings(DISTRIB_COMMISSION_V2_ENABLED=False):
+            self.confirmed(timezone.now())
+        self.make_house()
+        for response in self.cards():
+            self.assertContains(response, "commission 288 FCFA")
+            self.assertNotContains(response, "Aucune commission")
+
+    def test_promised_period_still_labelled(self):
+        self.d.pilot_until = timezone.localdate() + timedelta(days=5)
+        self.d.save()
+        self.confirmed(timezone.now())
+        for response in self.cards():
+            self.assertContains(response, "Commission offerte (période d'essai)")
+
+    def test_statements_hides_expired_promise(self):
+        self.client.force_login(self.d.user)
+        for delta, shown in ((-1, False), (0, True), (5, True)):
+            with self.subTest(delta=delta):
+                self.d.pilot_until = timezone.localdate() + timedelta(days=delta)
+                self.d.save()
+                response = self.client.get("/distrib/releves/")
+                check = self.assertContains if shown else self.assertNotContains
+                check(response, "période d'essai")
+
+    def test_home_and_pilotage_outstanding_exclude_house(self):
+        self.make_house()
+        self.confirmed(timezone.now())
+        staff = User.objects.create_user(phone="+22379000007", password="x", display_name="Equipe", is_staff=True)
+        self.client.force_login(self.d.user)
+        self.assertEqual(self.client.get("/distrib/").context["summary"]["outstanding"], Decimal("0"))
+        self.assertEqual(self.client.get("/distrib/releves/").context["outstanding"], Decimal("0"))
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get("/distrib/pilotage/").context["totals"]["outstanding"], Decimal("0"))
+
+
+@override_settings(DISTRIB_ENABLED=True)
+class ScreenSwitchOffTests(HouseShopMixin, MoneyBase):
+    def test_current_texts_when_switch_off(self):
+        self.d.pilot_until = timezone.localdate() - timedelta(days=1)
+        self.d.save()
+        self.make_house()
+        line = self.confirmed(timezone.now())
+        DistribSettlement.objects.filter(pk=line.pk).update(commission_billable=False)
+        self.client.force_login(self.d.user)
+        self.assertContains(self.client.get(PAGE), "Commission offerte (période d'essai)")
+        self.assertContains(self.client.get("/distrib/releves/"), "jusqu'au")

@@ -8,9 +8,10 @@ Branche `task/commission-maison-note`. Spec `docs/specs/LOT_A_SPEC.md` (§8 fait
 - T3 barème et boutique maison (`commission.py`, `_mark_paid`).
 - T4 tests : plafonds et relevés inchangés.
 - T5 plus d'essai proposé par défaut (interrupteur activé).
+- T6 carte grossiste et relevés (textes selon la spec §2.4-2.5).
 
 ## En cours
-- T6 écrans.
+- T7 admin.
 
 ## À faire
-- T7 admin ; T8 note ; T9 inventaire ; T10 clôture.
+- T8 note ; T9 inventaire ; T10 clôture.

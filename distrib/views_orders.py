@@ -6,6 +6,7 @@ Cloisonnement : uniquement les lignes portant sur SES produits importes ; jamais
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
@@ -81,6 +82,7 @@ def _orders_context(request) -> dict:
         "order__delivery",
         "order__flash_sale__owner__user",
         "imported_product__wholesale_product",
+        "imported_product__product__owner",
     ).prefetch_related("order__items")
     if status in {value for value, _ in DistribSettlement.Status.choices}:
         lines = lines.filter(status=status)
@@ -104,6 +106,7 @@ def _orders_context(request) -> dict:
                 "line": line,
                 "countdown": auto_confirm_info(line, now),
                 "address": delivery.address_text if delivery else "",
+                "house_shop": line.imported_product.product.owner.is_house_shop,
                 "can_act": line.status in settlement_service.OPEN_STATUSES,
                 "confirmation": _confirmation(request, line, own_products),
             }
@@ -111,6 +114,7 @@ def _orders_context(request) -> dict:
     return {
         "distributor": distributor,
         "client_confirmation_enabled": enabled,
+        "commission_v2": settings.DISTRIB_COMMISSION_V2_ENABLED,
         "follow_up": follow_up,
         "rows": rows,
         "status": status,
