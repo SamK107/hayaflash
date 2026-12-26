@@ -171,3 +171,7 @@ Non vérifié : « Autre », audio, photo, « Refaire », refus après créneau 
 > Ajouter au paragraphe du lot B : grille `MarketWindow` (heure proposée, jours) et `MarketSettings.free_market` ;
 > toute nouvelle liste publique de ventes applique `flash_sales.services.sale_products.listable_sales_q()` et tout
 > nouveau bouton de partage `is_empty_sale()`.
+
+### Vérifications
+- Suite complète (`pytest --ds=config.settings.test`, sans `DISTRIB_ENABLED`) : 3230 réussis, 10 ignorés, 1042 sous-tests,
+  809,40 s (13 min 29). ruff propre ; `manage.py check` sans problème ; `makemigrations --check` : rien. Aucun build.
