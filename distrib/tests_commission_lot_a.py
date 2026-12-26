@@ -4,15 +4,20 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
+from io import StringIO
 
 from django.conf import settings
+from django.core.management import call_command
+from django.db import connection
 from django.forms.models import model_to_dict
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from accounts.models import User
 from distrib.admin import DistribSettlementAdminForm
 from distrib.forms import DistributorCreateForm
+from distrib.management.commands import lister_commission_lot_a as inventory
 from distrib.models import DistribSettlement, DistribStatement, Distributor
 from distrib.services import ceilings, commission, receipts, statements
 from distrib.services import settlement as svc
@@ -331,3 +336,46 @@ class AdminTests(HouseShopMixin, MoneyBase):
         self.assertContains(response, "Commission minimum des petites ventes (FCFA)")
         with override_settings(DISTRIB_COMMISSION_V2_ENABLED=False):
             self.assertNotContains(self.client.get("/admin/distrib/distribsettlement/"), "Boutique maison")
+
+
+class InventoryTests(HouseShopMixin, MoneyBase):
+    """Inventaire avant activation (spec §5), interrupteur coupé."""
+
+    def test_lists_recorded_pilot_dates(self):
+        today = timezone.localdate()
+        current = make_distributor(phone="+22371000003", name="En cours", pilot_until=today)
+        past = make_distributor(phone="+22371000004", name="Passé", pilot_until=today - timedelta(days=1))
+        rows = {row["id"]: (row["date"], row["state"]) for row in inventory.pilot_dates()}
+        self.assertEqual(
+            rows,
+            {current.pk: (today, "en cours"), past.pk: (today - timedelta(days=1), "passée")},
+        )
+
+    def test_lists_house_and_small_sale_lines(self):
+        ordinary = self.confirmed(timezone.now())  # 4 800 F, hors maison : non concernée
+        small = self.confirmed(timezone.now(), promo=Decimal("1000"))
+        _, imported, sale = self.second_reseller()
+        imported.product.owner.is_house_shop = True
+        imported.product.owner.save(update_fields=["is_house_shop"])
+        house = self.confirmed(timezone.now(), imported=imported, sale=sale)
+        rows = {row["line"]: row for row in inventory.concerned_settled_lines()}
+        self.assertEqual(set(rows), {small.pk, house.pk})
+        self.assertNotIn(ordinary.pk, rows)
+        self.assertEqual((rows[small.pk]["recorded"], rows[small.pk]["new_amount"]), (Decimal("250"), Decimal("100")))
+        self.assertEqual((rows[house.pk]["recorded"], rows[house.pk]["new_amount"]), (Decimal("288"), Decimal("0")))
+
+    def test_command_writes_nothing_and_prints_no_phone(self):
+        self.d.pilot_until = timezone.localdate() - timedelta(days=3)
+        self.d.save()
+        self.make_house()
+        self.confirmed(timezone.now())
+        before = list(DistribSettlement.objects.values())
+        out = StringIO()
+        with CaptureQueriesContext(connection) as ctx:
+            call_command("lister_commission_lot_a", stdout=out)
+        self.assertTrue(all(query["sql"].startswith("SELECT") for query in ctx.captured_queries))
+        self.assertEqual(list(DistribSettlement.objects.values()), before)
+        text = out.getvalue()
+        self.assertIn(self.seller.seller_code, text)
+        for secret in ("+223", "Cliente", "76000001"):
+            self.assertNotIn(secret, text)

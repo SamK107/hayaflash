@@ -31,6 +31,15 @@ def is_house_line(line: DistribSettlement) -> bool:
     return line.imported_product.product.owner.is_house_shop
 
 
+def scale_amount(distributor: Distributor, sale: Decimal, *, small_rule: bool) -> Decimal:
+    """Taux borne par le minimum et le maximum ; `small_rule` : petit minimum sous le seuil."""
+    minimum = distributor.commission_min
+    if small_rule and sale < distributor.commission_small_threshold:
+        minimum = distributor.commission_min_small
+    raw = (sale * distributor.commission_rate / Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return min(max(raw, minimum), distributor.commission_max)
+
+
 def commission_for(
     distributor: Distributor, sale_amount, on_date: date, *, house_shop: bool = False
 ) -> tuple[Decimal, bool]:
@@ -39,10 +48,6 @@ def commission_for(
     new_rules = settings.DISTRIB_COMMISSION_V2_ENABLED
     if sale <= 0 or (new_rules and house_shop):
         return ZERO, False
-    minimum = distributor.commission_min
-    if new_rules and sale < distributor.commission_small_threshold:
-        minimum = distributor.commission_min_small
-    raw = (sale * distributor.commission_rate / Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-    amount = min(max(raw, minimum), distributor.commission_max)
+    amount = scale_amount(distributor, sale, small_rule=new_rules)
     billable = distributor.pilot_until is None or on_date > distributor.pilot_until
     return amount, billable
