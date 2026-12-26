@@ -298,3 +298,24 @@ Tant qu'aucun produit n'est ajouté : « Ajouter mes produits » en grand, et ni
 5. **Bouton « Maintenant » à la création** (non ajouté) : la création refuse un début passé et la vente serait
    en direct sans produit. Proposition : garder le bouton existant après l'ajout des produits, renommé
    « Commencer maintenant » ; mêmes règles (quota, 3 par jour, chevauchement, plages).
+
+6. **Vente sans produit visible du public** : le Marché liste les ventes par l'heure, sans vérifier qu'elles
+   ont un produit (`analytics/services/market.py`). Ne pas proposer le partage ne la masque pas. Proposition :
+   ne pas la lister tant qu'elle est vide (interrupteur activé).
+
+### 7.8 Grille des plages dans l'admin (proposition, à valider)
+
+Raison : donner à toutes les boutiques et à toutes les clientes le même rendez-vous, et garder les heures
+fermées pour les livraisons. À terme, le marché pourra être libre 24 h/24.
+
+| Ouverture | Fermeture | Heure proposée | Lun | Mar | Mer | Jeu | Ven | Sam | Dim | Active |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 09:00 | 12:00 | 09:00 | oui | oui | oui | oui | oui | oui | oui | oui |
+| 17:00 | 00:00 | 20:00 | oui | oui | oui | oui | oui | oui | oui | oui |
+
+- Une ligne par plage, modifiable directement dans la liste ; autant de lignes que voulu.
+- « Heure proposée » alimente les boutons « Quand ? » (les 3 prochaines, puis « Autre heure »).
+- Une plage ne passe pas minuit : de 22 h à 2 h = deux lignes.
+- Une case « Marché libre 24 h/24 » et une case « Plages obligatoires » dans l'admin ; la variable
+  `HAYAFLASH_MARKET_WINDOWS_ENABLED` reste le coupe-circuit technique.
+- Changer la grille ne modifie jamais une vente déjà programmée.
