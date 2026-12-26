@@ -99,6 +99,7 @@ def _orders_context(request) -> dict:
             "product_id", flat=True
         )
     )
+    show_note = settings.DISTRIB_CLIENT_NOTE_ENABLED
     for line in lines[:100]:
         delivery = getattr(line.order, "delivery", None)
         rows.append(
@@ -106,6 +107,7 @@ def _orders_context(request) -> dict:
                 "line": line,
                 "countdown": auto_confirm_info(line, now),
                 "address": delivery.address_text if delivery else "",
+                "note": delivery.delivery_notes.strip() if show_note and delivery else "",
                 "house_shop": line.imported_product.product.owner.is_house_shop,
                 "can_act": line.status in settlement_service.OPEN_STATUSES,
                 "confirmation": _confirmation(request, line, own_products),

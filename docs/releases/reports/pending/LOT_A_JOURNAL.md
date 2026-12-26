@@ -10,9 +10,10 @@ Branche `task/commission-maison-note`. Spec `docs/specs/LOT_A_SPEC.md` (§8 fait
 - T5 plus d'essai proposé par défaut (interrupteur activé).
 - T6 carte grossiste et relevés (textes selon la spec §2.4-2.5).
 - T7 admin : garde boutique maison, colonne, seuils.
+- T8 note de la cliente (interrupteur séparé).
 
 ## En cours
-- T8 note de la cliente.
+- T9 inventaire en lecture seule.
 
 ## À faire
-- T9 inventaire ; T10 clôture.
+- T10 clôture.

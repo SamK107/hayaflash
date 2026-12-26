@@ -10,6 +10,7 @@
   </div>
   <p class="dx-meta">Cliente : {{ line.order.customer_name }} · {{ line.order.customer_phone }}</p>
   {% if row.address %}<p class="dx-meta">Adresse : {{ row.address }}</p>{% endif %}
+  {% if row.note %}<p class="dx-meta">Note de la cliente : {{ row.note }}</p>{% endif %}
   {% if row.confirmation %}
   <p class="dx-meta">Confirmation cliente : <span class="dx-badge{% if row.confirmation.tone == 'green' %} dx-badge-ok{% elif row.confirmation.tone == 'red' %} dx-badge-bad{% endif %}">{{ row.confirmation.label }}</span></p>
   {% if row.confirmation.send_url %}<a href="{{ row.confirmation.send_url }}" target="_blank" rel="noopener" class="dx-btn dx-btn-ghost dx-btn-block" style="margin-top:.5rem;">Relancer sur WhatsApp</a>{% endif %}
