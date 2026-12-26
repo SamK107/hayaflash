@@ -16,7 +16,7 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 | T7 Vue et interrupteur | fait |
 | T8 Écran mobile | fait (contrôle visuel 375 px à faire par le pilote) |
 | T9 Refaire ma dernière vente | fait |
-| T10 Fin de lot | à faire |
+| T10 Fin de lot | fait |
 
 ## Décisions
 
@@ -64,3 +64,32 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 7. « Refaire » : champs repris, miniature de la couverture, puis retour sur la page de la vente.
 - T9 : « Refaire » reprend le titre et les aperçus ; « Dupliquer » est inchangé (hors décalage de T3 bis), mais la
   copie garde `description_auto` pour continuer à suivre ses produits.
+
+## Fin de lot (T10)
+
+- `ruff check . --select E,F,W --ignore E501` : propre.
+- `manage.py check` : aucun problème. `makemigrations --check --dry-run` : aucun changement.
+- Suite complète (`pytest --ds=config.settings.test`, sans `DISTRIB_ENABLED`) : 3166 réussis, 10 ignorés,
+  1021 sous-tests, 837,99 s (13 min 57). Aucun build.
+
+## Retour arrière
+
+- `HAYAFLASH_ASSISTED_SALE=false` et `HAYAFLASH_MARKET_WINDOWS_ENABLED=false` (valeurs par défaut), puis
+  recréer `web`. Les textes déjà générés restent. Migrations 0017 et 0018 additives : un retour du code ne
+  demande pas de retour de migration.
+- La correction des aperçus (T1) n'est pas sous interrupteur.
+
+## Points ouverts
+
+- Ouverture manuelle en avance : une vente peut démarrer hors plage (voir T3 bis).
+- Contrôle visuel à 375 px à faire (liste ci-dessus) ; le JavaScript n'a aucun test automatique.
+- Exemple d'environnement : le mainteneur doit ajouter les deux variables.
+
+## Texte proposé pour CLAUDE.md (réservé au pilote)
+
+> **Vente assistée et plages du marché (lot B)** : `HAYAFLASH_ASSISTED_SALE` (faux) remplace l'écran de création
+> par « Quand ? » (`flash_sales/forms_assisted.py`) et fait suivre la description aux produits
+> (`FlashSale.description_auto`, `services/description.py`, `flash_sales/signals.py`) ; un `queryset.update()`
+> sur le prix ou l'état d'un produit ne déclenche pas le recalcul. `HAYAFLASH_MARKET_WINDOWS_ENABLED` (faux) :
+> les ventes doivent tenir dans une plage (`MarketWindow`, admin ; sans plage active : 9 h – 12 h et 17 h – 00 h),
+> contrôlé à la création et au changement d'horaires, jamais à l'ouverture.
