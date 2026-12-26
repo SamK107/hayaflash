@@ -100,6 +100,8 @@ des ventes flash, pas les lives TikTok eux-mêmes.
   puis encours plafonné réglé chaque semaine (Orange Money), produits masqués au-delà du plafond ;
   prépaiement facultatif plus tard. Négociation : ouverture 10 %, cible 6–7 %, plancher 5 %,
   minimum ~250–300 FCFA par commande, plafond par commande.
+  Mise à jour du 26/12/2026 (sous interrupteur) : 6 % par vente livrée et payée, minimum 100 F sous 3 000 F
+  sinon 250 F, plafond 1 500 F ; aucune sur les boutiques maison ; plus de pilote à 0 % par défaut.
 - **Reporté en V2** : inscription libre des grossistes, suspension automatique, notifications
   WhatsApp/SMS, sous-domaine distrib.hayaflash.com, stock commun, prépaiement.
 - **Hors code** : CGU (transmission de l'adresse de livraison au grossiste), contrat grossiste.

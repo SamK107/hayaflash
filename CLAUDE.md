@@ -373,6 +373,17 @@ Ajoute:
 22. **Alertes d'inscription (04/12 ; branche `task/d-alertes-inscription`, F-179)** : `accounts/services/signup.py` (origine, audit `seller.registered`, alerte, chiffres, prise en charge). **Tout nouveau chemin qui crée un `SellerProfile` doit renseigner `signup_origin`** (`team` pour admin et seeds ; défaut `unknown`). Rien de ce service ne doit faire échouer une inscription (points de sauvegarde + `try/except`, e-mail après commit). Journaux et e-mail sans téléphone ni mot de passe. `TEAM_ALERT_EMAILS` vide = désactivé ; `HAYAFLASH_PUBLIC_BASE_URL` (désormais lu par `base.py`) prime sur l'hôte de la requête. Procédure quotidienne : `docs/RUNBOOK_JOUR_J.md`.
 
 ---
+23. **Étape 1 (26/12, sur `integration/spec06-fil`, non déployée)** : tout est sous interrupteur, coupé par défaut.
+(a) `DISTRIB_COMMISSION_V2_ENABLED` / `DISTRIB_CLIENT_NOTE_ENABLED` : commission calculée dans
+`distrib/services/commission.py` seul, écrite par `_mark_paid` ; boutique maison = 0 non facturable ;
+migration `distrib/0002` ; inventaire avant activation : `python manage.py lister_commission_lot_a`.
+(b) `HAYAFLASH_ASSISTED_SALE` (écran « Publier ma vente », titres et description automatiques) et
+`HAYAFLASH_MARKET_WINDOWS_ENABLED` (plages du marché, grille `MarketWindow` et case « Marché libre »
+`MarketSettings` dans l'admin). Toute nouvelle liste publique de ventes applique
+`flash_sales.services.sale_products.listable_sales_q()` et tout nouveau bouton de partage `is_empty_sale()`.
+(c) HayaStudio reste désactivé ; étage Docker `studio` réparé (F-229).
+
+---
 
 ## Règles SDD (priment sur tout skill Superpowers)
 

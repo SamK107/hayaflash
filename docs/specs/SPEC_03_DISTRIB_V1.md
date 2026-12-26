@@ -560,3 +560,11 @@ marge (blocage puis déblocage).
 - Commission 5–6 % plafonnée à 1 500 FCFA par commande, offerte pendant la période d'essai.
 - CGU clientes : collecte facultative de la référence Orange Money à des fins de preuve de paiement,
   visible par la boutique, le grossiste livreur et HayaFlash.
+
+## 16. Avenant B — commission vente par vente (26/12/2026)
+
+Interrupteur `DISTRIB_COMMISSION_V2_ENABLED` (faux par défaut) ; remplace §5.5 et §15.7 quand il est activé.
+Aucune commission sur les ventes d'une boutique maison. Autres boutiques : 6 %, minimum 100 FCFA sous
+3 000 FCFA sinon 250 FCFA, maximum 1 500 FCFA par ligne. Plus de période d'essai par défaut ; une date
+`pilot_until` déjà enregistrée reste respectée. Aucune ligne confirmée n'est recalculée. La note de la
+cliente est montrée au grossiste (`DISTRIB_CLIENT_NOTE_ENABLED`).
