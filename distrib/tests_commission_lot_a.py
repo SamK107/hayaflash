@@ -6,10 +6,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.forms.models import model_to_dict
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from accounts.models import User
+from distrib.admin import DistribSettlementAdminForm
 from distrib.forms import DistributorCreateForm
 from distrib.models import DistribSettlement, DistribStatement, Distributor
 from distrib.services import ceilings, commission, receipts, statements
@@ -278,3 +280,54 @@ class ScreenSwitchOffTests(HouseShopMixin, MoneyBase):
         self.client.force_login(self.d.user)
         self.assertContains(self.client.get(PAGE), "Commission offerte (période d'essai)")
         self.assertContains(self.client.get("/distrib/releves/"), "jusqu'au")
+
+
+@override_settings(DISTRIB_ENABLED=True, DISTRIB_COMMISSION_V2_ENABLED=True)
+class AdminTests(HouseShopMixin, MoneyBase):
+    def line_and_form(self, *, house_before_sale=True, **over):
+        if house_before_sale:
+            self.make_house()
+        line = self.confirmed(timezone.now())
+        self.make_house()
+        data = {key: "" if value is None else value for key, value in model_to_dict(line).items()}
+        data.update(over)
+        return line, DistribSettlementAdminForm(data=data, instance=line)
+
+    def test_admin_refuses_new_commission_on_house_line(self):
+        _, form = self.line_and_form(commission_amount=250)
+        self.assertFalse(form.is_valid())
+        self.assertIn("commission_amount", form.errors)
+
+    def test_admin_refuses_to_make_a_house_commission_billable(self):
+        line, _ = self.line_and_form()
+        DistribSettlement.objects.filter(pk=line.pk).update(commission_amount=288)
+        line.refresh_from_db()
+        data = {key: "" if value is None else value for key, value in model_to_dict(line).items()}
+        form = DistribSettlementAdminForm(data={**data, "commission_billable": True}, instance=line)
+        self.assertFalse(form.is_valid())
+
+    def test_admin_allows_editing_legacy_house_line(self):
+        with override_settings(DISTRIB_COMMISSION_V2_ENABLED=False):
+            line, form = self.line_and_form(house_before_sale=False, conflict_flag=True)
+        self.assertEqual(line.commission_amount, Decimal("288"))
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_admin_guard_is_off_with_the_switch(self):
+        with override_settings(DISTRIB_COMMISSION_V2_ENABLED=False):
+            _, form = self.line_and_form(commission_amount=250)
+            self.assertTrue(form.is_valid(), form.errors)
+
+    def test_admin_lists_house_column_and_threshold_fields(self):
+        self.make_house()
+        line = self.confirmed(timezone.now())
+        admin_user = User.objects.create_user(
+            phone="+22379000006", password="x", display_name="Admin", is_staff=True, is_superuser=True
+        )
+        self.client.force_login(admin_user)
+        self.assertContains(self.client.get("/admin/distrib/distribsettlement/"), "Boutique maison")
+        self.assertEqual(self.client.get(f"/admin/distrib/distribsettlement/{line.pk}/change/").status_code, 200)
+        response = self.client.get(f"/admin/distrib/distributor/{self.d.pk}/change/")
+        self.assertContains(response, "Seuil des petites ventes (FCFA)")
+        self.assertContains(response, "Commission minimum des petites ventes (FCFA)")
+        with override_settings(DISTRIB_COMMISSION_V2_ENABLED=False):
+            self.assertNotContains(self.client.get("/admin/distrib/distribsettlement/"), "Boutique maison")
