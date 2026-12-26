@@ -3,7 +3,8 @@
 // Entree (argv[2], JSON) : { form: 'drawer'|'page', steps: [...] }
 //   { tap: 'lost' }       requete partie, reponse jamais recue
 //   { tap: 'unreadable' } reponse illisible (page d'erreur HTML)
-//   { tap: 'ok' }         reponse 201
+//   { tap: 'ok', data }   reponse 201 (data : corps renvoye par le serveur)
+//   { newTab: true }      meme telephone, nouvel onglet (sessionStorage vide)
 //   { set: {qty: 2} }     modifie le formulaire
 //   { reload: true }      recharge la page (memes donnees de session)
 const fs = require('fs');
@@ -13,13 +14,19 @@ const vm = require('vm');
 const root = path.resolve(__dirname, '..', '..');
 const scenario = JSON.parse(process.argv[2]);
 const sent = [];
-const session = {};
-const sessionStorage = {
-  getItem: (k) => (k in session ? session[k] : null),
-  setItem: (k, v) => { session[k] = String(v); },
-  removeItem: (k) => { delete session[k]; },
-};
+function storage() {
+  const values = {};
+  return {
+    getItem: (k) => (k in values ? values[k] : null),
+    setItem: (k, v) => { values[k] = String(v); },
+    removeItem: (k) => { delete values[k]; },
+  };
+}
+const localStorage = storage();
+let sessionStorage = storage();
 let outcome = 'ok';
+let reply = null;
+let form = null;
 
 function load() {
   const noop = () => {};
@@ -30,19 +37,23 @@ function load() {
   };
   const window = { addEventListener: noop, dispatchEvent: noop, location: { search: '' } };
   const context = {
-    window, document, sessionStorage, console, URLSearchParams, setTimeout, clearTimeout,
+    window, document, sessionStorage, localStorage, console, URLSearchParams, setTimeout, clearTimeout,
     setInterval: noop, clearInterval: noop, navigator: { onLine: true },
     CustomEvent: function CustomEvent() {},
     fetch: async (url, options) => {
       sent.push(JSON.parse(options.body));
-      if (outcome === 'lost') throw new TypeError('network');
-      if (outcome === 'unreadable') {
+      const current = outcome;
+      const data = reply || { id: 1 };
+      outcome = 'ok'; reply = null; // un renvoi automatique recoit une reponse normale
+      if (current === 'lost') throw new TypeError('network');
+      if (current === 'unreadable') {
         return { ok: false, json: async () => { throw new SyntaxError('html'); } };
       }
-      return { ok: true, json: async () => ({ id: 1 }) };
+      return { ok: true, json: async () => data };
     },
   };
   window.sessionStorage = sessionStorage;
+  window.localStorage = localStorage;
   vm.createContext(context);
   for (const file of ['static/js/hf-components.js', 'static/js/hf-public.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
@@ -70,11 +81,13 @@ function buildForm(context, state) {
 
 (async () => {
   let state = { qty: 1 };
-  let form = buildForm(load(), state);
+  form = buildForm(load(), state);
   for (const step of scenario.steps) {
     if (step.set) { state = { ...state, ...step.set }; Object.assign(form, step.set); }
-    if (step.reload) { form = buildForm(load(), state); }
-    if (step.tap) { outcome = step.tap; await form.submitOrder(); }
+    if (step.newTab) { sessionStorage = storage(); }
+    if (step.reload || step.newTab) { form = buildForm(load(), state); }
+    if (step.tap) { outcome = step.tap; reply = step.data || null; await form.submitOrder(); }
   }
-  process.stdout.write(JSON.stringify(sent), () => process.exit(0));
+  const result = { sent, notice: form.orderNotice || '' };
+  process.stdout.write(JSON.stringify(result), () => process.exit(0));
 })();
