@@ -10,11 +10,11 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from accounts.models import User
-from distrib.models import DistribSettlement
-from distrib.services import ceilings, commission, receipts
+from distrib.models import DistribSettlement, DistribStatement
+from distrib.services import ceilings, commission, receipts, statements
 from distrib.services import settlement as svc
 from distrib.tests_models import make_distributor
-from distrib.tests_money import MoneyBase
+from distrib.tests_money import MoneyBase, aware
 
 S = DistribSettlement.Status
 DAY = date(2026, 12, 26)
@@ -127,3 +127,42 @@ class SwitchOffTests(HouseShopMixin, MoneyBase):
         self.make_house()
         line = self.confirmed(timezone.now())
         self.assertEqual((line.commission_amount, line.commission_billable), (Decimal("288"), True))
+
+
+@override_settings(DISTRIB_COMMISSION_V2_ENABLED=True)
+class CeilingAndStatementTests(HouseShopMixin, MoneyBase):
+    """Plafonds et relevés inchangés (spec §1.5, §8 point 3)."""
+
+    def setUp(self):
+        super().setUp()
+        self.d.credit_ceiling = Decimal("500")
+        self.d.save()
+
+    def block_with_second_reseller(self):
+        _, imported, sale = self.second_reseller()
+        for _i in range(2):
+            self.confirmed(timezone.now(), imported=imported, sale=sale)
+
+    def test_ceilings_ignore_house_lines_only(self):
+        self.make_house()
+        for _i in range(3):
+            self.confirmed(timezone.now())
+        self.assertEqual(ceilings.commission_outstanding(self.d), Decimal("0"))
+        self.assertEqual(ceilings.commission_level(self.d), "ok")
+        self.block_with_second_reseller()
+        self.assertEqual(ceilings.commission_level(self.d), "blocked")
+
+    def test_blocked_commission_still_blocks_house_shop(self):
+        self.make_house()
+        self.block_with_second_reseller()
+        self.assertEqual(
+            ceilings.allocation_block_reason(self.d, self.invite), ceilings.COMMISSION_BLOCK_MESSAGE
+        )
+
+    def test_statement_amount_unchanged_for_house_shop(self):
+        self.make_house()
+        for day in (20, 21):
+            self.confirmed(aware(2026, 10, day, 10, 0))
+        statements.close_weekly_statements(now=aware(2026, 10, 26, 10, 0))
+        statement = DistribStatement.objects.get(invite=self.invite)
+        self.assertEqual((statement.amount, statement.line_count), (Decimal("3600"), 2))
