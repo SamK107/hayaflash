@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 
+from accounts.models import User
+from distrib.models import DistribSettlement
+from distrib.services import ceilings, commission, receipts
+from distrib.services import settlement as svc
 from distrib.tests_models import make_distributor
+from distrib.tests_money import MoneyBase
+
+S = DistribSettlement.Status
+DAY = date(2026, 12, 26)
 
 
 class SwitchTests(SimpleTestCase):
@@ -22,3 +32,98 @@ class SmallSaleFieldsTests(TestCase):
         d.refresh_from_db()
         self.assertEqual((d.commission_small_threshold, d.commission_min_small), (Decimal("3000"), Decimal("100")))
         self.assertIsNone(d.pilot_until)
+
+
+class HouseShopMixin:
+    def make_house(self):
+        self.seller.is_house_shop = True
+        self.seller.save(update_fields=["is_house_shop"])
+
+
+@override_settings(DISTRIB_COMMISSION_V2_ENABLED=True)
+class ScaleTests(TestCase):
+    def setUp(self):
+        self.d = make_distributor()
+
+    def amount(self, sale, **kwargs):
+        return commission.commission_for(self.d, sale, DAY, **kwargs)[0]
+
+    def test_below_threshold_uses_small_minimum(self):
+        self.assertEqual(self.amount(1000), Decimal("100"))
+
+    def test_2999_and_3000(self):
+        self.assertEqual(self.amount(2999), Decimal("180"))
+        self.assertEqual(self.amount(3000), Decimal("250"))
+
+    def test_maximum_1500_unchanged(self):
+        self.assertEqual(self.amount(40000), Decimal("1500"))
+
+    def test_threshold_and_small_minimum_are_per_distributor(self):
+        self.d.commission_small_threshold = Decimal("5000")
+        self.d.commission_min_small = Decimal("150")
+        self.assertEqual(self.amount(4000), Decimal("240"))
+        self.assertEqual(self.amount(1000), Decimal("150"))
+
+    def test_house_shop_owes_nothing(self):
+        self.assertEqual(commission.commission_for(self.d, 40000, DAY, house_shop=True), (Decimal("0"), False))
+
+
+@override_settings(DISTRIB_COMMISSION_V2_ENABLED=True)
+class SettledLineTests(HouseShopMixin, MoneyBase):
+    def assert_free(self, order):
+        line = self.line(order)
+        self.assertEqual(
+            (line.status, line.commission_amount, line.commission_billable), (S.PAID_CONFIRMED, Decimal("0"), False)
+        )
+
+    def test_house_shop_is_zero_and_not_billable_on_every_path(self):
+        self.make_house()
+        staff = User.objects.create_user(phone="+22379000009", password="x", display_name="Equipe", is_staff=True)
+        paths = {
+            "distributor": lambda line: svc.distributor_confirm(line, self.d.user),
+            "auto": lambda line: svc.auto_confirm_due(now=timezone.now() + timedelta(days=10)),
+            "customer": lambda line: receipts.customer_confirm(line.receipt_token),
+            "staff": lambda line: svc.staff_correct(line, staff, new_status=S.PAID_CONFIRMED, reason="Vérifié"),
+        }
+        for name, confirm in paths.items():
+            with self.subTest(path=name):
+                order = self.place()
+                if name == "auto":
+                    self.set_order_status(order, "confirmed")
+                confirm(self.line(order))
+                self.assert_free(order)
+        self.assertEqual(ceilings.commission_outstanding(self.d), Decimal("0"))
+
+    def test_reseller_2999_and_3000_end_to_end(self):
+        for promo, expected in ((2999, Decimal("180")), (3000, Decimal("250"))):
+            with self.subTest(promo=promo):
+                line = self.confirmed(timezone.now(), promo=Decimal(promo))
+                self.assertEqual((line.commission_amount, line.commission_billable), (expected, True))
+
+    def test_recorded_pilot_until_is_still_honoured(self):
+        self.d.pilot_until = timezone.localdate() + timedelta(days=5)
+        self.d.save()
+        line = self.confirmed(timezone.now())
+        self.assertEqual((line.commission_amount, line.commission_billable), (Decimal("288"), False))
+        self.assertEqual(ceilings.commission_outstanding(self.d), Decimal("0"))
+        self.d.pilot_until = timezone.localdate() - timedelta(days=1)
+        self.d.save()
+        self.assertTrue(self.confirmed(timezone.now()).commission_billable)
+
+    def test_existing_settled_lines_are_not_recalculated(self):
+        self.make_house()
+        with override_settings(DISTRIB_COMMISSION_V2_ENABLED=False):
+            line = self.confirmed(timezone.now())
+        svc.reconcile()
+        svc.auto_confirm_due(now=timezone.now() + timedelta(days=10))
+        line.refresh_from_db()
+        self.assertEqual((line.commission_amount, line.commission_billable), (Decimal("288"), True))
+
+
+class SwitchOffTests(HouseShopMixin, MoneyBase):
+    def test_switch_off_keeps_current_rule(self):
+        self.assertEqual(commission.commission_for(self.d, 1000, DAY)[0], Decimal("250"))
+        self.assertEqual(commission.commission_for(self.d, 1000, DAY, house_shop=True)[0], Decimal("250"))
+        self.make_house()
+        line = self.confirmed(timezone.now())
+        self.assertEqual((line.commission_amount, line.commission_billable), (Decimal("288"), True))
