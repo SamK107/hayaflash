@@ -25,6 +25,8 @@ Spec : `docs/specs/SPEC_03_DISTRIB_V1.md` §11 (scénario de base), §15.12 (com
   - [ ] commande 3 : payée d'avance (confirmée avant livraison).
 - [ ] Statuts **identiques** chez le grossiste, le revendeur (Mes gains) et en pilotage ; stock total / alloué / vendu / disponible correct.
 - [ ] Marge, commission et encours exacts (commission « offerte » pendant l'essai ; encours = 0 tant que non facturable).
+- [ ] Lot A, après `lister_commission_lot_a` puis `DISTRIB_COMMISSION_V2_ENABLED=true` (web, worker, beat redémarrés) : vente de 2 999 FCFA → 180 ; 3 000 → 250 ; 1 000 → 100 ; boutique maison → « Aucune commission », encours inchangé ; grossiste créé sans date → commission facturable dès la première vente.
+- [ ] Lot A, `DISTRIB_CLIENT_NOTE_ENABLED=true` : la note saisie par la cliente apparaît chez le seul grossiste concerné ; rien sans note.
 - [ ] Reprise de stock (uniquement le non vendu) ; allocation au-delà du disponible refusée.
 - [ ] Cloisonnement avec le 2e grossiste : il ne voit ni revendeurs, ni commandes, ni produits du premier ; il ne voit pas les produits **non importés** de la boutique.
 
@@ -60,8 +62,8 @@ Spec : `docs/specs/SPEC_03_DISTRIB_V1.md` §11 (scénario de base), §15.12 (com
 ## 5. Conditions bloquantes avant la production (§12, §15.13)
 
 - [ ] CGU mises à jour : transmission de l'adresse de livraison au grossiste qui livre ; collecte facultative de la référence Orange Money (visible boutique, grossiste livreur, HayaFlash).
-- [ ] Contrat grossiste signé : présomption de livraison 72 h, obligation de motif et d'exactitude des « Pas livré » (suspension possible en cas d'écarts répétés), versement hebdomadaire avec référence OM, silence 72 h = acceptation, plafond de marges dues, commission 5–6 % plafonnée à 1 500 FCFA/commande offerte pendant l'essai, plafond d'encours, prix minimum, refus de livraison.
-- [ ] Production : moment sans vente flash en cours → sauvegarde base + médias + tag `v-avant-distrib` → déploiement avec `DISTRIB_ENABLED=false` + tests rapides → activation → premier grossiste (pilote 2 mois, commission 0).
+- [ ] Contrat grossiste signé : présomption de livraison 72 h, obligation de motif et d'exactitude des « Pas livré » (suspension possible en cas d'écarts répétés), versement hebdomadaire avec référence OM, silence 72 h = acceptation, plafond de marges dues, commission 5–6 % plafonnée à 1 500 FCFA/commande offerte pendant l'essai (lot A activé : plus d'essai par défaut, minimum 100 FCFA sous 3 000 FCFA sinon 250, aucune commission sur les boutiques maison ; vérifier le texte du contrat avant activation), plafond d'encours, prix minimum, refus de livraison.
+- [ ] Production : moment sans vente flash en cours → sauvegarde base + médias + tag `v-avant-distrib` → déploiement avec `DISTRIB_ENABLED=false` + tests rapides → activation → premier grossiste (pilote 2 mois, commission 0 ; lot A activé : commission due dès la première vente, sauf date déjà promise).
 
 ## 6. Couverture automatisée (revue P10)
 

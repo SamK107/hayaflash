@@ -257,8 +257,33 @@ Référence : `docs/specs/SPEC_03_DISTRIB_V1.md` (Avenant A §15 prioritaire). R
 5. **Présomption de livraison** : `auto_confirm_hours` (72 h par défaut) après la confirmation de la commande, sans « Pas livré », la ligne devient `paid_confirmed` (source `auto`). Le grossiste peut confirmer plus tôt (« Livré et payé »), la cliente aussi (« J'ai reçu », code à 4 chiffres, `/distrib/confirmer/`).
 6. **« Pas livré »** (motif obligatoire) ne touche ni `Order`, ni stock (décision R1) ; le stock se réaffecte volontairement via l'allocation.
 7. Chaque **lundi 00:05** : un **relevé** par revendeur (marges confirmées, montant calculé, jamais saisi). Le grossiste clique « Payé » + référence Orange Money ; le revendeur répond « Oui, reçu » ou « Pas reçu » (motif de liste) ; **silence 72 h = accepté**. Une redéclaration, puis escalade vers l'équipe.
-8. **Commission HayaFlash** : 6 % par défaut, minimum 250, plafond 1 500 FCFA par ligne ; calculée dès le mois 1 mais **facturable seulement après `pilot_until`**. Encours = commissions facturables − règlements enregistrés au pilotage.
+8. **Commission HayaFlash** : 6 % par défaut, minimum 250, plafond 1 500 FCFA par ligne ; calculée dès le mois 1 mais **facturable seulement après `pilot_until`**. Encours = commissions facturables − règlements enregistrés au pilotage. Interrupteur `DISTRIB_COMMISSION_V2_ENABLED` : voir « Commission vente par vente » ci-dessous.
 9. **Plafonds** : alerte à 80 %, blocage des seules **nouvelles** allocations/importations au-delà (marges dues par revendeur ; encours de commission du grossiste). Jamais les commandes en cours. Déblocage automatique.
+
+## Commission vente par vente et note de la cliente (lot A, 26/12)
+
+Spec : `docs/specs/LOT_A_SPEC.md` (§8). Deux interrupteurs d'environnement, **faux par défaut**, sans effet si `DISTRIB_ENABLED` est faux.
+
+| Qui vend | Commission (grossiste) | Abonnement (vendeur) |
+|---|---|---|
+| Boutique maison | Aucune (marge revente − gros) | Aucun |
+| Revendeur d'un grossiste | 6 %, min. 100 F sous 3 000 F sinon 250 F, max. 1 500 F | Plans actuels, 3 ventes gratuites/mois |
+| Vendeur indépendant | Aucune | Plans actuels |
+
+`DISTRIB_COMMISSION_V2_ENABLED` activé :
+- boutique maison (`SellerProfile.is_house_shop` du propriétaire du produit importé) : commission 0, non facturable, quel que soit le mode de confirmation ; l'admin refuse d'en saisir une nouvelle ;
+- sous `commission_small_threshold` (3 000), le minimum est `commission_min_small` (100) au lieu de `commission_min` ;
+- plus d'essai proposé à la création d'un grossiste ; une date `pilot_until` enregistrée reste respectée ; une promesse passée n'est plus affichée aux relevés ;
+- carte grossiste : « Aucune commission » (maison ou montant 0) ; une commission déjà facturée reste affichée ;
+- la règle s'applique **à la confirmation** : une ligne commandée avant l'activation et confirmée après suit la nouvelle règle. Les lignes déjà confirmées ne sont jamais recalculées (sauf re-confirmation par l'équipe après correction).
+
+`DISTRIB_CLIENT_NOTE_ENABLED` activé : « Note de la cliente : … » (`Delivery.delivery_notes`) sur la carte de commande du grossiste.
+
+Inchangés : plafonds (un encours de commission au-dessus du plafond bloque aussi les boutiques maison), relevés de marges, abonnements.
+
+**Avant d'activer** : `python manage.py lister_commission_lot_a` (lecture seule : dates d'essai enregistrées, lignes réglées concernées). Les commissions déjà facturables sur des boutiques maison se soldent à la main au pilotage, sans automatisme.
+
+**Retour arrière** : remettre les interrupteurs à `false`, redémarrer `web`, `worker`, `beat`. Les lignes confirmées pendant l'activation gardent leur montant. La migration `distrib/0002` (deux colonnes avec valeur par défaut en base) reste en place, y compris si l'image précédente est redéployée.
 
 ## Écrans (P8)
 
@@ -288,7 +313,9 @@ Seuils réglables par grossiste (admin Django) : `alert_not_delivered_percent` (
 | Réglage | Où | Défaut |
 |---|---|---|
 | `DISTRIB_ENABLED` | environnement | `false` (module absent) |
-| Taux, minimum, maximum de commission, `pilot_until` | admin Django / création au pilotage | 6 %, 250, 1 500, aucune |
+| Taux, minimum, maximum de commission, `pilot_until` | admin Django / création au pilotage | 6 %, 250, 1 500, aucune (la création au pilotage propose aujourd'hui + 60 jours tant que le lot A est coupé) |
+| `commission_small_threshold`, `commission_min_small` | admin Django, par grossiste | 3 000 / 100 FCFA |
+| `DISTRIB_COMMISSION_V2_ENABLED`, `DISTRIB_CLIENT_NOTE_ENABLED` | environnement | `false` |
 | `credit_ceiling` (encours commission), `reseller_credit_ceiling` (marges dues par revendeur) | admin Django | 10 000 / 10 000 FCFA |
 | `auto_confirm_hours`, `payout_delay_days` | admin Django, par grossiste | 72 h / 3 jours |
 | Seuils d'alerte de fiabilité | admin Django, par grossiste | 20 % / 1 / 1 |
