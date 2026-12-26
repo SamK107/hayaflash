@@ -225,11 +225,14 @@ def quick_publish_view(request, flash_sale_pk: int):
     if mode == sale_lock.LOCKED:
         return _refuse(request, sale, sale_lock.MSG_LOCKED)
 
+    simple = getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False)  # lot E
     return render(
         request,
         "products/quick_publish.html",
         {
             "flash_sale": sale,
+            "simple": simple,
+            "catalog": catalog_for(sale.effective_category) if simple else None,
             "is_live_sale": mode == sale_lock.LIVE,
             # F-193 : acces direct au catalogue de ses grossistes.
             "wholesaler_invites": accepted_invites_for(seller)

@@ -99,6 +99,7 @@
     .qp-bar .qp-publish { flex: none; }
   }
 </style>
+{% if simple %}<link rel="stylesheet" href="{% static 'css/hf-simple.css' %}">{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -192,8 +193,12 @@
     </div>
   </div>
 
+  {% if simple %}
+  {% include "products/_quick_simple.html" %}
+  {% endif %}
+
   <!-- Grille produits -->
-  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm">
+  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm"{% if simple %} x-show="advanced" x-cloak{% endif %}>
     <div class="flex items-center justify-between px-5 py-4 border-b border-gray-50 flex-wrap gap-3">
       <h2 class="text-sm font-bold text-gray-900 flex items-center gap-2">
         <i data-lucide="package" class="w-4 h-4 text-gray-400"></i>
@@ -435,6 +440,8 @@
      data-duplicate-url="{{ api_duplicate_url }}"
      data-archive-product-url="{{ api_archive_product_url }}"
      data-delete-product-url="{{ api_delete_product_url }}"
-     data-sale-detail-url="{% url 'flash_sales:detail' flash_sale.pk %}"></div>
+     data-sale-detail-url="{% url 'flash_sales:detail' flash_sale.pk %}"{% if simple %}
+     data-simple="1"{% if is_live_sale %} data-live="1"{% endif %}{% endif %}></div>
+{% if simple %}{{ catalog|json_script:"qp-simple-config" }}{% endif %}
 <script src="{% static 'js/hf-seller.js' %}"></script>
 {% endblock %}

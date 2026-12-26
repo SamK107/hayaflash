@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import FlashSaleProduct, Product, ProductMedia
@@ -80,6 +81,22 @@ class NewProductPayloadSerializer(serializers.Serializer):
     price = serializers.DecimalField(max_digits=12, decimal_places=0, min_value=0)
     stock = serializers.IntegerField(min_value=0)
     unit = serializers.CharField(max_length=50, required=False, default="piece")
+
+    def get_fields(self):
+        """Lot E : reglage actif, `choices` (touches a l'ecran) peut remplacer
+        le nom, que le serveur compose. Coupe : champs inchanges, `choices` ignore."""
+        fields = super().get_fields()
+        if getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False):
+            fields["name"] = serializers.CharField(
+                max_length=255, required=False, allow_blank=True, default=""
+            )
+            fields["choices"] = serializers.DictField(required=False)
+        return fields
+
+    def validate(self, attrs):
+        if "choices" not in attrs and not attrs.get("name"):
+            raise serializers.ValidationError({"name": "Ce champ ne peut être vide."})
+        return attrs
 
 
 class FlashSaleProductMutationSerializer(serializers.Serializer):

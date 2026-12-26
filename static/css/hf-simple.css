@@ -30,3 +30,15 @@
 .hf-simple-more svg { width: 1.25rem; height: 1.25rem; }
 .hf-simple-folded { padding-top: 1rem; }
 .hf-simple-error { margin-top: 0.25rem; font-size: 0.8125rem; color: #B91C1C; }
+/* Publication rapide, mode simple. */
+.hf-simple-row { padding: 1rem; margin-bottom: 0.875rem; }
+.hf-simple-head { display: flex; gap: 0.75rem; align-items: flex-start; margin-bottom: 0.875rem; }
+.hf-simple-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hf-simple-photo {
+  display: flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem;
+  overflow: hidden; color: #6B7280; background: #F3F4F6; border: 0; border-radius: 0.75rem;
+}
+.hf-simple-photo img { width: 100%; height: 100%; object-fit: cover; }
+.hf-simple-photo svg { width: 1.75rem; height: 1.75rem; }
+.hf-simple-sell { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 600; color: #374151; }
+.hf-simple input:disabled { color: #6B7280; background: #F9FAFB; }

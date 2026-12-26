@@ -1,0 +1,155 @@
+{% comment %}Publication rapide, mode simple (lot E). Inclus par quick_publish.html ;
+memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcomment %}
+<div class="flex justify-end mb-3">
+  <button type="button" class="hf-simple-more" style="width:auto;padding:0 1rem" @click="setAdvanced(!advanced)"
+          x-text="advanced ? 'Mode simple' : 'Mode avancé'">Mode avancé</button>
+</div>
+
+<div class="hf-simple" x-show="!advanced">
+  <p class="text-sm text-gray-600 mb-3">L'ancien prix sera barré. La cliente paie le prix.</p>
+
+  <template x-for="(row, idx) in rows" :key="row.key">
+    <div class="hf-simple-row bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <div class="hf-simple-head">
+        <div>
+          <button type="button" class="hf-simple-photo" aria-label="Changer la photo principale" @click="openRowFilePicker(row)">
+            <template x-if="row.image_url"><img :src="row.image_url" alt=""></template>
+            <template x-if="!row.image_url"><span><i data-lucide="camera" aria-hidden="true"></i></span></template>
+          </button>
+          <button type="button" class="qp-add" @click="openAddPicker(row)" :disabled="galleryFull(row)"
+                  :aria-label="'Ajouter des photos, ' + photoCount(row) + (maxPhotos ? ' sur ' + maxPhotos : '')">
+            <span aria-hidden="true">+</span>
+            <span x-text="photoCount(row) + (maxPhotos ? '/' + maxPhotos : '')"></span>
+          </button>
+        </div>
+        <div class="hf-simple-title">
+          <p class="font-bold text-gray-900" x-text="row.isNew ? (row.name || 'Nouveau produit') : row.name"></p>
+          <label class="hf-simple-sell">
+            <input type="checkbox" class="qp-check" x-model="row.selected">En vente
+          </label>
+        </div>
+        <template x-if="row.isNew">
+          <button type="button" class="qp-iconbtn text-gray-500" aria-label="Retirer cette ligne" @click="deleteRow(idx)">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </template>
+      </div>
+
+      <template x-if="row.isNew">
+        <div class="space-y-4">
+          <fieldset class="hf-simple-group">
+            <legend class="hf-label">Type d'article</legend>
+            <div class="hf-simple-grid">
+              {% for t in catalog.types %}
+              <button type="button" class="hf-simple-chip" @click="chooseType(row, '{{ t.value }}')"
+                      :class="{ 'is-on': row.choices.type === '{{ t.value }}' }" :aria-pressed="row.choices.type === '{{ t.value }}'">
+                <i data-lucide="{{ t.icon }}" aria-hidden="true"></i>{{ t.value }}
+              </button>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          {% if catalog.for_whom %}
+          <fieldset class="hf-simple-group">
+            <legend class="hf-label">Pour qui</legend>
+            <div class="hf-simple-grid">
+              {% for p in catalog.for_whom %}
+              <button type="button" class="hf-simple-chip" @click="toggleChoice(row, 'for_whom', '{{ p.value }}')"
+                      :class="{ 'is-on': row.choices.for_whom === '{{ p.value }}' }" :aria-pressed="row.choices.for_whom === '{{ p.value }}'">
+                <i data-lucide="{{ p.icon }}" aria-hidden="true"></i>{{ p.value }}
+              </button>
+              {% endfor %}
+            </div>
+          </fieldset>
+          {% endif %}
+
+          <fieldset class="hf-simple-group">
+            <legend class="hf-label">Couleur</legend>
+            <div class="hf-simple-grid">
+              {% for color in catalog.colors %}
+              <button type="button" class="hf-simple-chip" @click="toggleChoice(row, 'color', '{{ color.value }}')"
+                      :class="{ 'is-on': row.choices.color === '{{ color.value }}' }" :aria-pressed="row.choices.color === '{{ color.value }}'">
+                <b class="hf-simple-dot" style="background:{{ color.hex }}" aria-hidden="true"></b>{{ color.value }}
+              </button>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          {% for group in catalog.sizes %}
+          <fieldset class="hf-simple-group" x-show="rowSizeGroup(row) === '{{ group.key }}'">
+            <legend class="hf-label">Taille</legend>
+            <div class="hf-simple-grid hf-simple-sizes">
+              {% for size in group.values %}
+              <button type="button" class="hf-simple-chip" @click="toggleSize(row, '{{ size }}')"
+                      :class="{ 'is-on': row.choices.sizes.includes('{{ size }}') }" :aria-pressed="row.choices.sizes.includes('{{ size }}')">{{ size }}</button>
+              {% endfor %}
+            </div>
+          </fieldset>
+          {% endfor %}
+        </div>
+      </template>
+
+      <div class="grid grid-cols-2 gap-3 mt-4">
+        <div>
+          <label class="hf-label" :for="'qp-s-price-' + row.key">Prix (FCFA)</label>
+          <input type="number" class="hf-input" :id="'qp-s-price-' + row.key" inputmode="numeric" min="0" step="1"
+                 :value="row.sp" :disabled="priceFrozen(row)" @input="setSimplePrice(row, $event.target.value)">
+        </div>
+        <div>
+          <label class="hf-label" :for="'qp-s-old-' + row.key">Ancien prix (facultatif)</label>
+          <input type="number" class="hf-input" :id="'qp-s-old-' + row.key" inputmode="numeric" min="0" step="1"
+                 :value="row.op" :disabled="!row.isNew" @input="setOldPrice(row, $event.target.value)">
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <label class="hf-label" :for="'qp-s-qty-' + row.key">Quantité</label>
+        <div class="hf-simple-qty">
+          <button type="button" aria-label="Enlever 1" @click="stepStock(row, -1)">−</button>
+          <input type="number" class="hf-input" :id="'qp-s-qty-' + row.key" inputmode="numeric" min="0" step="1" x-model.number="row.stock">
+          <button type="button" aria-label="Ajouter 1" @click="stepStock(row, 1)">+</button>
+        </div>
+      </div>
+
+      <template x-if="row.isNew">
+        <div class="mt-3">
+          <button type="button" class="hf-simple-more" @click="row.more = !row.more" :aria-expanded="row.more">
+            <i data-lucide="sliders-horizontal" aria-hidden="true"></i>Plus d'options
+          </button>
+          <div class="hf-simple-folded space-y-4" x-show="row.more">
+            <fieldset class="hf-simple-group">
+              <legend class="hf-label">État</legend>
+              <div class="hf-simple-grid">
+                {% for state in catalog.states %}
+                <button type="button" class="hf-simple-chip" @click="toggleChoice(row, 'state', '{{ state }}')"
+                        :class="{ 'is-on': row.choices.state === '{{ state }}' }" :aria-pressed="row.choices.state === '{{ state }}'">{{ state }}</button>
+                {% endfor %}
+              </div>
+            </fieldset>
+            <fieldset class="hf-simple-group">
+              <legend class="hf-label">Marque</legend>
+              <div class="hf-simple-grid">
+                {% for brand in catalog.brands %}
+                <button type="button" class="hf-simple-chip" @click="toggleChoice(row, 'brand', '{{ brand }}')"
+                        :class="{ 'is-on': row.choices.brand === '{{ brand }}' }" :aria-pressed="row.choices.brand === '{{ brand }}'">{{ brand }}</button>
+                {% endfor %}
+              </div>
+              <input type="text" class="hf-input mt-2" maxlength="40" aria-label="Nom de la marque" placeholder="Nom de la marque"
+                     x-show="row.choices.brand === 'Autre marque'" x-model="row.choices.brand_other">
+            </fieldset>
+            <div>
+              <label class="hf-label" :for="'qp-s-name-' + row.key">Nom</label>
+              <input type="text" class="hf-input" maxlength="255" :id="'qp-s-name-' + row.key" x-model="row.name">
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <p class="hf-simple-error" role="alert" x-show="row.error" x-text="row.error"></p>
+    </div>
+  </template>
+
+  <button type="button" class="hf-simple-more" @click="addBlankRow()">
+    <i data-lucide="plus" aria-hidden="true"></i>Nouveau produit
+  </button>
+</div>

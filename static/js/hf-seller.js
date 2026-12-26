@@ -161,7 +161,14 @@ function simpleProduct() {
 /* ── Publication rapide (products/quick_publish.html) ── */
 function quickPublishApp() {
   const cfg = (document.getElementById('qp-config') || {}).dataset || {};
+  // Lot E : mode simple par defaut quand le reglage est actif (catalogue fourni).
+  const catalogEl = document.getElementById('qp-simple-config');
+  const catalog = catalogEl ? JSON.parse(catalogEl.textContent) : null;
+  const toNumber = v => (v === '' || v === null || v === undefined ? null : Number(v));
   return {
+    simple: cfg.simple === '1',
+    advanced: cfg.simple !== '1',
+    liveSale: cfg.live === '1',
     rows: [],
     dragOver: false,
     uploadingCount: 0,
@@ -245,8 +252,10 @@ function quickPublishApp() {
             loadedStock: p.stock_available,
             display_order: link ? link.display_order : 0,
             isActive: p.is_active,
+            inSale: !!link,
           };
         });
+        this.rows.forEach(r => this.prepareSimple(r));
         this.refreshIcons();
       } catch (e) {
         this.setMessage(e.message || 'Erreur de chargement.', 'error');
@@ -266,13 +275,122 @@ function quickPublishApp() {
         // les photos partent apres sa creation (cf. publish()).
         selected: true,
         promo_price: null,
-        stock: 0,
+        stock: this.advanced ? 0 : 1,
         display_order: 0,
         isActive: true,
       }, overrides || {});
+      this.prepareSimple(row);
       this.rows.unshift(row);
       this.refreshIcons();
       return row;
+    },
+
+    /* ── Mode simple (lot E) : « Prix » = ce que la cliente paie, « Ancien
+     * prix » = ce qui est barre. row.price / row.promo_price restent les seules
+     * valeurs envoyees ; row.sp / row.op sont la saisie simple. */
+    prepareSimple(row) {
+      if (!this.simple) return;
+      if (!row.choices) {
+        row.choices = { type: '', for_whom: '', color: '', sizes: [], state: '', brand: '', brand_other: '' };
+        row.more = false;
+        row.error = '';
+      }
+      this.syncSimple(row);
+    },
+
+    // Prix a enregistrer pour la saisie simple d'une ligne.
+    simplePrices(row) {
+      const paid = toNumber(row.sp);
+      if (!row.isNew) {
+        return { price: row.price, promo: paid === null || paid === row.price ? null : paid };
+      }
+      const old = toNumber(row.op);
+      if (old === null) return { price: paid || 0, promo: null };
+      // Ancien prix sans prix : rien de publiable (jamais l'ancien prix facturé).
+      return paid === null ? { price: 0, promo: null } : { price: old, promo: paid };
+    },
+
+    // Grille avancee -> saisie simple (la saisie est gardee si rien n'a change).
+    syncSimple(row) {
+      if (row.sp !== undefined) {
+        const same = this.simplePrices(row);
+        if (same.price === row.price && same.promo === (row.promo_price || null)) return;
+      }
+      const promo = toNumber(row.promo_price) || null;
+      row.sp = promo !== null ? promo : (row.price || '');
+      row.op = promo !== null && row.price > promo ? row.price : '';
+    },
+
+    applySimple(row) {
+      const next = this.simplePrices(row);
+      row.price = next.price;
+      row.promo_price = next.promo;
+      row.error = '';
+    },
+
+    setSimplePrice(row, value) {
+      row.sp = value;
+      this.applySimple(row);
+      if (!row.isNew) row.op = toNumber(value) !== null && Number(value) < row.price ? row.price : '';
+    },
+
+    setOldPrice(row, value) {
+      row.op = value;
+      this.applySimple(row);
+    },
+
+    setAdvanced(value) {
+      this.advanced = value;
+      if (!value) this.rows.forEach(r => this.syncSimple(r));
+      this.refreshIcons();
+    },
+
+    // Vente en cours : le prix d'un produit deja en vente est fige (F-192).
+    priceFrozen(row) {
+      return this.liveSale && !!row.inSale;
+    },
+
+    stepStock(row, delta) {
+      row.stock = Math.max(0, (Number(row.stock) || 0) + delta);
+    },
+
+    chooseType(row, value) {
+      row.choices.type = value;
+      row.choices.sizes = [];
+      row.error = '';
+      if (value === 'Autre') row.more = true;
+    },
+
+    toggleChoice(row, field, value) {
+      row.choices[field] = row.choices[field] === value ? '' : value;
+      if (field === 'for_whom') row.choices.sizes = [];
+    },
+
+    toggleSize(row, size) {
+      const sizes = row.choices.sizes;
+      row.choices.sizes = sizes.includes(size) ? sizes.filter(s => s !== size) : sizes.concat(size);
+    },
+
+    rowSizeGroup(row) {
+      const type = ((catalog && catalog.types) || []).find(t => t.value === row.choices.type);
+      return hfSizeGroup(type && type.sizes, row.choices.for_whom);
+    },
+
+    simpleError(row) {
+      if (!row.isNew) return '';
+      if (!row.name.trim() && !row.choices.type) return 'Choisis le type d\'article.';
+      const paid = toNumber(row.sp);
+      const old = toNumber(row.op);
+      if (!paid) return 'Mets le prix.';
+      if (old !== null && old <= paid) return 'L\'ancien prix doit être plus grand que le prix.';
+      return '';
+    },
+
+    checkSimple(selected) {
+      selected.forEach(r => { r.error = this.simpleError(r); });
+      const wrong = selected.find(r => r.error);
+      if (wrong) this.setMessage(wrong.error, 'error');
+      return !wrong;
     },
 
     removeRow(idx) {
@@ -611,6 +729,7 @@ function quickPublishApp() {
     async publish() {
       const selected = this.rows.filter(r => r.selected);
       if (selected.length === 0) return;
+      if (this.simple && !this.advanced && !this.checkSimple(selected)) return;
       this.loading = true;
       try {
         const mutations = selected.map(r => {
@@ -623,6 +742,8 @@ function quickPublishApp() {
             base.product_new = {
               name: r.name, price: r.price, stock: r.stock || 0, unit: 'piece',
             };
+            // Lot E : le serveur compose le nom a partir des choix touches.
+            if (this.simple && (!this.advanced || r.choices.type)) base.product_new.choices = r.choices;
           } else {
             base.product_id = r.product_id;
             if (this.priceConfirms[r.product_id]) base.price_confirm = this.priceConfirms[r.product_id];
@@ -657,7 +778,7 @@ function quickPublishApp() {
             this.setMessage('Publication annulée : aucun prix modifié.', 'error');
             return;
           }
-          const moved = (data.errors || []).find(e => e.code === 'stock_changed' || e.code === 'sale_locked');
+          const moved = (data.errors || []).find(e => e.code === 'stock_changed' || e.code === 'sale_locked' || e.code === 'choices');
           const detail = (moved && moved.error) || data.detail || 'Certaines lignes sont invalides.';
           this.setMessage(detail, 'error');
           return;
