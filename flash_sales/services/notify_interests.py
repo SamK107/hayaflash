@@ -18,6 +18,7 @@ from django.utils.formats import date_format
 
 from accounts.services.users import normalize_phone
 from flash_sales.models import FlashSale, FlashSaleStatus, SaleInterest
+from flash_sales.services.description import assisted_sale_enabled
 from flash_sales.services.sale_products import listable_sales_q
 
 _SEPARATORS_RE = re.compile(r"[\s().\-]")
@@ -182,7 +183,7 @@ def build_notify_context(seller, *, build_sale_url) -> dict:
     """Contexte du bloc « Prévenir vos inscrits » (liste de liens individuels)."""
     sale = next_scheduled_sale(seller)
     if sale is None:
-        empty = _scheduled_sales(seller, None).first()
+        empty = _scheduled_sales(seller, None).first() if assisted_sale_enabled() else None
         if empty is not None:  # une vente existe mais n'a pas encore de produit
             return {
                 "notify_sale": None,

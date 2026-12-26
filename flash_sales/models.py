@@ -316,7 +316,11 @@ class MarketWindow(models.Model):
             self.start_time <= proposed and (self.end_time == time(0, 0) or proposed < self.end_time)
         ):
             raise ValidationError("L'heure proposée doit être dans la plage.")
-        if not any(getattr(self, day) for day in self.DAY_FIELDS):
+        offered = proposed or self.start_time  # vide = ouverture
+        closes = 24 * 60 if self.end_time == time(0, 0) else self.end_time.hour * 60 + self.end_time.minute
+        if closes - (offered.hour * 60 + offered.minute) < 15:
+            raise ValidationError("L'heure proposée doit être au moins 15 minutes avant la fermeture.")
+        if self.is_active and not any(getattr(self, day) for day in self.DAY_FIELDS):
             raise ValidationError("Coche au moins un jour, ou décoche « Active ».")
 
 

@@ -39,11 +39,10 @@ def sale_day(start: datetime) -> date:
 
 
 def is_today(start: datetime, now: datetime) -> bool:
-    """Vrai si la vente se dit « ce ... » : meme jour, ou soiree en cours."""
-    day = sale_day(start)
-    return day == timezone.localtime(now).date() or (
-        moment_for(start) == "soir" and day == sale_day(now)
-    )
+    """Vrai si la vente se dit « ce ... ». Une heure de nuit se compare a la
+    soiree en cours (a 0 h 30, 1 h du lendemain n'est pas « ce soir »)."""
+    night = timezone.localtime(start).hour < NIGHT_ENDS
+    return sale_day(start) == (sale_day(now) if night else timezone.localtime(now).date())
 
 
 def moment_for(start: datetime) -> str:

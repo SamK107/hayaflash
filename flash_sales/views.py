@@ -21,7 +21,7 @@ from .services.notify_interests import (
     build_notify_row,
     mark_contacted,
 )
-from .services.assisted import last_sale
+from .services.assisted import last_sale_with_products
 from .services.description import assisted_sale_enabled, resolve_edited_description
 from .services.phrases import moment_for, proposal_index
 from .services.sale_products import is_empty_sale, listable_sales_q
@@ -163,7 +163,7 @@ def _assisted_create_view(request, seller):
     Le quota a deja ete verifie par l'appelant. « Refaire » : la vente source est
     toujours recalculee ici, jamais lue d'un identifiant poste.
     """
-    previous = last_sale(seller)
+    previous = last_sale_with_products(seller)
     source = previous if request.GET.get("refaire") else None
     form = AssistedSaleForm(
         request.POST or None, request.FILES or None, seller=seller, source_sale=source
@@ -484,12 +484,12 @@ def sale_interests_view(request):
         .order_by("-start_time")
     )
     total_count = SaleInterest.objects.filter(flash_sale__owner=seller).count()
-    listable = set(
-        FlashSale.objects.filter(listable_sales_q(), owner=seller).values_list("pk", flat=True)
-    )
+    unshared_ids = set()
+    if assisted_sale_enabled():  # vente sans produit : pas de lien vers sa page publique
+        listable = FlashSale.objects.filter(listable_sales_q(), owner=seller)
+        unshared_ids = {s.pk for s in sales_with_interests} - set(listable.values_list("pk", flat=True))
     ctx = {
-        # Vente sans produit : pas de lien vers sa page publique.
-        "unshared_ids": {s.pk for s in sales_with_interests} - listable,
+        "unshared_ids": unshared_ids,
         "sales_with_interests": sales_with_interests,
         "total_count": total_count,
         **build_notify_context(

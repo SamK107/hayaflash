@@ -218,7 +218,10 @@ class ScreenTests(FormBase):
         return (resp or self.client.get(self.url)).content.decode()
 
     def test_screen_order(self):
-        self._sale(start=_future_day(9))
+        sale = self._sale(start=_future_day(9))
+        attach_product_to_sale(
+            flash_sale=sale, product=create_product(owner=self.seller, name="Robe", price=1000, stock=1)
+        )
         html = self._html()
         positions = [
             html.index(text)
@@ -492,6 +495,9 @@ class CustomDurationTests(FormBase):
 class RedoForeignIdTests(FormBase):
     def test_posted_foreign_identifier_is_ignored(self):
         own = self._sale(start=_future_day(9), title="Ma vente")
+        attach_product_to_sale(
+            flash_sale=own, product=create_product(owner=self.seller, name="Y", price=1000, stock=1)
+        )
         other = SellerProfile.objects.create(
             user=get_user_model().objects.create_user(phone="+22370000098", password="x", display_name="A")
         )
@@ -511,5 +517,6 @@ class RedoForeignIdTests(FormBase):
         copy = FlashSale.objects.filter(owner=self.seller).latest("pk")
         self.assertNotEqual(copy.pk, own.pk)
         self.assertEqual(copy.title, "Ma vente")
-        self.assertEqual(copy.flash_sale_products.count(), 0)
+        # Seul le produit de la boutique est repris.
+        self.assertEqual([link.product.name for link in copy.flash_sale_products.all()], ["Y"])
         self.assertEqual(FlashSale.objects.filter(owner=other).count(), 1)
