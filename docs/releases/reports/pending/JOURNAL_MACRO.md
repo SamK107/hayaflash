@@ -14,20 +14,20 @@ Base commune : `origin/integration/spec06-fil` = `9f0d75f` (même contenu que `m
 
 ## Fait
 
-- 25/12 : recette de décembre validée par Alex, gouvernance à jour (F-249).
-- 25/12 : plan approuvé avec 5 conditions.
+- 25/12 : recette de décembre validée par Alex, gouvernance à jour (F-249) ; plan approuvé (5 conditions).
+- 26/12 : specs et plans des lots A, B, C, D commités (F-250, F-251 au suivi).
+- 26/12 : F-247 corrigé (`0482199`, `e525d89`), relu, suite complète 3066 réussis / 10 ignorés,
+  essai en navigateur réussi. Aucun fichier commun avec `4702bd6`. Pas de changement Docker ni de
+  dépendance ; le nouveau test demande Node (présent sur les runners GitHub).
+- Limites F-247 : après une réponse perdue, changer le nom, l'adresse ou la note puis réappuyer
+  garde la première commande ; F-251.
 
 ## En cours
 
-- Étape 0 : specs et plans A, B, C, D écrits et commités (F-250, F-251 ajoutés au suivi).
-- F-247 : relecture faite, 4 causes de doublon ou de perte à corriger ; correction en cours, tests en cours.
-- F-247 corrigé et commité (`0482199`, branche `task/f247-double-commande`) : test reproduisant
-  la double commande d'abord en échec (2 commandes au lieu d'1), puis vert ; 446 tests
-  orders/analytics/CSP ; aucun fichier commun avec `4702bd6`. Suite complète en cours ; essai
-  dans un vrai navigateur à faire.
-- Limite connue F-247 : après une réponse perdue, modifier seulement l'adresse ou la note puis
-  réappuyer renvoie la commande déjà créée, avec l'ancienne adresse.
+- **Arrêt 1** : attente d'Alex (réponses aux questions, push et fusion de `task/macro-specs`
+  puis `task/f247-double-commande` dans `integration/spec06-fil`).
 
 ## À faire
 
-- Specs C et D ; relecture ; arrêt 1.
+- Étape 1 : lot A ∥ lot B (deux sous-agents au plus), puis HayaStudio (`4702bd6`, F-229).
+  Reporter les réponses d'Alex dans les specs avant de coder.
