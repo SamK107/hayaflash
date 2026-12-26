@@ -108,6 +108,56 @@ function audioRec(fieldName) {
   };
 }
 
+/* ── Nouveau produit sans ecrire (products/_simple_fields.html, lot E) ── */
+
+// Groupe de tailles a montrer : un enfant a des ages a la place des tailles adultes.
+function hfSizeGroup(group, forWhom) {
+  return forWhom === 'Enfant' && (group === 'lettres' || group === 'pantalon') ? 'enfant' : (group || '');
+}
+
+function simpleProduct() {
+  return {
+    type: '',
+    forWhom: '',
+    color: '',
+    state: '',
+    brand: '',
+    more: false,
+    groups: {},
+    init() {
+      (this.$el.dataset.sizeGroups || '').split(';').forEach(pair => {
+        const parts = pair.split(':');
+        if (parts.length === 2) this.groups[parts[0]] = parts[1];
+      });
+      const checked = name => (this.$el.querySelector(`input[name="${name}"]:checked`) || {}).value || '';
+      this.type = checked('article_type');
+      this.forWhom = checked('for_whom');
+      this.color = checked('color');
+      this.state = checked('state');
+      this.brand = checked('brand');
+      const more = this.$el.querySelector('[data-more]');
+      this.more = !!more && more.dataset.more === '1';
+    },
+    get sizeGroup() {
+      return hfSizeGroup(this.groups[this.type], this.forWhom);
+    },
+    pick(field, value) {
+      this[field] = value;
+      // « Autre » : le champ Nom s'ouvre.
+      if (field === 'type' && value === 'Autre') this.more = true;
+    },
+    // Un choix facultatif se retire en le touchant une seconde fois.
+    untap(input, field) {
+      if (this[field] === input.value) {
+        input.checked = false;
+        this[field] = '';
+      } else {
+        this[field] = input.value;
+      }
+    },
+  };
+}
+
 /* ── Publication rapide (products/quick_publish.html) ── */
 function quickPublishApp() {
   const cfg = (document.getElementById('qp-config') || {}).dataset || {};

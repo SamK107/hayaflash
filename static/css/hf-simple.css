@@ -1,0 +1,32 @@
+/* Nom de produit sans ecrire (lot E) : grandes pastilles a toucher.
+ * Feuille a part : pas de reconstruction de Tailwind. */
+.hf-simple-group { border: 0; padding: 0; min-width: 0; }
+.hf-simple-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: 0.5rem; }
+.hf-simple-sizes { grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr)); }
+.hf-simple-chip { position: relative; display: block; cursor: pointer; }
+.hf-simple-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.hf-simple-chip > span, button.hf-simple-chip {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
+  width: 100%; height: 100%; min-height: 3.25rem; padding: 0.375rem 0.25rem; text-align: center;
+  font-size: 0.8125rem; font-weight: 600; line-height: 1.2; color: #111827; overflow-wrap: anywhere;
+  background: #fff; border: 1.5px solid #E5E7EB; border-radius: 0.875rem;
+}
+.hf-simple-chip input:checked + span, button.hf-simple-chip.is-on {
+  border-color: #FF4D2E; background: #FFF5F3; box-shadow: 0 0 0 1px #FF4D2E;
+}
+.hf-simple-chip input:focus-visible + span { outline: 3px solid rgba(255, 77, 46, 0.45); outline-offset: 2px; }
+.hf-simple-chip svg { width: 1.5rem; height: 1.5rem; }
+.hf-simple-dot { display: block; width: 1.75rem; height: 1.75rem; border-radius: 9999px; border: 1px solid #9CA3AF; }
+.hf-simple-qty { display: flex; gap: 0.5rem; align-items: stretch; }
+.hf-simple-qty input { flex: 1; min-width: 0; text-align: center; }
+.hf-simple-qty button {
+  flex: none; width: 3.5rem; min-height: 3rem; font-size: 1.5rem; font-weight: 700; color: #111827;
+  background: #F3F4F6; border: 0; border-radius: 0.875rem;
+}
+.hf-simple-more {
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 3rem;
+  font-weight: 600; color: #111827; background: #fff; border: 1.5px solid #E5E7EB; border-radius: 0.875rem;
+}
+.hf-simple-more svg { width: 1.25rem; height: 1.25rem; }
+.hf-simple-folded { padding-top: 1rem; }
+.hf-simple-error { margin-top: 0.25rem; font-size: 0.8125rem; color: #B91C1C; }

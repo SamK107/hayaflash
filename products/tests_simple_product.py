@@ -217,7 +217,7 @@ class SimpleScreenTests(SimpleProductBase):
     def test_more_options_opens_on_error(self):
         closed = self.client.get(self.url()).content.decode()
         self.assertIn('data-more="0"', closed)
-        opened = self.post(article_type="Chaussures", display_order="-4").content.decode()
+        opened = self.post(article_type="Chaussures", display_order="abc").content.decode()
         self.assertIn('data-more="1"', opened)
 
     def test_edit_screen_unchanged(self):

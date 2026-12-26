@@ -29,6 +29,7 @@ from .services.images import (
     set_image_role,
     set_primary_image,
 )
+from .services.naming import catalog_for
 
 
 def _get_seller(request):
@@ -59,7 +60,12 @@ def product_create_view(request, sale_pk: int):
     sale = get_object_or_404(FlashSale, pk=sale_pk, owner=seller)
     if not sale_lock.can_add_products(sale):  # F-192
         return _refuse(request, sale, sale_lock.MSG_LOCKED)
-    form = ProductForm(request.POST or None, request.FILES or None)
+    simple = getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False)  # lot E
+    form = ProductForm(
+        request.POST or None,
+        request.FILES or None,
+        simple_for=(seller, sale.effective_category) if simple else None,
+    )
 
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -81,7 +87,24 @@ def product_create_view(request, sale_pk: int):
         except Exception as e:
             messages.error(request, str(e))
 
-    return render(request, "products/product_form.html", {"form": form, "sale": sale})
+    context = {"form": form, "sale": sale, "simple": simple}
+    if simple:
+        context.update(_simple_context(form, sale))
+    return render(request, "products/product_form.html", context)
+
+
+def _simple_context(form, sale) -> dict:
+    chosen = form.choices_data()
+    # « Plus d'options » s'ouvre si l'un de ses champs a une erreur ou est rempli.
+    folded = ("name", "description", "unit", "display_order")
+    more = any(name in form.errors for name in folded) or any(
+        chosen[key] for key in ("state", "brand")
+    )
+    return {
+        "catalog": catalog_for(sale.effective_category),
+        "chosen": chosen,
+        "more_open": more or bool(form.data.get("name")),
+    }
 
 
 @seller_required
