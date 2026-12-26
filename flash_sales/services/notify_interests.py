@@ -18,6 +18,8 @@ from django.utils.formats import date_format
 
 from accounts.services.users import normalize_phone
 from flash_sales.models import FlashSale, FlashSaleStatus, SaleInterest
+from flash_sales.services.description import assisted_sale_enabled
+from flash_sales.services.sale_products import listable_sales_q
 
 _SEPARATORS_RE = re.compile(r"[\s().\-]")
 
@@ -56,16 +58,17 @@ def normalize_whatsapp_number(raw: str) -> str | None:
     return digits
 
 
-def next_scheduled_sale(seller, *, now: datetime | None = None) -> FlashSale | None:
-    """Prochaine vente programmee du vendeur (la plus proche), ou None."""
+def _scheduled_sales(seller, now: datetime | None):
     now = now or timezone.now()
-    return (
-        FlashSale.objects.filter(
-            owner=seller, status=FlashSaleStatus.SCHEDULED, end_time__gt=now
-        )
-        .order_by("start_time")
-        .first()
-    )
+    return FlashSale.objects.filter(
+        owner=seller, status=FlashSaleStatus.SCHEDULED, end_time__gt=now
+    ).order_by("start_time")
+
+
+def next_scheduled_sale(seller, *, now: datetime | None = None) -> FlashSale | None:
+    """Prochaine vente programmee du vendeur (la plus proche) qu'on peut
+    partager, ou None."""
+    return _scheduled_sales(seller, now).filter(listable_sales_q()).first()
 
 
 def _dedup_key(phone: str) -> str:
@@ -180,6 +183,14 @@ def build_notify_context(seller, *, build_sale_url) -> dict:
     """Contexte du bloc « Prévenir vos inscrits » (liste de liens individuels)."""
     sale = next_scheduled_sale(seller)
     if sale is None:
+        empty = _scheduled_sales(seller, None).first() if assisted_sale_enabled() else None
+        if empty is not None:  # une vente existe mais n'a pas encore de produit
+            return {
+                "notify_sale": None,
+                "notify_empty_sale": empty,
+                "notify_rows": [],
+                "notify_no_sale_message": "Ajoute tes produits avant de prévenir tes inscrits.",
+            }
         return {
             "notify_sale": None,
             "notify_rows": [],

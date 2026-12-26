@@ -31,6 +31,8 @@ from analytics.services.share_links import (
 )
 from flash_sales.models import FlashSale, FlashSaleStatus
 from flash_sales.services.ordering import ORDERABLE_STATUSES, live_now_q, upcoming_q
+from flash_sales.services.description import assisted_sale_enabled
+from flash_sales.services.sale_products import listable_sales_q
 from flash_sales.services.refresh import shop_refresh
 
 
@@ -86,6 +88,7 @@ def _ended_sale_context(flash_sale: FlashSale) -> dict[str, Any]:
     now = timezone.now()
     next_sale = (
         FlashSale.objects.filter(live_now_q(now) | upcoming_q(now), owner_id=flash_sale.owner_id)
+        .filter(listable_sales_q())
         .exclude(pk=flash_sale.pk)
         .only("title", "public_slug", "start_time", "end_time", "status")
         .order_by("start_time")
@@ -134,14 +137,14 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
     stats = get_seller_public_stats(seller.pk)
     now = timezone.now()
     active_sales = list(
-        FlashSale.objects.filter(live_now_q(now), owner_id=seller.pk)
+        FlashSale.objects.filter(live_now_q(now), listable_sales_q(), owner_id=seller.pk)
         .only("id", "title", "public_slug", "start_time", "end_time")
         .order_by("-start_time")[:12]
     )
     # Ventes programmees (Phase 10.0, decision 23/09) : une boutique qui annonce
     # sa prochaine vente garde l'acheteur (bouton "M'alerter" sur /f/<slug>/).
     upcoming_sales = list(
-        FlashSale.objects.filter(upcoming_q(now), owner_id=seller.pk)
+        FlashSale.objects.filter(upcoming_q(now), listable_sales_q(), owner_id=seller.pk)
         .only("id", "title", "public_slug", "start_time", "end_time")
         .order_by("start_time")[:6]
     )
@@ -311,6 +314,8 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         "open_ts_ms": open_ts_ms,
         "teasers_list": teasers_list,
         "product_count": len(products),
+        # Vente vide (vente assistee) : aucun bouton de partage (spec § 7.6).
+        "share_allowed": bool(products) or not assisted_sale_enabled(),
         "products": products,
         "product_links": product_links,
         "flash_sale_url": flash_url,
@@ -356,6 +361,7 @@ def build_referral_loop_context(
     now = timezone.now()
     other_sales = list(
         FlashSale.objects.filter(
+            listable_sales_q(),
             owner_id=flash_sale.owner_id,
             start_time__lte=now,
             end_time__gte=now,

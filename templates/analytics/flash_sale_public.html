@@ -178,6 +178,7 @@
         <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
         <span data-proof-main>{{ social_proof.waiting }}</span>
       </p>
+      {% if share_allowed %}
       <a href="{{ whatsapp_url }}" target="_blank" rel="noopener"
          class="flex items-center justify-center gap-2 w-full bg-green-500 hover:bg-green-600
                 text-white font-bold py-3 rounded-xl text-sm transition-colors">
@@ -195,6 +196,7 @@
                      text-gray-700 font-bold py-3 rounded-xl text-sm transition-colors">
         <i data-lucide="share-2" class="w-4 h-4"></i>Partager
       </button>
+      {% endif %}
     </div>
 
     <p class="text-center text-xs text-gray-300 pt-2">Propulsé par <strong>HayaFlash</strong> · Mali</p>
@@ -424,6 +426,7 @@
       <a href="{% url 'flash_sale_calendar' %}" class="text-sm font-semibold text-gray-500 hover:text-gray-700">Voir toutes les ventes en direct →</a>
     </p>
 
+    {% if share_allowed %}
     <div class="mx-3 mt-3 bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
       <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Partager cette vente</p>
       <a href="{{ whatsapp_url }}" target="_blank" rel="noopener"
@@ -444,6 +447,7 @@
         <i data-lucide="share-2" class="w-4 h-4"></i>Partager
       </button>
     </div>
+    {% endif %}
     <p class="text-center text-xs text-gray-300 mt-4 mb-2">Propulsé par <strong>HayaFlash</strong> · Mali</p>
   </div>
 

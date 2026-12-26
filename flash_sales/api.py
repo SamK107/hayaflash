@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from .models import FlashSale
 from .services.ordering import live_now_q, upcoming_q
+from .services.sale_products import listable_sales_q
 from .serializers import FlashSalePublicSerializer, FlashSaleDetailSerializer
 
 
@@ -26,7 +27,7 @@ def flash_sale_list_api(request: Request) -> Response:
     sales = (
         # Boutique suspendue : ses ventes sortent de l'API publique. Pas de
         # marche_shop_q : le niveau de confiance ne concerne que le Marche.
-        FlashSale.objects.filter(live_now_q() | upcoming_q(), owner__is_active=True)
+        FlashSale.objects.filter(live_now_q() | upcoming_q(), listable_sales_q(), owner__is_active=True)
         .select_related("owner")
         .order_by("start_time")
     )

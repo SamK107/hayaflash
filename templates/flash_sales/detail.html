@@ -19,6 +19,13 @@
     <!-- Colonne principale -->
     <div class="lg:col-span-2 space-y-5">
 
+      {% if empty_sale %}{% if sale.seller_state == "upcoming" or sale.seller_state == "live" %}
+      <a href="{% url 'products:create' sale.pk %}" data-testid="add-my-products"
+         class="w-full flex items-center justify-center gap-2 bg-primary text-white py-4 rounded-2xl text-lg font-bold shadow-sm hover:bg-primary-dark transition-colors">
+        <i data-lucide="package-plus" class="w-6 h-6"></i>Ajouter mes produits
+      </a>
+      {% endif %}{% endif %}
+
       <!-- Card infos vente -->
       <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         {% if sale.cover_image %}
@@ -172,14 +179,16 @@
           Cette vente ne peut pas s'ouvrir : {{ open_blocked_reason }}
         </p>
         {% endif %}
+        {% if not empty_sale %}
         <form method="post" action="{% url 'flash_sales:open' sale.pk %}">
           {% csrf_token %}
           <button type="submit"
                   class="w-full flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white py-3 rounded-xl font-semibold transition-colors"
-                  data-hf-confirm="Ouvrir la vente maintenant ?">
-            <i data-lucide="play" class="w-5 h-5"></i>Ouvrir la vente
+                  data-hf-confirm="{% if assisted %}Commencer la vente maintenant ?{% else %}Ouvrir la vente maintenant ?{% endif %}">
+            <i data-lucide="play" class="w-5 h-5"></i>{% if assisted %}Commencer maintenant{% else %}Ouvrir la vente{% endif %}
           </button>
         </form>
+        {% endif %}
         <a href="{% url 'flash_sales:edit' sale.pk %}"
            class="w-full flex items-center justify-center gap-2 border border-gray-200 text-gray-600 py-2.5 rounded-xl font-medium hover:bg-gray-50 transition-colors">
           <i data-lucide="pencil" class="w-4 h-4"></i>Modifier
@@ -228,8 +237,8 @@
         {% endwith %}
       </div>
 
-      <!-- Lien de partage -->
-      {% if sale.public_slug %}
+      {# Lien de partage #}
+      {% if sale.public_slug and not empty_sale %}
       <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5"
            x-data="{ copied: false }">
         <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wide mb-3">Lien de partage</h3>

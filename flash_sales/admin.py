@@ -3,17 +3,46 @@ from __future__ import annotations
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.forms.models import BaseInlineFormSet
 
-from flash_sales.models import FlashSale, FlashSaleStatus
+from flash_sales.models import FlashSale, FlashSaleStatus, MarketSettings, MarketWindow
+from flash_sales.services.description import (
+    assisted_sale_enabled,
+    refresh_auto_description_safely,
+)
 from flash_sales.services.rules import (
     SaleRuleError,
     check_shop_can_open,
     enforce_creation_rules,
 )
+from flash_sales.services.market_windows import DEFAULT_WINDOWS
 from products.models import FlashSaleProduct
 
 
+class FlashSaleProductFormSet(BaseInlineFormSet):
+    """Vente assistee : pas de passage a « En cours » sans produit actif (lignes
+    telles qu'elles seront apres cet enregistrement)."""
+
+    def clean(self):
+        super().clean()
+        sale = self.instance
+        if not assisted_sale_enabled() or sale.status != FlashSaleStatus.LIVE:
+            return
+        if sale.pk and FlashSale.objects.filter(pk=sale.pk, status=FlashSaleStatus.LIVE).exists():
+            return  # deja en cours : rien ne change
+        for form in self.forms:
+            data = getattr(form, "cleaned_data", None) or {}
+            if data.get("DELETE") or not data.get("is_active"):
+                continue
+            product = data.get("product")
+            if product is not None and product.is_active:
+                return
+        raise ValidationError("Impossible de mettre en cours une vente sans produit actif.")
+
+
 class FlashSaleProductInline(admin.TabularInline):
+    formset = FlashSaleProductFormSet
     model = FlashSaleProduct
     extra = 0
     fields = ("product", "promo_price", "display_order", "is_active")
@@ -43,6 +72,8 @@ class FlashSaleAdminForm(forms.ModelForm):
             return cleaned  # erreurs de champ deja signalees
 
         pk = self.instance.pk
+        # Plages du marche : a la creation, ou quand les horaires changent.
+        market = pk is None or bool({"start_time", "end_time"} & set(self.changed_data))
         if pk is None:
             quota = True
         else:
@@ -59,10 +90,63 @@ class FlashSaleAdminForm(forms.ModelForm):
         try:
             if pk is not None and "status" in self.changed_data and cleaned.get("status") == FlashSaleStatus.LIVE:
                 check_shop_can_open(owner)
-            enforce_creation_rules(owner, start, end, exclude_pk=pk, quota=quota)
+            enforce_creation_rules(
+                owner, start, end, exclude_pk=pk, quota=quota, market=market
+            )
         except SaleRuleError as exc:
             raise ValidationError(exc.messages) from exc
         return cleaned
+
+
+@admin.register(MarketWindow)
+class MarketWindowAdmin(admin.ModelAdmin):
+    """Grille des plages, modifiable dans la liste (spec lot B § 7.8)."""
+
+    _COLUMNS = ("start_time", "end_time", "proposed_time", *MarketWindow.DAY_FIELDS, "is_active")
+    list_display = ("row_label", *_COLUMNS)
+    list_display_links = ("row_label",)
+    list_editable = _COLUMNS
+
+    @admin.display(description="Plage")
+    def row_label(self, obj):
+        return "Ouvrir"
+
+    def changelist_view(self, request, extra_context=None):
+        # Grille vide : on montre les valeurs de depart, qui s'appliquent deja.
+        if (
+            request.method == "GET"
+            and self.has_add_permission(request)
+            and not MarketWindow.objects.exists()
+        ):
+            MarketWindow.objects.bulk_create(
+                MarketWindow(start_time=w.start, end_time=w.end, proposed_time=w.proposed)
+                for w in DEFAULT_WINDOWS
+            )
+        return super().changelist_view(request, extra_context)
+
+
+@admin.register(MarketSettings)
+class MarketSettingsAdmin(admin.ModelAdmin):
+    """Une seule ligne : la case « Marché libre 24 h/24 »."""
+
+    list_display = ("row_label", "free_market")
+    list_display_links = ("row_label",)
+    list_editable = ("free_market",)
+
+    @admin.display(description="Réglage")
+    def row_label(self, obj):
+        return str(obj)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        if self.has_change_permission(request):
+            MarketSettings.objects.get_or_create(pk=1)
+        return super().changelist_view(request, extra_context)
 
 
 @admin.register(FlashSale)
@@ -116,6 +200,19 @@ class FlashSaleAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+    def save_model(self, request, obj, form, change):
+        # Texte modifie ici : la vente ne suit plus ses produits ; vide : elle
+        # les suit de nouveau (lot B).
+        if change and "description" in form.changed_data:
+            obj.description_auto = assisted_sale_enabled() and not obj.description.strip()
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if form.instance.description_auto:  # zone ou produits modifies
+            sale_id = form.instance.pk
+            transaction.on_commit(lambda: refresh_auto_description_safely(sale_id), robust=True)
 
     @admin.display(description="Fenetre active", boolean=True)
     def is_live_display(self, obj):

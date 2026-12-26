@@ -197,3 +197,165 @@ désactivation à 18 h 55 sont abandonnés.
   Ils suivent les plages de l'admin, interrupteur coupé ou non. Aucun n'est choisi d'avance.
 - Titres selon le moment : début avant 12 h « … de ce matin » / « … de {jour} matin » ; à partir de 17 h
   « … de ce soir » / « … de {jour} soir » ; sinon « … d'aujourd'hui » / « … de {jour} ».
+
+### 6.3 Textes ajoutés au développement (à relire)
+
+Titres « de ce matin » et « d'aujourd'hui » (la première proposition est la pré-choisie). Les titres du soir
+sont ceux de la colonne « Ce soir » / « Demain soir » du § 4.1 ; « Autre » garde sa colonne. Les phrases « midi »
+du § 4.1 ne servent plus.
+
+**Mode**
+- Ce matin : « La mode de ce matin » · « Mode : vente ce matin » · « Ce matin : la mode »
+- Matin d'un autre jour : « La mode de {jour} matin » · « Mode : vente de {jour} » · « {Jour} matin : la mode »
+- Aujourd'hui (12 h – 17 h) : « La mode d'aujourd'hui » · « Mode : vente aujourd'hui » · « Aujourd'hui : la mode »
+- Autre jour (12 h – 17 h) : « La mode de {jour} » · « Mode : vente de {jour} » · « {Jour} : la mode »
+
+**Chaussures**
+- Ce matin : « Les chaussures de ce matin » · « Chaussures : vente ce matin » · « Ce matin : les chaussures »
+- Matin d'un autre jour : « Les chaussures de {jour} matin » · « Chaussures : vente de {jour} » · « {Jour} matin : les chaussures »
+- Aujourd'hui (12 h – 17 h) : « Les chaussures d'aujourd'hui » · « Chaussures : vente aujourd'hui » · « Aujourd'hui : les chaussures »
+- Autre jour (12 h – 17 h) : « Les chaussures de {jour} » · « Chaussures : vente de {jour} » · « {Jour} : les chaussures »
+
+**Beauté**
+- Ce matin : « La beauté de ce matin » · « Beauté : vente ce matin » · « Ce matin : la beauté »
+- Matin d'un autre jour : « La beauté de {jour} matin » · « Beauté : vente de {jour} » · « {Jour} matin : la beauté »
+- Aujourd'hui (12 h – 17 h) : « La beauté d'aujourd'hui » · « Beauté : vente aujourd'hui » · « Aujourd'hui : la beauté »
+- Autre jour (12 h – 17 h) : « La beauté de {jour} » · « Beauté : vente de {jour} » · « {Jour} : la beauté »
+
+**Électronique**
+- Ce matin : « Les appareils de ce matin » · « Appareils : vente ce matin » · « Ce matin : les appareils »
+- Matin d'un autre jour : « Les appareils de {jour} matin » · « Appareils : vente de {jour} » · « {Jour} matin : les appareils »
+- Aujourd'hui (12 h – 17 h) : « Les appareils d'aujourd'hui » · « Appareils : vente aujourd'hui » · « Aujourd'hui : les appareils »
+- Autre jour (12 h – 17 h) : « Les appareils de {jour} » · « Appareils : vente de {jour} » · « {Jour} : les appareils »
+
+**Alimentation**
+- Ce matin : « Les provisions de ce matin » · « Provisions : vente ce matin » · « Ce matin : les provisions »
+- Matin d'un autre jour : « Les provisions de {jour} matin » · « Provisions : vente de {jour} » · « {Jour} matin : les provisions »
+- Aujourd'hui (12 h – 17 h) : « Les provisions d'aujourd'hui » · « Provisions : vente aujourd'hui » · « Aujourd'hui : les provisions »
+- Autre jour (12 h – 17 h) : « Les provisions de {jour} » · « Provisions : vente de {jour} » · « {Jour} : les provisions »
+
+**Maison**
+- Ce matin : « La déco maison de ce matin » · « Déco maison : vente ce matin » · « Ce matin : la déco maison »
+- Matin d'un autre jour : « La déco maison de {jour} matin » · « Déco maison : vente de {jour} » · « {Jour} matin : la déco maison »
+- Aujourd'hui (12 h – 17 h) : « La déco maison d'aujourd'hui » · « Déco maison : vente aujourd'hui » · « Aujourd'hui : la déco maison »
+- Autre jour (12 h – 17 h) : « La déco maison de {jour} » · « Déco maison : vente de {jour} » · « {Jour} : la déco maison »
+
+**Autre ou type vide**
+- Ce matin : « Les articles de ce matin » · « Articles : vente ce matin » · « Ce matin : les articles »
+- Matin d'un autre jour : « Les articles de {jour} matin » · « Articles : vente de {jour} » · « {Jour} matin : les articles »
+- Aujourd'hui (12 h – 17 h) : « Les articles d'aujourd'hui » · « Articles : vente aujourd'hui » · « Aujourd'hui : les articles »
+- Autre jour (12 h – 17 h) : « Les articles de {jour} » · « Articles : vente de {jour} » · « {Jour} : les articles »
+
+Boutons : « Aujourd'hui {heure} », « Demain {heure} », « {Jour} {heure} » (ex. « Samedi 9 h »), « Autre ».
+
+Autres textes :
+- « Ce moment est passé : choisis un autre moment. » (remplace « Ce soir est passé… »).
+- « Supprimer » (bouton qui retire l'enregistrement audio).
+- Admin : « Plage d'ouverture du marché », « Plages d'ouverture du marché », « Ouverture », « Fermeture »,
+  « 00:00 = minuit, à la fin de la journée. », « Active », « La fermeture doit être après l'ouverture (00:00 = minuit). ».
+
+## 7. Ajustements d'Alex (26/12, arrêt 2) — font foi sur les § 3 à 6
+
+Objectif : une vendeuse peu ou pas lettrée publie sans rien lire de long ni rien écrire. Tout ce qui suit
+reste sous `HAYAFLASH_ASSISTED_SALE` (coupé) : rien ne change tant que l'interrupteur est coupé.
+Les propositions des § 7.7 et 7.8 sont validées et codées.
+
+### 7.1 Titre
+- Un seul titre affiché, pré-choisi ; les 2 autres restent cachés tant qu'on n'a pas touché « Autres idées ».
+- Jamais « demain » dans un titre : le jour (« La mode de dimanche soir »).
+- Soir = 17 h à 4 h 59. De 0 h à 4 h 59, la vente appartient au soir de la veille (jour du titre et « ce soir »).
+  Matin = 5 h à 11 h 59 ; journée = 12 h à 16 h 59. Les limites journalières de ventes ne changent pas.
+
+### 7.2 Description (déjà en place, à verrouiller par des tests)
+Automatique ; recalculée à chaque ajout, retrait ou changement de prix ; produits actifs seulement ; un texte
+écrit par la vendeuse n'est jamais écrasé ; champ dans « Plus d'options ».
+
+### 7.3 Refaire ma dernière vente
+- Bouton principal en haut, avec les photos des produits.
+- Titre toujours recréé pour la nouvelle date ; description automatique recréée.
+- Produits épuisés (stock disponible 0) signalés avant de publier, sans bloquer.
+
+### 7.4 Quand ?
+- Boutons « Ce soir 20 h », « Demain 9 h », « Demain 20 h », « Autre heure » ; jamais une heure passée
+  (« Ce soir 20 h » masqué à partir de 20 h). Aucun n'est choisi d'avance.
+
+### 7.5 Écran
+Grands boutons avec icônes, le moins de texte possible. « Description (pas obligatoire) ».
+« Publier ma vente ». « Cette heure est passée. Choisis une autre heure. » (aussi pour « Autre heure »).
+
+### 7.6 Sécurité
+Tant qu'aucun produit n'est ajouté : « Ajouter mes produits » en grand, et ni lien de partage ni QR code.
+
+### 7.7 Conflits avec l'existant (propositions, validées par Alex le 26/12)
+1. **Heures des boutons** : le § 6.2 les tirait des plages de l'admin (9 h, 17 h). Proposition : ajouter à
+   chaque plage une « heure proposée » réglable (9 h et 20 h au départ) ; le bouton est masqué si elle est
+   passée ou hors plage. Une migration additive.
+2. **Refaire** : la tâche T9 gardait un titre saisi à la main ; il sera désormais remplacé. Une description
+   écrite à la main reste recopiée.
+3. **Ouvrir une vente vide** : « Ouvrir la vente » reste proposé sans produit. Proposition : le masquer tant
+   qu'il n'y a pas de produit.
+4. **Plages** : au réglage de départ (17 h – 00 h), la règle 0 h – 4 h 59 ne sert que plages coupées ou élargies.
+5. **Bouton « Maintenant » à la création** (non ajouté) : la création refuse un début passé et la vente serait
+   en direct sans produit. Proposition : garder le bouton existant après l'ajout des produits, renommé
+   « Commencer maintenant » ; mêmes règles (quota, 3 par jour, chevauchement, plages).
+
+6. **Vente sans produit visible du public** : le Marché liste les ventes par l'heure, sans vérifier qu'elles
+   ont un produit (`analytics/services/market.py`). Ne pas proposer le partage ne la masque pas. Proposition :
+   ne pas la lister tant qu'elle est vide (interrupteur activé).
+
+### 7.8 Grille des plages dans l'admin (proposition, validée par Alex le 26/12)
+
+Raison : donner à toutes les boutiques et à toutes les clientes le même rendez-vous, et garder les heures
+fermées pour les livraisons. À terme, le marché pourra être libre 24 h/24.
+
+| Ouverture | Fermeture | Heure proposée | Lun | Mar | Mer | Jeu | Ven | Sam | Dim | Active |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 09:00 | 12:00 | 09:00 | oui | oui | oui | oui | oui | oui | oui | oui |
+| 17:00 | 00:00 | 20:00 | oui | oui | oui | oui | oui | oui | oui | oui |
+
+- Une ligne par plage, modifiable directement dans la liste ; autant de lignes que voulu.
+- « Heure proposée » alimente les boutons « Quand ? » (les 3 prochaines, puis « Autre heure »).
+- Une plage ne passe pas minuit : de 22 h à 2 h = deux lignes.
+- Une case « Marché libre 24 h/24 » dans l'admin : cochée, aucune plage n'est imposée. La variable
+  `HAYAFLASH_MARKET_WINDOWS_ENABLED` reste le coupe-circuit technique, réglé une fois au déploiement.
+- Changer la grille ne modifie jamais une vente déjà programmée.
+
+## 8. Précisions de développement des § 7 (à relire)
+
+### 8.1 Textes affichés non dictés par le § 7
+- « Refaire » : « Épuisé » (sur la photo) ; « 1 produit épuisé. » / « 2 produits épuisés. » (au-dessus de « Publier ma vente »).
+- Boutons « Quand ? » hors des exemples : « Aujourd'hui {heure} » (matin ou journée du jour), « {Jour} {heure} » ; heure
+  proposée avant 5 h : « Ce soir 1 h », « Demain soir 1 h », « {Jour} soir 1 h ».
+- Vente sans produit : « Ajoute d'abord tes produits. » (ouverture et QR code refusés) ; « Ajoute tes produits avant de
+  prévenir tes inscrits. » (page Réservations, avec le lien « Ajouter mes produits »).
+- Confirmation de « Commencer maintenant » : « Commencer la vente maintenant ? ».
+- Refus du marché quand aucune plage ne vaut ce jour : « Le marché est fermé ce jour-là. Choisis un autre jour. ».
+- Admin : « Heure proposée », « Vide = heure d'ouverture. », « Lun » à « Dim », « Plage », « Ouvrir » (lien de la ligne),
+  « Réglage du marché », « Réglages du marché », « Réglage », « Marché », « Marché libre 24 h/24 », « Cochée, aucune
+  plage n'est imposée aux ventes. », « L'heure proposée doit être dans la plage. », « Coche au moins un jour, ou décoche
+  « Active ». ».
+- Retirés : « Mêmes produits, mêmes réglages. Choisis seulement quand. », « Ce moment est passé… ».
+
+### 8.2 Règles précisées
+- Grille : aucune migration de données. Quand la grille est vide, l'ouverture de la liste dans l'admin crée les deux
+  lignes de départ (elles s'appliquaient déjà).
+- Une ligne active sans aucun jour compte comme inactive. Sans ligne active, les valeurs de départ servent. Un jour
+  coché sur aucune ligne active est un jour fermé.
+- « Marché libre 24 h/24 » lève la règle ; les boutons gardent les heures proposées.
+- Vente sans produit actif (interrupteur activé) : absente du Marché, de l'entrée Marché, de la boutique /s/ (en
+  cours et à venir), de la « prochaine vente » d'une page terminée et des « autres ventes » après commande ; sa page
+  /f/ reste accessible, sans bouton de partage. L'ouverture automatique à l'heure prévue est inchangée.
+- « Refaire » : le titre n'est jamais recopié ; la vendeuse peut choisir ou saisir un autre titre (32 caractères).
+
+### 8.3 Corrections après revue
+- Libellés des boutons : chacun désigne une seule date. À une semaine ou plus, le quantième est ajouté
+  (« Dimanche 3, 20 h », « Lundi 1er, 9 h ») ; après minuit, l'heure de nuit du lendemain se dit « Mardi soir 1 h »
+  et non « Ce soir ». Le titre suit la même règle.
+- « Refaire » part de la dernière vente non annulée **qui a un produit actif** (remplace le § 3.2) ; sinon il n'est pas
+  proposé. La zone pré-remplie vient toujours de la dernière vente.
+- Grille : « au moins un jour » ne vaut que pour une ligne active ; l'heure proposée (ou l'ouverture si elle est
+  vide) est à 15 minutes au moins de la fermeture. Nouveau texte : « L'heure proposée doit être au moins 15 minutes
+  avant la fermeture. ».
+- Plan du site et liste de l'API : ventes vides absentes (interrupteur activé).
+- Admin : passage à « En cours » refusé sans produit actif. Nouveau texte : « Impossible de mettre en cours une vente
+  sans produit actif. ».

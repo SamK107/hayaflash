@@ -361,6 +361,10 @@ def _share_info(request, c) -> dict | None:
     sale = c.sale
     if not sale or sale.owner_id != c.shop_id:
         return None
+    from flash_sales.services.sale_products import is_empty_sale
+
+    if is_empty_sale(sale):
+        return None
     from analytics.services.sale_source import with_sale_source
     from analytics.services.share_links import flash_sale_public_path, get_public_base_url
 

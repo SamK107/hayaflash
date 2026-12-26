@@ -10,15 +10,21 @@ from django.utils import timezone
 
 from accounts.access import seller_required
 from analytics.services.sale_source import with_sale_source
+from core.choices import SaleCategory
 from core.context_processors import request_pwa_install_invite
 
 from .forms import FlashSaleForm
+from .forms_assisted import TITLE_MAX_LENGTH, AssistedSaleForm
 from .models import FlashSale, FlashSaleStatus, SaleInterest
 from .services.notify_interests import (
     build_notify_context,
     build_notify_row,
     mark_contacted,
 )
+from .services.assisted import last_sale_with_products
+from .services.description import assisted_sale_enabled, resolve_edited_description
+from .services.phrases import moment_for, proposal_index
+from .services.sale_products import is_empty_sale, listable_sales_q
 from .services.ordering import (
     live_now_q,
     seller_done_q,
@@ -114,6 +120,9 @@ def flash_sale_create_view(request):
         }
         return render(request, "flash_sales/quota_exceeded.html", ctx)
 
+    if assisted_sale_enabled():
+        return _assisted_create_view(request, seller)
+
     form = FlashSaleForm(
         request.POST or None,
         request.FILES or None,
@@ -132,6 +141,7 @@ def flash_sale_create_view(request):
                 category=data.get("category", ""),
                 cover_image=data.get("cover_image"),
                 max_orders=data.get("max_orders"),
+                teasers=data.get("teasers", ""),
             )
             audio = request.FILES.get("description_audio")
             if audio:
@@ -145,6 +155,130 @@ def flash_sale_create_view(request):
             messages.error(request, _error_text(e))
 
     return render(request, "flash_sales/create.html", {"form": form})
+
+
+def _assisted_create_view(request, seller):
+    """Creation sans rien rediger (interrupteur HAYAFLASH_ASSISTED_SALE).
+
+    Le quota a deja ete verifie par l'appelant. « Refaire » : la vente source est
+    toujours recalculee ici, jamais lue d'un identifiant poste.
+    """
+    previous = last_sale_with_products(seller)
+    source = previous if request.GET.get("refaire") else None
+    form = AssistedSaleForm(
+        request.POST or None, request.FILES or None, seller=seller, source_sale=source
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            sale = _save_assisted_sale(request, seller, form.cleaned_data, source)
+        except Exception as e:
+            messages.error(request, _error_text(e))
+        else:
+            request_pwa_install_invite(request, "seller")
+            if source is None:
+                messages.success(request, "Vente publiée. Ajoute tes produits.")
+                return redirect("products:create", sale_pk=sale.pk)
+            messages.success(request, "Vente publiée avec les mêmes produits.")
+            return redirect("flash_sales:detail", pk=sale.pk)
+    return render(
+        request,
+        "flash_sales/create_assisted.html",
+        _assisted_context(
+            form,
+            source=source,
+            previous=previous,
+            shop_category=seller.category,
+        ),
+    )
+
+
+def _save_assisted_sale(request, seller, data, source):
+    description = data.get("description", "")
+    fields = {
+        "title": data["title"],
+        "description": description,
+        "delivery_zone": data.get("delivery_zone", ""),
+        "category": data.get("category", ""),
+        "cover_image": data.get("cover_image"),
+        "max_orders": data.get("max_orders"),
+        "teasers": data.get("teasers", ""),
+        "description_auto": not description.strip(),
+    }
+    if source is None:
+        sale = create_flash_sale(
+            owner=seller, start_time=data["start_time"], end_time=data["end_time"], **fields
+        )
+    else:
+        sale = clone_flash_sale(
+            sale=source,
+            seller=seller,
+            start_time=data["start_time"],
+            end_time=data["end_time"],
+            overrides=fields,
+        )
+    audio = request.FILES.get("description_audio")
+    if audio:
+        save_sale_audio(sale=sale, audio_file=audio)
+    return sale
+
+
+# Champs ranges dans « Plus d'options » : une erreur dans l'un d'eux ouvre le bloc.
+_OPTION_FIELDS = {
+    "description",
+    "duration_preset",
+    "custom_duration_minutes",
+    "category",
+    "delivery_zone",
+    "teasers",
+    "cover_image",
+    "max_orders",
+}
+
+
+_SLOT_ICONS = {"matin": "sunrise", "journee": "sun", "soir": "moon"}
+
+
+def _assisted_context(form, *, source, previous, shop_category: str) -> dict:
+    from products.services.crud import products_for_sale
+
+    # « Refaire » montre les photos ; les epuises sont signales sans bloquer.
+    redo_products = products_for_sale(previous) if previous is not None else []
+    sold_out = sum(1 for p in redo_products if p.stock_available <= 0) if source else 0
+    selected = form["when"].value() or ""
+    title = form["title"].value() or ""
+    slots = [value for value, _, _ in form.slots] + ["autre"]
+    by_category = {
+        category: {value: form.proposals_for(value, category=category) for value in slots}
+        for category in SaleCategory.values
+    }
+    # Titre propose perime (creneau passe, autre type) : remis a jour a l'affichage.
+    when = selected if selected in slots else "autre"
+    title = form.current_title(title, when)
+    current = form.proposals_for(when)
+    duration = form["duration_preset"].value() or "60"
+    return {
+        "form": form,
+        "source": source,
+        "has_last_sale": previous is not None,
+        "redo_products": redo_products,
+        "sold_out_count": sold_out,
+        "slots": [
+            (value, label, _SLOT_ICONS[moment_for(start)]) for value, label, start in form.slots
+        ],
+        "selected_when": selected,
+        "ideas": [idea for idea in current if idea != title][:2],
+        "options_open": bool(_OPTION_FIELDS & set(form.errors)),
+        "title_maxlength": max(TITLE_MAX_LENGTH, len(title)),
+        "assist_data": {
+            "when": selected,
+            "title": title,
+            "typed": bool(title) and proposal_index(title) is None,
+            "durationPreset": str(duration),
+            "category": form["category"].value() or "",
+            "shopCategory": shop_category,
+            "byCategory": by_category,
+        },
+    }
 
 
 @seller_required
@@ -172,6 +306,8 @@ def flash_sale_detail_view(request, pk: int):
             "sale": sale,
             "products": products,
             "open_blocked_reason": open_blocked_reason,
+            "empty_sale": is_empty_sale(sale),
+            "assisted": assisted_sale_enabled(),
             "refresh": seller_sale_refresh(sale),
         },
     )
@@ -181,6 +317,9 @@ def flash_sale_detail_view(request, pk: int):
 def flash_sale_edit_view(request, pk: int):
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=pk, owner=seller)
+    # Lus avant la validation du formulaire, qui ecrit dans l'instance.
+    saved_description, saved_auto = sale.description, sale.description_auto
+    shown_description = request.POST.get("description_initial")
     form = FlashSaleForm(
         request.POST or None,
         request.FILES or None,
@@ -192,24 +331,42 @@ def flash_sale_edit_view(request, pk: int):
     if request.method == "POST" and form.is_valid():
         try:
             data = form.cleaned_data
+            description, description_auto = resolve_edited_description(
+                posted=data.get("description", ""),
+                shown=shown_description,
+                saved=saved_description,
+                saved_auto=saved_auto,
+            )
             update_flash_sale(
                 sale=sale,
                 seller=seller,
                 title=data["title"],
-                description=data.get("description", ""),
+                description=description,
+                description_auto=description_auto,
                 start_time=data["start_time"],
                 end_time=data["end_time"],
                 delivery_zone=data.get("delivery_zone", ""),
                 category=data.get("category", ""),
                 cover_image=data.get("cover_image"),
                 max_orders=data.get("max_orders"),
+                teasers=data.get("teasers", ""),
             )
             messages.success(request, "Vente mise à jour.")
             return redirect("flash_sales:detail", pk=sale.pk)
         except Exception as e:
             messages.error(request, _error_text(e))
 
-    return render(request, "flash_sales/create.html", {"form": form, "sale": sale})
+    return render(
+        request,
+        "flash_sales/create.html",
+        {
+            "form": form,
+            "sale": sale,
+            "description_initial": (
+                saved_description if shown_description is None else shown_description
+            ),
+        },
+    )
 
 
 @seller_required
@@ -218,6 +375,9 @@ def flash_sale_open_view(request, pk: int):
         return redirect("flash_sales:detail", pk=pk)
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=pk, owner=seller)
+    if is_empty_sale(sale):
+        messages.error(request, "Ajoute d'abord tes produits.")
+        return redirect("flash_sales:detail", pk=pk)
     try:
         sale.open_sale()
         messages.success(request, "Vente ouverte ! Les commandes sont acceptées.")
@@ -324,7 +484,12 @@ def sale_interests_view(request):
         .order_by("-start_time")
     )
     total_count = SaleInterest.objects.filter(flash_sale__owner=seller).count()
+    unshared_ids = set()
+    if assisted_sale_enabled():  # vente sans produit : pas de lien vers sa page publique
+        listable = FlashSale.objects.filter(listable_sales_q(), owner=seller)
+        unshared_ids = {s.pk for s in sales_with_interests} - set(listable.values_list("pk", flat=True))
     ctx = {
+        "unshared_ids": unshared_ids,
         "sales_with_interests": sales_with_interests,
         "total_count": total_count,
         **build_notify_context(

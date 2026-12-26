@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import time
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -91,6 +93,9 @@ class FlashSale(models.Model):
         verbose_name="Teasers page d'attente",
         help_text="Un teaser par ligne. Ex: 8 sacs de luxe · 15 montres · 5 parfums",
     )
+    # Lot B : la description suit les produits tant que le vendeur ne l'ecrit pas.
+    # db_default : un retour arriere du code reste possible sans retour de migration.
+    description_auto = models.BooleanField(default=False, db_default=False, editable=False)
     closed_at = models.DateTimeField(
         null=True,
         blank=True,
@@ -206,9 +211,13 @@ class FlashSale(models.Model):
         # sont revérifies au passage a LIVE, pour l'ouverture manuelle comme
         # pour l'auto-open Celery. Refus : la vente garde son statut (rien n'est
         # modifie ni sauvegarde).
+        from flash_sales.services.market_windows import check_market_window
         from flash_sales.services.rules import SaleRuleError, enforce_opening_rules
 
         try:
+            # Ouverture en avance : les horaires changent, les plages s'appliquent.
+            if new_start != self.start_time:
+                check_market_window(new_start, new_end)
             enforce_opening_rules(self, new_start, new_end)
         except SaleRuleError as exc:
             raise SaleOpeningRefused(" ".join(exc.messages)) from exc
@@ -255,6 +264,85 @@ class FlashSale(models.Model):
             )
         self.status = FlashSaleStatus.CANCELLED
         self.save(update_fields=["status", "updated_at"])
+
+
+def _day_field(label):
+    # db_default : un retour arriere du code reste possible sans retour de migration.
+    return models.BooleanField(default=True, db_default=True, verbose_name=label)
+
+
+class MarketWindow(models.Model):
+    """Plage d'ouverture du marche, reglable dans l'admin (spec lot B § 6.1).
+
+    Lue uniquement par flash_sales/services/market_windows.py.
+    """
+
+    start_time = models.TimeField(verbose_name="Ouverture")
+    end_time = models.TimeField(
+        verbose_name="Fermeture", help_text="00:00 = minuit, à la fin de la journée."
+    )
+    # Spec lot B § 7.8 : heure des boutons « Quand ? » et jours ou la plage vaut.
+    proposed_time = models.TimeField(
+        null=True, blank=True, verbose_name="Heure proposée", help_text="Vide = heure d'ouverture."
+    )
+    monday = _day_field("Lun")
+    tuesday = _day_field("Mar")
+    wednesday = _day_field("Mer")
+    thursday = _day_field("Jeu")
+    friday = _day_field("Ven")
+    saturday = _day_field("Sam")
+    sunday = _day_field("Dim")
+    is_active = models.BooleanField(default=True, verbose_name="Active")
+
+    # Dans l'ordre de date.weekday().
+    DAY_FIELDS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+    class Meta:
+        ordering = ["start_time"]
+        verbose_name = "Plage d'ouverture du marché"
+        verbose_name_plural = "Plages d'ouverture du marché"
+
+    def __str__(self):
+        return f"{self.start_time:%H:%M} - {self.end_time:%H:%M}"
+
+    def clean(self):
+        super().clean()
+        if self.start_time is None or self.end_time is None:
+            return
+        if self.end_time != time(0, 0) and self.end_time <= self.start_time:
+            raise ValidationError("La fermeture doit être après l'ouverture (00:00 = minuit).")
+        proposed = self.proposed_time
+        if proposed is not None and not (
+            self.start_time <= proposed and (self.end_time == time(0, 0) or proposed < self.end_time)
+        ):
+            raise ValidationError("L'heure proposée doit être dans la plage.")
+        offered = proposed or self.start_time  # vide = ouverture
+        closes = 24 * 60 if self.end_time == time(0, 0) else self.end_time.hour * 60 + self.end_time.minute
+        if closes - (offered.hour * 60 + offered.minute) < 15:
+            raise ValidationError("L'heure proposée doit être au moins 15 minutes avant la fermeture.")
+        if self.is_active and not any(getattr(self, day) for day in self.DAY_FIELDS):
+            raise ValidationError("Coche au moins un jour, ou décoche « Active ».")
+
+
+class MarketSettings(models.Model):
+    """Reglage unique du marche (spec lot B § 7.8).
+
+    Lu uniquement par flash_sales/services/market_windows.py.
+    """
+
+    free_market = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name="Marché libre 24 h/24",
+        help_text="Cochée, aucune plage n'est imposée aux ventes.",
+    )
+
+    class Meta:
+        verbose_name = "Réglage du marché"
+        verbose_name_plural = "Réglages du marché"
+
+    def __str__(self):
+        return "Marché"
 
 
 class SaleInterest(models.Model):
