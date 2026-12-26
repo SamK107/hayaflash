@@ -251,7 +251,8 @@ function orderDrawer(saleId) {
         return;
       }
       this.submitting = true;
-      const reqId = 'hf-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      const orderKey = hfOrderKey(saleId, this.productId, this.customerPhone.trim(), this.qty);
+      const reqId = hfOrderRequestId(orderKey);
       const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
       try {
         const res = await fetch('/api/v1/orders/', {
@@ -278,6 +279,7 @@ function orderDrawer(saleId) {
         });
         const data = await res.json();
         if (res.ok) {
+          hfOrderDone(orderKey);
           this.submittedPhone = this.customerPhone.trim();
           this.orderResult = data; // lu par distrib/receipt.js (code de confirmation)
           this.orderSuccess = true;
