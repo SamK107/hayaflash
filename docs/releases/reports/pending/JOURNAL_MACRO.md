@@ -38,3 +38,13 @@ Base commune : `origin/integration/spec06-fil` = `9f0d75f` (même contenu que `m
 - Plages du marché : 9 h–12 h et 17 h–00 h, réglables dans l'admin (spec B § 6, tâche T3 bis).
 - En attente : numéro WhatsApp de l'équipe (avant activation de D1).
 - Nouvelle règle de `CLAUDE.md` : un seul agent lance des tests à la fois ; donner les durées.
+
+## Arrêt 2 (26/12) : étape 1 terminée, rien de poussé
+
+- Fait : `task/commission-maison-note` (lot A), `task/vente-assistee` (lot B), `task/hayastudio-reprise`
+  (4702bd6 + F-229). Aucun conflit entre les trois.
+- En attente d'Alex : phrases du lot B, grossistes à minimum 0, push et fusions.
+- À faire après les fusions : gouvernance de l'étape 1 (suivi F-229 et F-250, textes proposés dans les
+  journaux A et B pour `CLAUDE.md`, variables de l'exemple d'environnement), puis lot D.
+- Avant d'activer HayaStudio : bouton « Importer » bloqué sur « Envoi… » après un refus, essai sur
+  téléphone, mesure mémoire.
