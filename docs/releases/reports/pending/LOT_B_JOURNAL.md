@@ -13,7 +13,7 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 | T4 Champ, migration, description | fait |
 | T5 Suivi des produits, marquage manuel | fait |
 | T6 Formulaire assisté | fait |
-| T7 Vue et interrupteur | à faire |
+| T7 Vue et interrupteur | fait |
 | T8 Écran mobile | à faire |
 | T9 Refaire ma dernière vente | à faire |
 | T10 Fin de lot | à faire |
@@ -44,3 +44,4 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 - T6 : la durée d'une heure n'est raccourcie que si elle vaut « 1 heure », l'interrupteur des plages activé,
   et s'il reste au moins 15 min dans la plage.
 - T6 : « Autre » propose les titres génériques (§ 4.1, colonne « Autre »).
+- T7 : interrupteur `HAYAFLASH_ASSISTED_SALE` (faux). La modification garde l'écran actuel.

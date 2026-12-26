@@ -154,3 +154,63 @@ class AssistedFormTests(FormBase):
         form = self._form(when="autre", start_time=_local(start))
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data["end_time"], start + timedelta(minutes=60))
+
+
+ON = override_settings(HAYAFLASH_ASSISTED_SALE=True)
+
+
+class SwitchOffTests(FormBase):
+    def test_switch_off_renders_current_screen(self):
+        url = reverse("flash_sales:create")
+        self.assertTemplateUsed(self.client.get(url), "flash_sales/create.html")
+        start = _future_day(4).replace(hour=10)
+        resp = self.client.post(url, {"title": "Vente", "start_time": _local(start), "duration_preset": "60"})
+        sale = FlashSale.objects.get()
+        self.assertRedirects(resp, reverse("flash_sales:detail", args=[sale.pk]), fetch_redirect_response=False)
+        self.assertFalse(sale.description_auto)
+
+
+@ON
+class CreateViewTests(FormBase):
+    url = property(lambda self: reverse("flash_sales:create"))
+
+    def _publish(self, **extra):
+        resp = self.client.post(self.url, self._data(**extra))
+        self.assertEqual(resp.status_code, 302, getattr(resp, "context", None) and resp.context["form"].errors)
+        return resp, FlashSale.objects.latest("pk")
+
+    def test_publish_redirects_to_add_product(self):
+        resp, sale = self._publish()
+        self.assertRedirects(resp, reverse("products:create", args=[sale.pk]), fetch_redirect_response=False)
+        self.assertEqual(
+            [str(m) for m in get_messages(resp.wsgi_request)], ["Vente publiée. Ajoute tes produits."]
+        )
+        self.assertEqual(sale.start_time, self.start)
+        self.assertEqual(sale.title, _proposal("mode", self.start))
+
+    def test_empty_description_is_auto_typed_is_manual(self):
+        _, sale = self._publish(delivery_zone="ACI 2000")
+        self.assertTrue(sale.description_auto)
+        self.assertEqual(sale.description, "Livraison à ACI 2000.")
+        sale.delete()
+        _, sale = self._publish(description="Mes robes", teasers="8 robes")
+        self.assertFalse(sale.description_auto)
+        self.assertEqual((sale.description, sale.teasers), ("Mes robes", "8 robes"))
+
+    def test_category_and_zone_prefilled(self):
+        self.seller.delivery_zones = "Kalaban"
+        self.seller.save()
+        form = self.client.get(self.url).context["form"]
+        self.assertEqual(form["delivery_zone"].value(), "Kalaban")
+        self.assertEqual(form["category"].value(), "mode")
+
+    def test_emptied_zone_stays_empty(self):
+        self.seller.delivery_zones = "Kalaban"
+        self.seller.save()
+        _, sale = self._publish(delivery_zone="")
+        self.assertEqual(sale.delivery_zone, "")
+
+    def test_quota_reached_still_shows_paywall(self):
+        _set_plan(self.seller, Plan.FREE)
+        self._old_sales(3)
+        self.assertTemplateUsed(self.client.get(self.url), "flash_sales/quota_exceeded.html")

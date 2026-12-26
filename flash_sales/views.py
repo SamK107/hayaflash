@@ -13,13 +13,15 @@ from analytics.services.sale_source import with_sale_source
 from core.context_processors import request_pwa_install_invite
 
 from .forms import FlashSaleForm
+from .forms_assisted import TITLE_MAX_LENGTH, AssistedSaleForm
 from .models import FlashSale, FlashSaleStatus, SaleInterest
 from .services.notify_interests import (
     build_notify_context,
     build_notify_row,
     mark_contacted,
 )
-from .services.description import resolve_edited_description
+from .services.assisted import last_sale
+from .services.description import assisted_sale_enabled, resolve_edited_description
 from .services.ordering import (
     live_now_q,
     seller_done_q,
@@ -115,6 +117,9 @@ def flash_sale_create_view(request):
         }
         return render(request, "flash_sales/quota_exceeded.html", ctx)
 
+    if assisted_sale_enabled():
+        return _assisted_create_view(request, seller)
+
     form = FlashSaleForm(
         request.POST or None,
         request.FILES or None,
@@ -147,6 +152,104 @@ def flash_sale_create_view(request):
             messages.error(request, _error_text(e))
 
     return render(request, "flash_sales/create.html", {"form": form})
+
+
+def _assisted_create_view(request, seller):
+    """Creation sans rien rediger (interrupteur HAYAFLASH_ASSISTED_SALE).
+
+    Le quota a deja ete verifie par l'appelant. « Refaire » : la vente source est
+    toujours recalculee ici, jamais lue d'un identifiant poste.
+    """
+    previous = last_sale(seller)
+    source = previous if request.GET.get("refaire") else None
+    form = AssistedSaleForm(
+        request.POST or None, request.FILES or None, seller=seller, source_sale=source
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            sale = _save_assisted_sale(request, seller, form.cleaned_data, source)
+        except Exception as e:
+            messages.error(request, _error_text(e))
+        else:
+            request_pwa_install_invite(request, "seller")
+            if source is None:
+                messages.success(request, "Vente publiée. Ajoute tes produits.")
+                return redirect("products:create", sale_pk=sale.pk)
+            messages.success(request, "Vente publiée avec les mêmes produits.")
+            return redirect("flash_sales:detail", pk=sale.pk)
+    return render(
+        request,
+        "flash_sales/create_assisted.html",
+        _assisted_context(form, source=source, has_last_sale=previous is not None),
+    )
+
+
+def _save_assisted_sale(request, seller, data, source):
+    description = data.get("description", "")
+    fields = {
+        "title": data["title"],
+        "description": description,
+        "delivery_zone": data.get("delivery_zone", ""),
+        "category": data.get("category", ""),
+        "cover_image": data.get("cover_image"),
+        "max_orders": data.get("max_orders"),
+        "teasers": data.get("teasers", ""),
+        "description_auto": not description.strip(),
+    }
+    if source is None:
+        sale = create_flash_sale(
+            owner=seller, start_time=data["start_time"], end_time=data["end_time"], **fields
+        )
+    else:
+        sale = clone_flash_sale(
+            sale=source,
+            seller=seller,
+            start_time=data["start_time"],
+            end_time=data["end_time"],
+            overrides=fields,
+        )
+    audio = request.FILES.get("description_audio")
+    if audio:
+        save_sale_audio(sale=sale, audio_file=audio)
+    return sale
+
+
+# Champs ranges dans « Plus d'options » : une erreur dans l'un d'eux ouvre le bloc.
+_OPTION_FIELDS = {
+    "description",
+    "duration_preset",
+    "custom_duration_minutes",
+    "category",
+    "delivery_zone",
+    "teasers",
+    "cover_image",
+    "max_orders",
+}
+
+
+def _assisted_context(form, *, source, has_last_sale: bool) -> dict:
+    selected = form["when"].value() or ""
+    title = form["title"].value() or ""
+    proposals = {value: form.proposals_for(value) for value, _, _ in form.slots}
+    proposals["autre"] = form.proposals_for("autre")
+    current = proposals.get(selected) or proposals["autre"]
+    duration = form["duration_preset"].value() or "60"
+    return {
+        "form": form,
+        "source": source,
+        "has_last_sale": has_last_sale,
+        "selected_when": selected,
+        "ideas": [idea for idea in current if idea != title][:2],
+        "options_open": bool(_OPTION_FIELDS & set(form.errors)),
+        "title_maxlength": max(TITLE_MAX_LENGTH, len(title)),
+        "assist_data": {
+            "when": selected,
+            "title": title,
+            "typed": not any(title in titles for titles in proposals.values()),
+            "durationPreset": str(duration),
+            "proposals": proposals,
+        },
+    }
 
 
 @seller_required

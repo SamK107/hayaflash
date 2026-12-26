@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Programmer une vente — HayaFlash{% endblock %}
+
+{% block extra_head %}
+{% include "partials/_hf_form_styles.html" %}
+<link rel="stylesheet" href="{% static 'css/hf-sale-assist.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="hf-sa" x-data="assistedSale()">
+  <h1 class="hf-sa-head">Programmer une vente flash</h1>
+
+  {% if has_last_sale %}
+  <a class="hf-sa-redo{% if source %} is-active{% endif %}" href="?refaire=1">
+    <strong>Refaire ma dernière vente</strong>
+    <span>Mêmes produits, mêmes réglages. Choisis seulement quand.</span>
+  </a>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" hx-boost="false">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}<div class="hf-sa-alert">{{ form.non_field_errors.0 }}</div>{% endif %}
+
+    <fieldset class="hf-sa-block">
+      <legend class="hf-label">Quand ?</legend>
+      <div class="hf-sa-slots">
+        {% for value, label, start in form.slots %}
+        <label class="hf-sa-slot">
+          <input type="radio" name="when" value="{{ value }}" x-model="when"{% if value == selected_when %} checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+        <label class="hf-sa-slot">
+          <input type="radio" name="when" value="autre" x-model="when"{% if selected_when == "autre" %} checked{% endif %}>
+          <span>Autre</span>
+        </label>
+      </div>
+      <div class="hf-sa-custom" x-show="when === 'autre'">
+        <input type="datetime-local" name="start_time" class="hf-input" aria-label="{{ form.start_time.label }}"
+               value="{{ form.start_time.value|default:'' }}">
+      </div>
+      {% for error in form.when.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+      {% for error in form.start_time.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+    </fieldset>
+
+    <div class="hf-sa-block">
+      <label class="hf-label" for="id_title">Titre</label>
+      <input type="text" id="id_title" name="title" class="hf-input" maxlength="{{ title_maxlength }}"
+             value="{{ assist_data.title }}" x-model="title" @input="typed = true">
+      {% for error in form.title.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+      <div class="hf-sa-ideas">
+        <p>Autres idées</p>
+        {% for idea in ideas %}
+        <button type="button" class="hf-sa-idea" @click="pick({{ forloop.counter0 }})"
+                x-text="others[{{ forloop.counter0 }}]">{{ idea }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <details class="hf-sa-more"{% if options_open %} open{% endif %}>
+      <summary>Plus d'options</summary>
+      <div class="hf-sa-fields">
+
+        <div class="hf-sa-field">
+          <label class="hf-label" for="{{ form.description.id_for_label }}">Description (facultative)</label>
+          {{ form.description }}
+          <p class="hf-hint">Laisse vide : elle s'écrit toute seule avec tes produits.</p>
+          {% for error in form.description.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="hf-sa-audio" x-data="audioRec('description_audio')" x-init="init()">
+          <button type="button" class="hf-sa-idea" x-show="!hasAudio && !recording" @click="start()">Description vocale</button>
+          <button type="button" class="hf-sa-idea" x-show="recording" x-cloak @click="stop()">Arrêter <span x-text="formatTime(elapsed)"></span></button>
+          <audio controls x-show="hasAudio && !recording" x-cloak :src="audioUrl"></audio>
+          <button type="button" class="hf-sa-idea" x-show="hasAudio && !recording" x-cloak @click="clear()">Supprimer</button>
+          <input type="file" name="description_audio" accept="audio/*" x-ref="audioInput" hidden>
+        </div>
+
+        <div class="hf-sa-field">
+          <label class="hf-label" for="{{ form.duration_preset.id_for_label }}">{{ form.duration_preset.label }}</label>
+          {{ form.duration_preset }}
+          {{ form.custom_duration_minutes }}
+          {% for error in form.duration_preset.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+          {% for error in form.custom_duration_minutes.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="hf-sa-field">
+          <label class="hf-label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+          {{ form.category }}
+          {% for error in form.category.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="hf-sa-field">
+          <label class="hf-label" for="{{ form.delivery_zone.id_for_label }}">{{ form.delivery_zone.label }}</label>
+          {{ form.delivery_zone }}
+          {% for error in form.delivery_zone.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="hf-sa-field">
+          <label class="hf-label" for="{{ form.teasers.id_for_label }}">{{ form.teasers.label }}</label>
+          {{ form.teasers }}
+          {% for error in form.teasers.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="hf-sa-field">
+          <label class="hf-label" for="id_cover_image">{{ form.cover_image.label }}</label>
+          {% if source.cover_image %}<img class="hf-sa-cover" src="{{ source.cover_image.url }}" alt="">{% endif %}
+          <input type="file" id="id_cover_image" name="cover_image" accept="image/*">
+          {% for error in form.cover_image.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="hf-sa-field">
+          <label class="hf-label" for="{{ form.max_orders.id_for_label }}">{{ form.max_orders.label }}</label>
+          {{ form.max_orders }}
+          {% for error in form.max_orders.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+        </div>
+
+      </div>
+    </details>
+
+    <button type="submit" class="hf-sa-publish">Publier</button>
+    <a class="hf-sa-cancel" href="{% url 'flash_sales:list' %}">Annuler</a>
+  </form>
+</div>
+{{ assist_data|json_script:"hf-assist-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/hf-seller.js' %}"></script>
+<script src="{% static 'js/hf-sale-assist.js' %}"></script>
+{% endblock %}
