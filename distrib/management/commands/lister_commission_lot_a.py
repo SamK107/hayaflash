@@ -43,11 +43,12 @@ def concerned_settled_lines() -> list[dict]:
         new_amount = 0 if house else scale_amount(line.distributor, line.sale_amount, small_rule=True)
         if not house and new_amount == line.commission_amount:
             continue
+        owner = line.imported_product.product.owner  # nullable (produit orphelin)
         rows.append(
             {
                 "line": line.pk,
                 "distributor": line.distributor.business_name,
-                "seller_code": line.imported_product.product.owner.seller_code,
+                "seller_code": owner.seller_code if owner else "inconnue",
                 "house": house,
                 "date": timezone.localtime(line.paid_confirmed_at).date() if line.paid_confirmed_at else None,
                 "sale": line.sale_amount,

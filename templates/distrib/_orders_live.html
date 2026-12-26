@@ -20,7 +20,7 @@
   {% if line.status == 'paid_confirmed' %}
   <p class="dx-meta">Confirmée le {{ line.paid_confirmed_at|date:"d/m/Y H:i" }}{% if line.confirmation_source %} ({{ line.get_confirmation_source_display|lower }}){% endif %}.
     Marge du revendeur {{ line.reseller_margin|floatformat:0 }} FCFA ·
-    {% if line.commission_billable %}commission {{ line.commission_amount|floatformat:0 }} FCFA{% elif commission_v2 and row.house_shop or commission_v2 and not line.commission_amount %}Aucune commission{% else %}Commission offerte (période d'essai){% endif %}</p>
+    {% if commission_v2 and not line.commission_amount %}Aucune commission{% elif line.commission_billable %}commission {{ line.commission_amount|floatformat:0 }} FCFA{% elif row.house_shop %}Aucune commission{% else %}Commission offerte (période d'essai){% endif %}</p>
   {% endif %}
   {% if line.customer_confirmed_at %}<p class="dx-meta">La cliente a confirmé la réception le {{ line.customer_confirmed_at|date:"d/m/Y H:i" }}{% if line.customer_om_reference %} · réf. Orange Money {{ line.customer_om_reference }}{% endif %}.</p>{% endif %}
   {% if line.status == 'not_delivered' %}<p class="dx-meta">Motif : {{ line.get_not_delivered_reason_display }}{% if line.not_delivered_note %} — {{ line.not_delivered_note }}{% endif %}</p>{% endif %}

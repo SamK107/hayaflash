@@ -20,8 +20,13 @@ Branche `task/commission-maison-note`. Spec `docs/specs/LOT_A_SPEC.md` (§8 fait
   formulaire d'admin sans les deux nouveaux champs) ; les deux champs ajoutés au jeu de données du test, puis
   `partners/tests_grossiste_admin.py` + `distrib` : 421 réussis, 1 ignoré (549 s). Suite complète non rejouée.
 
+- Corrections après revue indépendante : produit sans propriétaire (`Product.owner` vide) toléré (page
+  Commandes, confirmation, admin, inventaire) ; admin : déplacer une ligne facturable vers un produit de
+  boutique maison est refusé ; montant 0 avec l'interrupteur activé : « Aucune commission » ; tests des défauts
+  réels de `base.py` et du `db_default` (vérifiés en échec sur défaut volontairement cassé, puis restaurés).
+
 ## En cours
-- Rien.
+- Suite complète après corrections.
 
 ## À faire
 - Reporter les textes proposés (pilote) ; activation sur ordre du mainteneur.
@@ -62,6 +67,11 @@ Branche `task/commission-maison-note`. Spec `docs/specs/LOT_A_SPEC.md` (§8 fait
 > Commission : un seul calcul `distrib/services/commission.py`, un seul écrivain `_mark_paid` ; boutique maison
 > = 0 non facturable ; petit minimum sous le seuil. Migration `distrib/0002`. Inventaire avant activation :
 > `lister_commission_lot_a`.
+
+## Points ouverts
+- **`commission_min = 0` (décision d'Alex à venir, formule inchangée)** : un grossiste réglé sans minimum
+  (SPEC_03 §15.7) se voit quand même appliquer `commission_min_small` (100) sous le seuil, donc un minimum
+  plus élevé sur les petites ventes que sur les grandes.
 
 ## Signalements
 - Le plafond de commission atteint bloque aussi l'import et l'allocation des boutiques maison (conservé, §8 point 3).

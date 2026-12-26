@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from datetime import date, timedelta
 from decimal import Decimal
 from io import StringIO
@@ -23,6 +26,7 @@ from distrib.services import ceilings, commission, receipts, statements
 from distrib.services import settlement as svc
 from distrib.tests_models import make_distributor
 from distrib.tests_money import MoneyBase, aware
+from products.models import Product
 
 S = DistribSettlement.Status
 DAY = date(2026, 12, 26)
@@ -33,6 +37,21 @@ class SwitchTests(SimpleTestCase):
         self.assertFalse(settings.DISTRIB_COMMISSION_V2_ENABLED)
         self.assertFalse(settings.DISTRIB_CLIENT_NOTE_ENABLED)
 
+    def test_real_defaults_in_base_settings(self):
+        """`test.py` force les deux a False : on importe `base.py` seul, sans variable ni `.env`."""
+        names = ("DISTRIB_COMMISSION_V2_ENABLED", "DISTRIB_CLIENT_NOTE_ENABLED")
+        env = {key: value for key, value in os.environ.items() if key not in names}
+        env["ENVIRONMENT"] = "dev"
+        code = (
+            "import dotenv; dotenv.load_dotenv = lambda *a, **k: False\n"
+            "import config.settings.base as base\n"
+            f"print(*[getattr(base, name) for name in {names!r}])"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True, check=True
+        )
+        self.assertEqual(result.stdout.split(), ["False", "False"])
+
 
 class SmallSaleFieldsTests(TestCase):
     def test_new_distributor_has_small_threshold_defaults(self):
@@ -40,6 +59,23 @@ class SmallSaleFieldsTests(TestCase):
         d.refresh_from_db()
         self.assertEqual((d.commission_small_threshold, d.commission_min_small), (Decimal("3000"), Decimal("100")))
         self.assertIsNone(d.pilot_until)
+
+    def test_database_fills_the_two_columns_when_they_are_omitted(self):
+        """Retour a l'image precedente : son INSERT ignore les deux colonnes (`db_default`)."""
+        source = make_distributor()
+        user = User.objects.create_user(phone="+22371000009", password="x", display_name="Ancien")
+        skipped = {"id", "user_id", "commission_small_threshold", "commission_min_small"}
+        quote = connection.ops.quote_name
+        table = quote(Distributor._meta.db_table)
+        columns = ", ".join(quote(f.column) for f in Distributor._meta.concrete_fields if f.column not in skipped)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {table} ({quote('user_id')}, {columns}) "
+                f"SELECT %s, {columns} FROM {table} WHERE {quote('id')} = %s",
+                [user.pk, source.pk],
+            )
+        d = Distributor.objects.get(user=user)
+        self.assertEqual((d.commission_small_threshold, d.commission_min_small), (Decimal("3000"), Decimal("100")))
 
 
 class HouseShopMixin:
@@ -310,6 +346,19 @@ class AdminTests(HouseShopMixin, MoneyBase):
         data = {key: "" if value is None else value for key, value in model_to_dict(line).items()}
         form = DistribSettlementAdminForm(data={**data, "commission_billable": True}, instance=line)
         self.assertFalse(form.is_valid())
+        self.assertIn("commission_amount", form.errors)
+
+    def test_admin_refuses_moving_a_billable_line_to_a_house_product(self):
+        line = self.confirmed(timezone.now())  # 288 facturable, boutique ordinaire
+        _, imported, _ = self.second_reseller()
+        owner = imported.product.owner
+        owner.is_house_shop = True
+        owner.save(update_fields=["is_house_shop"])
+        data = {key: "" if value is None else value for key, value in model_to_dict(line).items()}
+        data["imported_product"] = imported.pk
+        form = DistribSettlementAdminForm(data=data, instance=line)
+        self.assertFalse(form.is_valid())
+        self.assertIn("commission_amount", form.errors)
 
     def test_admin_allows_editing_legacy_house_line(self):
         with override_settings(DISTRIB_COMMISSION_V2_ENABLED=False):
@@ -379,3 +428,73 @@ class InventoryTests(HouseShopMixin, MoneyBase):
         self.assertIn(self.seller.seller_code, text)
         for secret in ("+223", "Cliente", "76000001"):
             self.assertNotIn(secret, text)
+
+
+class OrphanProductMixin:
+    """`Product.owner` est nullable et effacable dans l'admin."""
+
+    def orphan(self):
+        Product.objects.filter(pk=self.imported.product_id).update(owner=None)
+
+
+@override_settings(DISTRIB_ENABLED=True)
+class OrphanProductTests(OrphanProductMixin, MoneyBase):
+    def check(self):
+        line = self.confirmed(timezone.now())
+        open_order = self.place()
+        self.orphan()
+        self.client.force_login(self.d.user)
+        for url in (PAGE, FRAGMENT):
+            response = self.client.get(url)
+            self.assertContains(response, "commission 288 FCFA")
+        svc.distributor_confirm(self.line(open_order), self.d.user)
+        self.assertEqual(self.line(open_order).commission_amount, Decimal("288"))
+        rows = inventory.concerned_settled_lines()
+        out = StringIO()
+        call_command("lister_commission_lot_a", stdout=out)
+        admin_user = User.objects.create_user(
+            phone="+22379000005", password="x", display_name="Admin", is_staff=True, is_superuser=True
+        )
+        self.client.force_login(admin_user)
+        self.assertEqual(self.client.get("/admin/distrib/distribsettlement/").status_code, 200)
+        self.assertNotIn(line.pk, [row["line"] for row in rows])
+
+    def test_switch_off(self):
+        self.check()
+
+    @override_settings(DISTRIB_COMMISSION_V2_ENABLED=True)
+    def test_switch_on(self):
+        self.check()
+
+    def test_inventory_lists_an_orphan_small_sale(self):
+        line = self.confirmed(timezone.now(), promo=Decimal("1000"))
+        self.orphan()
+        out = StringIO()
+        call_command("lister_commission_lot_a", stdout=out)
+        self.assertIn(f"ligne {line.pk} · ", out.getvalue())
+        self.assertIn("boutique inconnue", out.getvalue())
+
+
+@override_settings(DISTRIB_ENABLED=True)
+class ZeroCommissionCardTests(MoneyBase):
+    def setUp(self):
+        super().setUp()
+        self.d.commission_rate = 0
+        self.d.commission_min = 0
+        self.d.commission_min_small = 0
+        self.d.save()
+        line = self.confirmed(timezone.now())
+        self.assertEqual((line.commission_amount, line.commission_billable), (Decimal("0"), True))
+        self.client.force_login(self.d.user)
+
+    @override_settings(DISTRIB_COMMISSION_V2_ENABLED=True)
+    def test_zero_amount_says_no_commission(self):
+        for url in (PAGE, FRAGMENT):
+            response = self.client.get(url)
+            self.assertContains(response, "Aucune commission")
+            self.assertNotContains(response, "commission 0 FCFA")
+
+    def test_switch_off_display_unchanged(self):
+        response = self.client.get(PAGE)
+        self.assertContains(response, "commission 0 FCFA")
+        self.assertNotContains(response, "Aucune commission")

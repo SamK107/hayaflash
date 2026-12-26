@@ -28,7 +28,8 @@ def is_house_line(line: DistribSettlement) -> bool:
     """La boutique qui vend l'article est une boutique maison HayaFlash (drapeau du moment).
 
     On lit le proprietaire du produit importe, jamais `invite.seller` (vide apres reinvitation)."""
-    return line.imported_product.product.owner.is_house_shop
+    owner = line.imported_product.product.owner  # nullable (produit orphelin)
+    return owner is not None and owner.is_house_shop
 
 
 def scale_amount(distributor: Distributor, sale: Decimal, *, small_rule: bool) -> Decimal:

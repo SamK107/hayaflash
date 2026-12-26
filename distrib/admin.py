@@ -147,8 +147,12 @@ class DistribSettlementAdminForm(forms.ModelForm):
             return cleaned
         # `self.instance` porte encore les valeurs enregistrees pendant `clean()`.
         new_amount = self.instance.pk is None or amount != self.instance.commission_amount
-        newly_billable = cleaned.get("commission_billable") and not self.instance.commission_billable
-        if (new_amount or newly_billable) and is_house_line(models.DistribSettlement(imported_product=imported)):
+        billable = cleaned.get("commission_billable")
+        newly_billable = billable and not self.instance.commission_billable
+        moved_billable = billable and imported.pk != self.instance.imported_product_id
+        if (new_amount or newly_billable or moved_billable) and is_house_line(
+            models.DistribSettlement(imported_product=imported)
+        ):
             self.add_error("commission_amount", "Boutique maison : aucune commission.")
         return cleaned
 
