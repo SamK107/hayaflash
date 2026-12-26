@@ -253,3 +253,48 @@ Autres textes :
 - « Supprimer » (bouton qui retire l'enregistrement audio).
 - Admin : « Plage d'ouverture du marché », « Plages d'ouverture du marché », « Ouverture », « Fermeture »,
   « 00:00 = minuit, à la fin de la journée. », « Active », « La fermeture doit être après l'ouverture (00:00 = minuit). ».
+
+## 7. Ajustements d'Alex (26/12, arrêt 2) — font foi sur les § 3 à 6
+
+Objectif : une vendeuse peu ou pas lettrée publie sans rien lire de long ni rien écrire. Tout ce qui suit
+reste sous `HAYAFLASH_ASSISTED_SALE` (coupé) : rien ne change tant que l'interrupteur est coupé.
+**Rien n'est codé avant la réponse aux conflits du § 7.7.**
+
+### 7.1 Titre
+- Un seul titre affiché, pré-choisi ; les 2 autres restent cachés tant qu'on n'a pas touché « Autres idées ».
+- Jamais « demain » dans un titre : le jour (« La mode de dimanche soir »).
+- Soir = 17 h à 4 h 59. De 0 h à 4 h 59, la vente appartient au soir de la veille (jour du titre et « ce soir »).
+  Matin = 5 h à 11 h 59 ; journée = 12 h à 16 h 59. Les limites journalières de ventes ne changent pas.
+
+### 7.2 Description (déjà en place, à verrouiller par des tests)
+Automatique ; recalculée à chaque ajout, retrait ou changement de prix ; produits actifs seulement ; un texte
+écrit par la vendeuse n'est jamais écrasé ; champ dans « Plus d'options ».
+
+### 7.3 Refaire ma dernière vente
+- Bouton principal en haut, avec les photos des produits.
+- Titre toujours recréé pour la nouvelle date ; description automatique recréée.
+- Produits épuisés (stock disponible 0) signalés avant de publier, sans bloquer.
+
+### 7.4 Quand ?
+- Boutons « Ce soir 20 h », « Demain 9 h », « Demain 20 h », « Autre heure » ; jamais une heure passée
+  (« Ce soir 20 h » masqué à partir de 20 h). Aucun n'est choisi d'avance.
+
+### 7.5 Écran
+Grands boutons avec icônes, le moins de texte possible. « Description (pas obligatoire) ».
+« Publier ma vente ». « Cette heure est passée. Choisis une autre heure. » (aussi pour « Autre heure »).
+
+### 7.6 Sécurité
+Tant qu'aucun produit n'est ajouté : « Ajouter mes produits » en grand, et ni lien de partage ni QR code.
+
+### 7.7 Conflits avec l'existant (propositions, à valider)
+1. **Heures des boutons** : le § 6.2 les tirait des plages de l'admin (9 h, 17 h). Proposition : ajouter à
+   chaque plage une « heure proposée » réglable (9 h et 20 h au départ) ; le bouton est masqué si elle est
+   passée ou hors plage. Une migration additive.
+2. **Refaire** : la tâche T9 gardait un titre saisi à la main ; il sera désormais remplacé. Une description
+   écrite à la main reste recopiée.
+3. **Ouvrir une vente vide** : « Ouvrir la vente » reste proposé sans produit. Proposition : le masquer tant
+   qu'il n'y a pas de produit.
+4. **Plages** : au réglage de départ (17 h – 00 h), la règle 0 h – 4 h 59 ne sert que plages coupées ou élargies.
+5. **Bouton « Maintenant » à la création** (non ajouté) : la création refuse un début passé et la vente serait
+   en direct sans produit. Proposition : garder le bouton existant après l'ajout des produits, renommé
+   « Commencer maintenant » ; mêmes règles (quota, 3 par jour, chevauchement, plages).
