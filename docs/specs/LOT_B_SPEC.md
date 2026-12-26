@@ -316,6 +316,6 @@ fermées pour les livraisons. À terme, le marché pourra être libre 24 h/24.
 - Une ligne par plage, modifiable directement dans la liste ; autant de lignes que voulu.
 - « Heure proposée » alimente les boutons « Quand ? » (les 3 prochaines, puis « Autre heure »).
 - Une plage ne passe pas minuit : de 22 h à 2 h = deux lignes.
-- Une case « Marché libre 24 h/24 » et une case « Plages obligatoires » dans l'admin ; la variable
-  `HAYAFLASH_MARKET_WINDOWS_ENABLED` reste le coupe-circuit technique.
+- Une case « Marché libre 24 h/24 » dans l'admin : cochée, aucune plage n'est imposée. La variable
+  `HAYAFLASH_MARKET_WINDOWS_ENABLED` reste le coupe-circuit technique, réglé une fois au déploiement.
 - Changer la grille ne modifie jamais une vente déjà programmée.
