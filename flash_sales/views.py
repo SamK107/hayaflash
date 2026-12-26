@@ -24,6 +24,7 @@ from .services.notify_interests import (
 from .services.assisted import last_sale
 from .services.description import assisted_sale_enabled, resolve_edited_description
 from .services.phrases import moment_for, proposal_index
+from .services.sale_products import is_empty_sale, listable_sales_q
 from .services.ordering import (
     live_now_q,
     seller_done_q,
@@ -305,6 +306,8 @@ def flash_sale_detail_view(request, pk: int):
             "sale": sale,
             "products": products,
             "open_blocked_reason": open_blocked_reason,
+            "empty_sale": is_empty_sale(sale),
+            "assisted": assisted_sale_enabled(),
             "refresh": seller_sale_refresh(sale),
         },
     )
@@ -372,6 +375,9 @@ def flash_sale_open_view(request, pk: int):
         return redirect("flash_sales:detail", pk=pk)
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=pk, owner=seller)
+    if is_empty_sale(sale):
+        messages.error(request, "Ajoute d'abord tes produits.")
+        return redirect("flash_sales:detail", pk=pk)
     try:
         sale.open_sale()
         messages.success(request, "Vente ouverte ! Les commandes sont acceptées.")
@@ -478,7 +484,12 @@ def sale_interests_view(request):
         .order_by("-start_time")
     )
     total_count = SaleInterest.objects.filter(flash_sale__owner=seller).count()
+    listable = set(
+        FlashSale.objects.filter(listable_sales_q(), owner=seller).values_list("pk", flat=True)
+    )
     ctx = {
+        # Vente sans produit : pas de lien vers sa page publique.
+        "unshared_ids": {s.pk for s in sales_with_interests} - listable,
         "sales_with_interests": sales_with_interests,
         "total_count": total_count,
         **build_notify_context(
