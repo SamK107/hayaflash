@@ -23,7 +23,7 @@ from .services.notify_interests import (
 )
 from .services.assisted import last_sale
 from .services.description import assisted_sale_enabled, resolve_edited_description
-from .services.phrases import proposal_index
+from .services.phrases import moment_for, proposal_index
 from .services.ordering import (
     live_now_q,
     seller_done_q,
@@ -185,7 +185,7 @@ def _assisted_create_view(request, seller):
         _assisted_context(
             form,
             source=source,
-            has_last_sale=previous is not None,
+            previous=previous,
             shop_category=seller.category,
         ),
     )
@@ -234,7 +234,15 @@ _OPTION_FIELDS = {
 }
 
 
-def _assisted_context(form, *, source, has_last_sale: bool, shop_category: str) -> dict:
+_SLOT_ICONS = {"matin": "sunrise", "journee": "sun", "soir": "moon"}
+
+
+def _assisted_context(form, *, source, previous, shop_category: str) -> dict:
+    from products.services.crud import products_for_sale
+
+    # « Refaire » montre les photos ; les epuises sont signales sans bloquer.
+    redo_products = products_for_sale(previous) if previous is not None else []
+    sold_out = sum(1 for p in redo_products if p.stock_available <= 0) if source else 0
     selected = form["when"].value() or ""
     title = form["title"].value() or ""
     slots = [value for value, _, _ in form.slots] + ["autre"]
@@ -250,7 +258,12 @@ def _assisted_context(form, *, source, has_last_sale: bool, shop_category: str) 
     return {
         "form": form,
         "source": source,
-        "has_last_sale": has_last_sale,
+        "has_last_sale": previous is not None,
+        "redo_products": redo_products,
+        "sold_out_count": sold_out,
+        "slots": [
+            (value, label, _SLOT_ICONS[moment_for(start)]) for value, label, start in form.slots
+        ],
         "selected_when": selected,
         "ideas": [idea for idea in current if idea != title][:2],
         "options_open": bool(_OPTION_FIELDS & set(form.errors)),

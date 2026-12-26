@@ -36,6 +36,7 @@ function assistedSale() {
       this.choice = listFor(this.category, this.when).indexOf(idea);
       this.title = idea;
       this.typed = false;
+      if (this.$refs.ideas) this.$refs.ideas.open = false;
     }
   };
 }

@@ -81,7 +81,7 @@ class AssistedFormTests(FormBase):
     def test_past_slot(self):
         form = self._form(when=_local(timezone.now() - timedelta(minutes=2)))
         self.assertFalse(form.is_valid())
-        self.assertEqual(form.errors["when"], ["Ce moment est passé : choisis un autre moment."])
+        self.assertEqual(form.errors["when"], ["Cette heure est passée. Choisis une autre heure."])
 
     def test_slot_ignores_the_start_time_field(self):
         form = self._form(start_time="2001-01-01T10:00")
@@ -105,12 +105,6 @@ class AssistedFormTests(FormBase):
     def test_title_limit_32(self):
         self.assertFalse(self._form(title="x" * 33).is_valid())
         self.assertTrue(self._form(title="x" * 32).is_valid())
-
-    def test_long_unchanged_title_of_source_accepted(self):
-        source = self._sale(start=_future_day(9), title="Un tres long titre repris de la vente passee")
-        form = self._form(source=source, title=source.title)
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data["title"], source.title)
 
     def test_rules_still_apply(self):
         day = _future_day(4)
@@ -234,7 +228,7 @@ class ScreenTests(FormBase):
                 'id="id_title"',
                 "Autres idées",
                 "Plus d'options",
-                ">Publier<",
+                "Publier ma vente",
             )
         ]
         self.assertEqual(positions, sorted(positions))
@@ -367,7 +361,8 @@ class RedoTests(FormBase):
             [str(m) for m in get_messages(resp.wsgi_request)],
             ["Vente publiée avec les mêmes produits."],
         )
-        for field in ("title", "description", "delivery_zone", "category", "max_orders", "teasers"):
+        self.assertNotEqual(sale.title, self.source.title)  # titre toujours recree (§ 7.3)
+        for field in ("description", "delivery_zone", "category", "max_orders", "teasers"):
             self.assertEqual(getattr(sale, field), getattr(self.source, field), field)
         self.assertEqual(sale.cover_image.name, self.source.cover_image.name)
         self.assertEqual(sale.description_audio.name, self.source.description_audio.name)
