@@ -1,0 +1,199 @@
+# Lot B : créer une vente flash sans rien rédiger (SPEC)
+
+Branche : `task/vente-assistee`. Page : `/seller/flash-sales/create/`, mobile d'abord.
+Source du besoin : `Claude outputs/PROMPT_MACRO_HayaFlash.md`, « Lot B ». Plan : `LOT_B_PLAN.md`.
+
+## 1. Constats (code lu)
+
+| Sujet | Constat | Référence |
+|---|---|---|
+| Vue | Paywall si quota atteint, puis `FlashSaleForm` + `create_flash_sale`, audio, invite PWA, redirection vers le détail | `flash_sales/views.py:85-147` |
+| Modification | Même gabarit `create.html`, `update_flash_sale` (ventes `SCHEDULED` seulement) | `flash_sales/views.py:180-212`, `services/crud.py:88-124` |
+| Formulaire | Champs : titre, description, teasers, début, zone, type, couverture, plafond, durée (60 / 120 / 15-120 min) | `flash_sales/forms.py:12-117` |
+| Type par défaut | Déjà repris de la boutique ; vide = hérité | `forms.py:122-126`, `models.py:146-149` |
+| Début passé | Formulaire : tolérance 5 min ; service : refus strict | `forms.py:156-162`, `services/crud.py:52` |
+| Description | 500 caractères au plus | `forms.py:22,164-172` |
+| Service | `create_flash_sale` : boutique suspendue, dates, règles, `full_clean` | `services/crud.py:30-70` |
+| Durée max 2 h | `check_duration` | `services/rules.py:58-66` |
+| 3 ventes par jour | hors `CANCELLED`, jour de Bamako | `rules.py:69-93` |
+| Chevauchement | strict ; vente fermée libère le créneau à `closed_at` | `rules.py:96-138` |
+| Quota mensuel | fail-closed ; FREE 3 / MEDIUM 10 / PRO illimité | `rules.py:41-55`, `subscriptions/services/limits.py:29-87` |
+| Modèle | `title` 255, `description`, `delivery_zone` 200, `category`, `max_orders`, `teasers`, `cover_image`, `description_audio` ; aucun indicateur « description automatique » | `flash_sales/models.py:29-103` |
+| Zones boutique | `SellerProfile.delivery_zones` (500 car.), `category` | `accounts/models.py:125-137` |
+| Duplication | `clone_flash_sale` : J+1, 2 h, « Copie de … », recopie les produits, pas les teasers | `services/crud.py:127-168` |
+| Saisie assistée | `AssistSaleForm` hérite de `FlashSaleForm` : ne pas changer le comportement de la classe mère | `assist/forms.py:15-31` |
+| HayaStudio | simple lien vers `flash_sales:create`, rien à changer | `studio/views.py:432` |
+| Titre actuel | Exemples tournants qui promettent « Promo -50% », « Nouvelle arrivage », marque « Gucci » | `templates/flash_sales/create.html:61-71` |
+| Ajout produits | un par un (`products:create`, retour au détail) ou grille (`products:quick_publish`) | `products/urls.py`, `products/views.py:56-84,190` |
+
+Règle de stockage : `description` est lue à plusieurs endroits (page publique, balise meta,
+lecture vocale, API, détail vendeur). Le texte généré est donc **enregistré** dans ce champ.
+
+## 2. Écarts entre le prompt et le code
+
+1. **Bug existant : les « Aperçus » (teasers) saisis sont perdus.** Le formulaire les valide, mais ni
+   la création ni la modification ne les transmettent (`views.py:125-135,195-206` ; `services/crud.py:30-42,97-106`).
+   Proposition : corriger dans ce lot (tâche 1), car le prompt les range sous « Plus d'options ».
+2. **« Sacs » n'existe pas dans les données.** Types : mode, chaussures, beauté, électronique, alimentation,
+   maison, autre (`core/choices.py`). Impossible d'écrire « Les sacs de ce soir » ou « 8 sacs » sans inventer :
+   les phrases ci-dessous utilisent le type (« La mode ») et « article ».
+3. **Titre figé.** « … de demain soir » deviendrait faux le jour de la vente : pour demain, le nom du jour est écrit.
+4. **« Refaire ma dernière vente »** : la duplication actuelle fixe la date elle-même et renvoie vers la modification.
+   Elle doit accepter la date choisie (paramètres facultatifs, comportement actuel inchangé).
+5. **Au moment de publier une vente neuve, il n'y a aucun produit** : la description est vide (ou la seule
+   phrase de livraison) puis se remplit à l'ajout des produits.
+
+## 3. Comportement attendu
+
+### 3.1 L'écran (création seulement ; la modification garde l'écran actuel)
+- Ordre : « Refaire ma dernière vente » (s'il existe une vente non annulée) ; « Quand ? » en 4 gros boutons,
+  **aucun présélectionné** ; titre pré-choisi avec 2 autres propositions ; « Plus d'options » fermé ; « Publier ».
+- Créneaux (heure de Bamako) : Ce soir = aujourd'hui 19 h ; Demain midi = 12 h ; Demain soir = 19 h ;
+  Autre = champ date et heure. « Ce soir » est désactivé à partir de 18 h 55.
+- Pré-rempli : durée 1 h ; type de la boutique ; zone de la dernière vente, sinon zones de la boutique
+  (tronquées à 200). Un champ vidé par le vendeur reste vide.
+- « Plus d'options » : description (facultative), durée, type, zone, aperçus, couverture (sélecteur de
+  fichier natif, qui propose caméra ou galerie), plafond, audio. Une erreur dans ces champs ouvre le bloc.
+- Règles : `AssistedSaleForm` **hérite** de `FlashSaleForm` ; il traduit « Quand ? » en `start_time`, puis les
+  contrôles existants s'appliquent (3 par jour, chevauchement, 2 h, quota). Les refus s'affichent sous « Quand ? ».
+- Titre : 32 caractères au plus sur cet écran ; vide = première proposition. Un titre repris plus long et non
+  modifié est accepté. Doublons entre boutiques autorisés (le slug reste unique).
+- Après « Publier » : vente neuve → `products:create` ; vente refaite → page de détail (produits déjà là).
+
+### 3.2 Refaire ma dernière vente
+- Source : la vente non annulée la plus récemment créée de la boutique. Même écran, pré-rempli (`?refaire=1`).
+- Reprend : titre, description manuelle, zone, type, plafond, durée, aperçus, couverture, audio, produits liés
+  actifs avec prix promo et ordre. Ne reprend ni date, ni commandes, ni inscrits.
+- Si l'ancien titre était une proposition automatique, la proposition du nouveau créneau le remplace.
+- Si l'ancienne description était automatique, elle est recalculée.
+
+### 3.3 La description suit les produits
+- Migration **additive** `flash_sales.0017` : `FlashSale.description_auto` (booléen, `default=False`,
+  `db_default=False`). Les ventes existantes restent à faux : jamais réécrites.
+- Devient vrai : création par le nouvel écran avec description vide.
+- Devient faux : le vendeur (ou l'admin) modifie le texte. L'écran de modification envoie le texte affiché
+  à l'ouverture (`description_initial`) : un produit ajouté entre-temps ne compte pas comme une modification.
+  Description vidée = retour à l'automatique.
+- Recalcul (après validation de la transaction) : lien produit-vente ajouté, modifié ou retiré ; produit
+  modifié (prix, actif) ou supprimé ; zone modifiée. Pas sur un simple mouvement de stock.
+- Seulement si la vente est `SCHEDULED` ou `LIVE` et non finie : une vente passée n'est jamais réécrite.
+- Comptent les produits actifs liés et actifs, au prix de la vente, même à stock nul.
+- Un échec du recalcul est journalisé et ne fait **jamais** échouer l'action produit ou la commande.
+
+### 3.4 Interrupteur et retour arrière
+- `HAYAFLASH_ASSISTED_SALE` (env), **faux par défaut**. Faux : écran actuel, aucun recalcul, aucune description
+  automatique créée. Les textes déjà générés restent tels quels.
+- Retour arrière : passer à `false` et recréer `web`. Retour du code sans retour de migration possible
+  grâce à `db_default`. La correction des teasers n'est pas sous interrupteur.
+
+## 4. Phrases à relire
+
+### 4.1 Titres (proposition 1 = pré-choisie ; `{jour}` / `{Jour}` = lundi … dimanche)
+
+**Mode**
+- Ce soir : « La mode de ce soir » · « Mode : vente ce soir » · « Ce soir : la mode »
+- Demain midi : « La mode de {jour} midi » · « Mode : vente de {jour} » · « {Jour} midi : la mode »
+- Demain soir : « La mode de {jour} soir » · « Mode : vente de {jour} » · « {Jour} soir : la mode »
+- Autre : « La mode en vente » · « Notre vente mode » · « À vendre : la mode »
+
+**Chaussures**
+- Ce soir : « Les chaussures de ce soir » · « Chaussures : vente ce soir » · « Ce soir : les chaussures »
+- Demain midi : « Les chaussures de {jour} midi » · « Chaussures : vente de {jour} » · « {Jour} midi : les chaussures »
+- Demain soir : « Les chaussures de {jour} soir » · « Chaussures : vente de {jour} » · « {Jour} soir : les chaussures »
+- Autre : « Les chaussures en vente » · « Notre vente chaussures » · « À vendre : les chaussures »
+
+**Beauté**
+- Ce soir : « La beauté de ce soir » · « Beauté : vente ce soir » · « Ce soir : la beauté »
+- Demain midi : « La beauté de {jour} midi » · « Beauté : vente de {jour} » · « {Jour} midi : la beauté »
+- Demain soir : « La beauté de {jour} soir » · « Beauté : vente de {jour} » · « {Jour} soir : la beauté »
+- Autre : « La beauté en vente » · « Notre vente beauté » · « À vendre : la beauté »
+
+**Électronique**
+- Ce soir : « Les appareils de ce soir » · « Appareils : vente ce soir » · « Ce soir : les appareils »
+- Demain midi : « Les appareils de {jour} midi » · « Appareils : vente de {jour} » · « {Jour} midi : les appareils »
+- Demain soir : « Les appareils de {jour} soir » · « Appareils : vente de {jour} » · « {Jour} soir : les appareils »
+- Autre : « Les appareils en vente » · « Notre vente appareils » · « À vendre : les appareils »
+
+**Alimentation**
+- Ce soir : « Les provisions de ce soir » · « Provisions : vente ce soir » · « Ce soir : les provisions »
+- Demain midi : « Les provisions de {jour} midi » · « Provisions : vente de {jour} » · « {Jour} midi : les provisions »
+- Demain soir : « Les provisions de {jour} soir » · « Provisions : vente de {jour} » · « {Jour} soir : les provisions »
+- Autre : « Les provisions en vente » · « Notre vente provisions » · « À vendre : les provisions »
+
+**Maison**
+- Ce soir : « La déco maison de ce soir » · « Déco maison : vente ce soir » · « Ce soir : la déco maison »
+- Demain midi : « La déco maison de {jour} midi » · « Déco maison : vente de {jour} » · « {Jour} midi : la déco maison »
+- Demain soir : « La déco maison de {jour} soir » · « Déco maison : vente de {jour} » · « {Jour} soir : la déco maison »
+- Autre : « La déco maison en vente » · « Notre vente déco maison » · « À vendre : la déco maison »
+
+**Autre ou type vide**
+- Ce soir : « Les articles de ce soir » · « Articles : vente ce soir » · « Ce soir : les articles »
+- Demain midi : « Les articles de {jour} midi » · « Articles : vente de {jour} » · « {Jour} midi : les articles »
+- Demain soir : « Les articles de {jour} soir » · « Articles : vente de {jour} » · « {Jour} soir : les articles »
+- Autre : « Les articles en vente » · « Notre vente articles » · « À vendre : les articles »
+
+Toutes font 32 caractères au plus (vérifié par test).
+
+### 4.2 Description (assemblée dans cet ordre, séparée par une espace)
+
+| Cas | Phrase |
+|---|---|
+| 1 produit | « 1 article à {prix} F. » |
+| Plusieurs, même prix | « {n} articles à {prix} F. » |
+| Plusieurs, prix différents | « {n} articles à partir de {prix} F. » |
+| Prix barré : l'unique produit | « En promo. » |
+| Prix barré : tous | « Tous en promo. » |
+| Prix barré : 1 parmi plusieurs | « 1 article en promo. » |
+| Prix barré : {k} parmi {n} | « {k} articles en promo. » |
+| Zone renseignée | « Livraison à {zone}. » |
+| Aucun produit | la seule phrase de livraison, ou rien |
+
+« Promo » uniquement si un prix barré est réellement affiché (`promo_discount`, donc jamais si
+`HAYAFLASH_PROMO_DISPLAY=false`). Jamais « stock limité » ni « nouveauté ». Prix écrits « 5 000 F ».
+
+### 4.3 Textes de l'écran
+« Refaire ma dernière vente » · « Mêmes produits, mêmes réglages. Choisis seulement quand. » · « Quand ? » ·
+« Ce soir, 19 h » · « Demain midi, 12 h » · « Demain soir, 19 h » · « Autre » · « Titre » ·
+« Autres idées » · « Plus d'options » · « Description (facultative) » ·
+« Laisse vide : elle s'écrit toute seule avec tes produits. » · « Publier » ·
+Messages : « Choisis quand vendre. » · « Ce soir est passé : choisis un autre moment. » ·
+« Vente publiée. Ajoute tes produits. » · « Vente publiée avec les mêmes produits. »
+
+## 5. Questions métier (réponses proposées)
+
+1. Corriger la perte des aperçus (§ 2.1) dans ce lot ? Proposé : oui.
+2. « La mode » / « article » à la place de « sacs » (§ 2.2) convient-il ? Sinon il faut un champ de plus (hors lot).
+3. Heures 12 h et 19 h, et « Ce soir » désactivé à 18 h 55 : d'accord ?
+4. « Habitué » = au moins une vente non annulée : d'accord ?
+5. Après publication : ajout un par un (`products:create`, proposé) ou Publication rapide (qui montre le
+   catalogue grossiste aux revendeuses) ?
+6. « Refaire » reprend aussi le plafond, l'audio et les produits épuisés (stock 0) : d'accord ? Proposé : oui.
+7. Description vidée à la modification = de nouveau automatique : d'accord ?
+8. Interrupteur faux par défaut : d'accord ?
+9. « Livraison à {zone}. » reprend la saisie telle quelle (« Livraison à Tout Bamako. » possible). Proposé : accepter.
+10. « La déco maison » pour le type Maison : d'accord ?
+
+## 6. Réponses validées par Alex (26/12) — font foi sur les § 3 à 5
+
+Questions 1, 2 et 4 à 10 : propositions acceptées. Question 3 **remplacée** : les créneaux 12 h / 19 h et la
+désactivation à 18 h 55 sont abandonnés.
+
+### 6.1 Plages du marché
+- Réglables dans l'admin, sans redéployer. Au départ : **9 h – 12 h** et **17 h – 00 h** (heure de Bamako).
+  « 00 h » comme fin signifie minuit à la fin de la journée.
+- Dans une plage, l'heure de début est libre ; la vente tient **entièrement** dans la plage ; durée 2 h au plus.
+- Règle appliquée à toutes les boutiques (formulaire actuel, vente assistée, saisie par l'équipe, admin),
+  à la création et quand les horaires d'une vente sont modifiés.
+- Les ventes déjà programmées ne changent pas : ni à l'ouverture automatique, ni en modifiant autre chose
+  que leurs horaires.
+- Interrupteur `HAYAFLASH_MARKET_WINDOWS_ENABLED`, **coupé par défaut** (aucune restriction). Retour arrière :
+  le couper.
+- Table vide : les deux plages de départ servent de valeurs (pas de migration de données).
+- Refus : « Le marché est ouvert de 9 h à 12 h et de 17 h à 00 h. La vente doit tenir dans une de ces
+  plages. » (horaires lus dans la configuration).
+
+### 6.2 Boutons « Quand ? »
+- Les prochains débuts de plage (« Aujourd'hui 17 h », « Demain 9 h », « Demain 17 h ») puis « Autre ».
+  Ils suivent les plages de l'admin, interrupteur coupé ou non. Aucun n'est choisi d'avance.
+- Titres selon le moment : début avant 12 h « … de ce matin » / « … de {jour} matin » ; à partir de 17 h
+  « … de ce soir » / « … de {jour} soir » ; sinon « … d'aujourd'hui » / « … de {jour} ».
