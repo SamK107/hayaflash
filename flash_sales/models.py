@@ -93,6 +93,9 @@ class FlashSale(models.Model):
         verbose_name="Teasers page d'attente",
         help_text="Un teaser par ligne. Ex: 8 sacs de luxe · 15 montres · 5 parfums",
     )
+    # Lot B : la description suit les produits tant que le vendeur ne l'ecrit pas.
+    # db_default : un retour arriere du code reste possible sans retour de migration.
+    description_auto = models.BooleanField(default=False, db_default=False, editable=False)
     closed_at = models.DateTimeField(
         null=True,
         blank=True,
