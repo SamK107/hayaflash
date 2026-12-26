@@ -93,3 +93,19 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 > sur le prix ou l'état d'un produit ne déclenche pas le recalcul. `HAYAFLASH_MARKET_WINDOWS_ENABLED` (faux) :
 > les ventes doivent tenir dans une plage (`MarketWindow`, admin ; sans plage active : 9 h – 12 h et 17 h – 00 h),
 > contrôlé à la création et au changement d'horaires, jamais à l'ouverture.
+
+## Corrections après revue indépendante
+
+- I1 : un titre proposé pour un autre moment (créneau expiré) ou un autre type est remplacé par la proposition de
+  même rang, à l'affichage et à la publication ; seul un titre saisi est « typed ». Conséquence : sans
+  JavaScript, le titre générique pré-choisi devient la proposition du créneau choisi (remplace la note T8).
+- I2 : une ouverture en avance déplace les horaires, les plages s'appliquent (interrupteur activé) ; l'ouverture
+  automatique et l'ouverture à l'heure prévue ne sont pas contrôlées. Ferme le point ouvert « ouverture en
+  avance » et remplace la décision T3 bis correspondante.
+- M1 : plages qui se recoupent, la fermeture la plus tardive compte.
+- M2 : changer le type de produits change le titre proposé (écran et serveur) ; remplace la note T8.
+- M3 : écran assisté, durée personnalisée désactivée et ignorée hors « custom ». **Ancien écran
+  (`create.html`) non modifié** : son champ masqué garde `min=15` / `max=120` et peut bloquer l'envoi.
+- M4 : le recalcul verrouille la vente (`select_for_update`) et relit `description_auto` avant d'écrire.
+- M5 et M6 : à noter ici seulement ; leur contenu n'a pas été transmis à l'agent d'implémentation. À compléter
+  par le pilote.

@@ -4,29 +4,36 @@
 function assistedSale() {
   var el = document.getElementById('hf-assist-data');
   var data = el ? JSON.parse(el.textContent) : {};
-  var proposals = data.proposals || { autre: [] };
-  function listFor(when) { return proposals[when] || proposals.autre; }
+  var byCategory = data.byCategory || {};
+  // Titres d'un type de produits (vide = celui de la boutique) pour un choix « Quand ? ».
+  function listFor(category, when) {
+    var slots = byCategory[category || data.shopCategory] || byCategory.autre || { autre: [] };
+    return slots[when] || slots.autre;
+  }
 
   return {
     when: data.when || '',
     title: data.title || '',
     typed: !!data.typed,
-    choice: Math.max(listFor(data.when).indexOf(data.title), 0),
+    category: data.category || '',
+    choice: Math.max(listFor(data.category, data.when).indexOf(data.title), 0),
     durationPreset: data.durationPreset || '60',
     init() {
       var self = this;
-      // Changer de créneau ne remplace le titre que s'il n'a pas été saisi.
-      this.$watch('when', function (when) {
-        if (!self.typed) self.title = listFor(when)[self.choice];
-      });
+      // Changer de créneau ou de type ne remplace le titre que s'il n'a pas été saisi.
+      function refresh() {
+        if (!self.typed) self.title = listFor(self.category, self.when)[self.choice];
+      }
+      this.$watch('when', refresh);
+      this.$watch('category', refresh);
     },
     get others() {
       var title = this.title;
-      return listFor(this.when).filter(function (t) { return t !== title; }).slice(0, 2);
+      return listFor(this.category, this.when).filter(function (t) { return t !== title; }).slice(0, 2);
     },
     pick(index) {
       var idea = this.others[index];
-      this.choice = listFor(this.when).indexOf(idea);
+      this.choice = listFor(this.category, this.when).indexOf(idea);
       this.title = idea;
       this.typed = false;
     }

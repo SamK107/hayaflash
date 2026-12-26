@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from accounts.access import seller_required
 from analytics.services.sale_source import with_sale_source
+from core.choices import SaleCategory
 from core.context_processors import request_pwa_install_invite
 
 from .forms import FlashSaleForm
@@ -22,6 +23,7 @@ from .services.notify_interests import (
 )
 from .services.assisted import last_sale
 from .services.description import assisted_sale_enabled, resolve_edited_description
+from .services.phrases import proposal_index
 from .services.ordering import (
     live_now_q,
     seller_done_q,
@@ -180,7 +182,12 @@ def _assisted_create_view(request, seller):
     return render(
         request,
         "flash_sales/create_assisted.html",
-        _assisted_context(form, source=source, has_last_sale=previous is not None),
+        _assisted_context(
+            form,
+            source=source,
+            has_last_sale=previous is not None,
+            shop_category=seller.category,
+        ),
     )
 
 
@@ -227,12 +234,18 @@ _OPTION_FIELDS = {
 }
 
 
-def _assisted_context(form, *, source, has_last_sale: bool) -> dict:
+def _assisted_context(form, *, source, has_last_sale: bool, shop_category: str) -> dict:
     selected = form["when"].value() or ""
     title = form["title"].value() or ""
-    proposals = {value: form.proposals_for(value) for value, _, _ in form.slots}
-    proposals["autre"] = form.proposals_for("autre")
-    current = proposals.get(selected) or proposals["autre"]
+    slots = [value for value, _, _ in form.slots] + ["autre"]
+    by_category = {
+        category: {value: form.proposals_for(value, category=category) for value in slots}
+        for category in SaleCategory.values
+    }
+    # Titre propose perime (creneau passe, autre type) : remis a jour a l'affichage.
+    when = selected if selected in slots else "autre"
+    title = form.current_title(title, when)
+    current = form.proposals_for(when)
     duration = form["duration_preset"].value() or "60"
     return {
         "form": form,
@@ -245,9 +258,11 @@ def _assisted_context(form, *, source, has_last_sale: bool) -> dict:
         "assist_data": {
             "when": selected,
             "title": title,
-            "typed": not any(title in titles for titles in proposals.values()),
+            "typed": bool(title) and proposal_index(title) is None,
             "durationPreset": str(duration),
-            "proposals": proposals,
+            "category": form["category"].value() or "",
+            "shopCategory": shop_category,
+            "byCategory": by_category,
         },
     }
 

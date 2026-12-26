@@ -426,3 +426,95 @@ class RedoTests(FormBase):
         self.assertEqual(self.client.get(self.url).context["source"], self.source)
         with self.assertRaises(PermissionDenied):
             clone_flash_sale(sale=foreign, seller=self.seller)
+
+
+@ON
+class StaleTitleTests(FormBase):
+    url = property(lambda self: reverse("flash_sales:create"))
+
+    def _stale(self, category="mode", index=0):
+        """Titre propose pour un autre moment que le creneau choisi."""
+        day = timezone.localtime(self.start).date() + timedelta(days=3)
+        title = title_proposals(category, "matin", day)[index]
+        self.assertNotIn(title, AssistedSaleForm(seller=self.seller).proposals_for(self.value))
+        return title
+
+    def _current(self, category="mode"):
+        return AssistedSaleForm(seller=self.seller).proposals_for(self.value, category=category)
+
+    def test_stale_title_after_refusal_is_not_typed(self):
+        past = _local(timezone.now() - timedelta(minutes=2))
+        resp = self.client.post(self.url, self._data(when=past, title=self._stale(index=1)))
+        data = resp.context["assist_data"]
+        self.assertFalse(data["typed"])
+        self.assertEqual(data["title"], "Notre vente mode")
+        self.assertContains(resp, 'value="Notre vente mode"')
+
+    def test_typed_title_after_refusal_is_kept(self):
+        past = _local(timezone.now() - timedelta(minutes=2))
+        resp = self.client.post(self.url, self._data(when=past, title="Mes robes"))
+        data = resp.context["assist_data"]
+        self.assertTrue(data["typed"])
+        self.assertEqual(data["title"], "Mes robes")
+        self.assertContains(resp, 'value="Mes robes"')
+
+    def test_stale_title_replaced_at_publication(self):
+        self.client.post(self.url, self._data(title=self._stale(index=1)))
+        self.assertEqual(FlashSale.objects.get().title, self._current()[1])
+
+    def test_title_follows_the_category(self):
+        self.client.post(self.url, self._data(title=self._current()[0], category="beaute"))
+        self.assertEqual(FlashSale.objects.get().title, self._current("beaute")[0])
+
+    def test_screen_carries_titles_of_every_category(self):
+        resp = self.client.get(self.url)
+        data = resp.context["assist_data"]
+        self.assertEqual(data["byCategory"]["beaute"][self.value], self._current("beaute"))
+        self.assertEqual(data["category"], "mode")
+        self.assertContains(resp, '@change="category = $event.target.value"')
+
+
+@ON
+class CustomDurationTests(FormBase):
+    def test_hidden_custom_duration_is_ignored(self):
+        form = self._form(duration_preset="60", custom_duration_minutes="5")
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_custom_duration_still_validated(self):
+        form = self._form(duration_preset="custom", custom_duration_minutes="5")
+        self.assertFalse(form.is_valid())
+        self.assertIn("custom_duration_minutes", form.errors)
+
+    def test_hidden_field_is_disabled_on_screen(self):
+        resp = self.client.get(reverse("flash_sales:create"))
+        self.assertRegex(
+            resp.content.decode(),
+            r'<input[^>]*name="custom_duration_minutes"[^>]*x-bind:disabled="durationPreset !== &#x27;custom&#x27;"',
+        )
+
+
+@ON
+class RedoForeignIdTests(FormBase):
+    def test_posted_foreign_identifier_is_ignored(self):
+        own = self._sale(start=_future_day(9), title="Ma vente")
+        other = SellerProfile.objects.create(
+            user=get_user_model().objects.create_user(phone="+22370000098", password="x", display_name="A")
+        )
+        foreign = FlashSale.objects.create(
+            owner=other,
+            title="Pas a moi",
+            start_time=_future_day(2),
+            end_time=_future_day(2) + timedelta(hours=1),
+        )
+        attach_product_to_sale(
+            flash_sale=foreign, product=create_product(owner=other, name="X", price=1000, stock=1)
+        )
+        url = reverse("flash_sales:create") + f"?refaire={foreign.pk}"
+        pk = str(foreign.pk)
+        resp = self.client.post(url, self._data(title=own.title, source=pk, sale=pk, source_sale=pk))
+        self.assertEqual(resp.status_code, 302)
+        copy = FlashSale.objects.filter(owner=self.seller).latest("pk")
+        self.assertNotEqual(copy.pk, own.pk)
+        self.assertEqual(copy.title, "Ma vente")
+        self.assertEqual(copy.flash_sale_products.count(), 0)
+        self.assertEqual(FlashSale.objects.filter(owner=other).count(), 1)

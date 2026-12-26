@@ -4,7 +4,8 @@
 - 3 ventes par jour maximum (tout statut sauf CANCELLED) ;
 - duree maximale de 2 h ;
 - plages d'ouverture du marche (interrupteur, services/market_windows.py) :
-  a la creation et quand les horaires changent, jamais a l'ouverture ;
+  a la creation et quand les horaires changent (dont une ouverture en
+  avance, controlee dans FlashSale.open_sale), jamais a l'heure prevue ;
 - pas de chevauchement de creneaux entre deux ventes du meme vendeur (F-90).
 
 Appele par TOUS les chemins : create_flash_sale, update_flash_sale,

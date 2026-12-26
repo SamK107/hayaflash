@@ -23,7 +23,12 @@ from .services.assisted import (
     upcoming_slots,
 )
 from .services.market_windows import check_market_window
-from .services.phrases import is_proposed_title, moment_for, title_proposals
+from .services.phrases import (
+    is_proposed_title,
+    moment_for,
+    proposal_index,
+    title_proposals,
+)
 from .services.rules import SaleRuleError
 
 OTHER_SLOT = "autre"
@@ -64,7 +69,13 @@ class AssistedSaleForm(FlashSaleForm):
                 data["start_time"] = ""  # le bouton choisi fait foi
             if not data.get("duration_preset"):
                 data["duration_preset"] = DEFAULT_PRESET
+            if data["duration_preset"] != "custom":
+                data["custom_duration_minutes"] = ""  # champ masque : ignore
             self.data = data
+        # Masque et invalide, le champ bloquerait l'envoi : desactive hors « custom ».
+        self.fields["custom_duration_minutes"].widget.attrs["x-bind:disabled"] = (
+            "durationPreset !== 'custom'"
+        )
 
     def _prefill(self, sale) -> None:
         """« Refaire ma derniere vente » : tout sauf la date."""
@@ -90,22 +101,34 @@ class AssistedSaleForm(FlashSaleForm):
 
     # -- titres -------------------------------------------------------------
 
-    def _category(self) -> str:
+    def chosen_category(self) -> str:
         if self.is_bound:
             chosen = self.data.get("category")
         else:
             chosen = self.initial.get("category")
         return chosen or self._seller.category
 
-    def proposals_for(self, when: str, start: datetime | None = None) -> list[str]:
+    def proposals_for(
+        self, when: str, start: datetime | None = None, *, category: str | None = None
+    ) -> list[str]:
         """Les trois titres d'un choix « Quand ? »."""
+        category = self.chosen_category() if category is None else category
         start = start or (None if when == OTHER_SLOT else _parse_slot(when))
         if when == OTHER_SLOT or start is None:
-            return title_proposals(self._category(), "autre", timezone.localdate(self.now))
+            return title_proposals(category, "autre", timezone.localdate(self.now))
         day = timezone.localtime(start).date()
         return title_proposals(
-            self._category(), moment_for(start), day, today=day == timezone.localdate(self.now)
+            category, moment_for(start), day, today=day == timezone.localdate(self.now)
         )
+
+    def current_title(self, title: str, when: str, start: datetime | None = None) -> str:
+        """Un titre propose pour un autre moment ou un autre type est remplace
+        par la proposition de meme rang ; un titre saisi ne change pas."""
+        proposals = self.proposals_for(when, start)
+        if title in proposals:
+            return title
+        index = proposal_index(title)
+        return title if index is None else proposals[index]
 
     # -- validation ---------------------------------------------------------
 
@@ -151,15 +174,12 @@ class AssistedSaleForm(FlashSaleForm):
         title = (self.cleaned_data.get("title") or "").strip()
         when = self.cleaned_data.get("when") or self.data.get("when", "")
         proposals = self.proposals_for(when, start)
-        source = self.source_sale
-        unchanged = source is not None and title == source.title
-        replaced = (
-            unchanged
-            and title not in proposals
-            and is_proposed_title(title, source.effective_category)
-        )
-        if not title or replaced:
+        unchanged = self.source_sale is not None and title == self.source_sale.title
+        current = self.current_title(title, when, start)
+        if not title:
             title = proposals[0]
+        elif current != title:
+            title = current
         elif not unchanged:
             try:
                 MaxLengthValidator(TITLE_MAX_LENGTH)(title)

@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 from datetime import time, timedelta
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from flash_sales.models import FlashSale, FlashSaleStatus, MarketWindow
+from flash_sales.models import FlashSale, FlashSaleStatus, MarketWindow, SaleOpeningRefused
 from flash_sales.services.crud import clone_flash_sale, create_flash_sale, update_flash_sale
 from flash_sales.services.market_windows import (
     active_windows,
     check_market_window,
     fits_market,
     next_window_starts,
+    window_end,
 )
 from flash_sales.services.rules import SaleRuleError
 from flash_sales.tests_admin_rules import AdminBase
@@ -215,3 +217,61 @@ class MarketMessageTests(SimpleTestCase):
         self.assertEqual(hour_label(time(9)), "9 h")
         self.assertEqual(hour_label(time(0)), "00 h")
         self.assertEqual(hour_label(time(9, 30)), "9 h 30")
+
+
+class OverlappingWindowTests(TestCase):
+    def test_latest_closing_wins(self):
+        MarketWindow.objects.create(start_time=time(9), end_time=time(12))
+        MarketWindow.objects.create(start_time=time(11), end_time=time(14))
+        start = at(_future_day(5), 11, 30)
+        self.assertEqual(window_end(start), at(_future_day(5), 14))
+        self.assertTrue(fits_market(start, start + timedelta(minutes=90)))
+
+
+class ManualOpeningTests(RulesBase):
+    def setUp(self):
+        super().setUp()
+        _set_plan(self.seller, Plan.PRO)
+        self.day = _future_day(2)
+
+    def _now(self, hour, minute=0):
+        return patch("django.utils.timezone.now", return_value=at(self.day, hour, minute))
+
+    @ON
+    def test_early_opening_outside_window_refused(self):
+        sale = self._sale(start=at(self.day, 17))
+        with self._now(14), self.assertRaises(SaleOpeningRefused) as cm:
+            sale.open_sale()
+        self.assertEqual(str(cm.exception), MESSAGE)
+        sale.refresh_from_db()
+        self.assertEqual((sale.status, sale.start_time), (FlashSaleStatus.SCHEDULED, at(self.day, 17)))
+
+    @ON
+    def test_early_opening_inside_window_moves_the_sale(self):
+        sale = self._sale(start=at(self.day, 17))
+        with self._now(10):
+            sale.open_sale()
+        self.assertEqual((sale.status, sale.start_time), (FlashSaleStatus.LIVE, at(self.day, 10)))
+
+    @ON
+    def test_opening_at_the_planned_time_is_not_checked(self):
+        sale = self._sale(start=at(self.day, 14))
+        with self._now(14, 1):
+            sale.open_sale()
+        self.assertEqual((sale.status, sale.start_time), (FlashSaleStatus.LIVE, at(self.day, 14)))
+
+    def test_early_opening_free_when_switch_off(self):
+        sale = self._sale(start=at(self.day, 17))
+        with self._now(14):
+            sale.open_sale()
+        self.assertEqual(sale.status, FlashSaleStatus.LIVE)
+
+    @ON
+    def test_refusal_is_shown_on_the_sale_page(self):
+        sale = self._sale(start=at(self.day, 17))
+        with self._now(14):
+            resp = self.client.post(reverse("flash_sales:open", args=[sale.pk]), follow=True)
+        self.assertRedirects(resp, reverse("flash_sales:detail", args=[sale.pk]))
+        self.assertContains(resp, "Le marché est ouvert de 9 h à 12 h")
+        sale.refresh_from_db()
+        self.assertEqual(sale.status, FlashSaleStatus.SCHEDULED)

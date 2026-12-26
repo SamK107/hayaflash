@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.db.models.signals import post_save
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -299,3 +300,34 @@ class AdminDescriptionTests(AdminBase):
         self._change(delivery_zone="Kati")
         self.assertTrue(self.sale.description_auto)
         self.assertEqual(self.sale.description, "Livraison à Kati.")
+
+
+@ON
+class RefreshLockTests(DescriptionBase):
+    def test_sale_is_locked_and_cache_signal_kept(self):
+        self._product(5000)
+        saved = []
+
+        def receiver(sender, instance, **kwargs):
+            saved.append(instance.pk)
+
+        post_save.connect(receiver, sender=FlashSale)
+        self.addCleanup(post_save.disconnect, receiver, sender=FlashSale)
+        manager = FlashSale.objects
+        with patch.object(manager, "select_for_update", wraps=manager.select_for_update) as lock:
+            self.assertTrue(refresh_auto_description(self.sale.pk))
+        lock.assert_called_once_with()
+        self.assertEqual(saved, [self.sale.pk])
+
+    def test_text_written_just_before_the_lock_is_kept(self):
+        self._product(5000)
+        manager = FlashSale.objects
+        real = manager.select_for_update
+
+        def manual_edit_then_lock():
+            manager.filter(pk=self.sale.pk).update(description="Mon texte", description_auto=False)
+            return real()
+
+        with patch.object(manager, "select_for_update", side_effect=manual_edit_then_lock):
+            self.assertFalse(refresh_auto_description(self.sale.pk))
+        self.assertEqual(self._text(), "Mon texte")

@@ -86,7 +86,7 @@
           {% for error in form.custom_duration_minutes.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
         </div>
 
-        <div class="hf-sa-field">
+        <div class="hf-sa-field" @change="category = $event.target.value">
           <label class="hf-label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
           {{ form.category }}
           {% for error in form.category.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}

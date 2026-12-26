@@ -41,13 +41,11 @@ def _bounds(day: date, start: time, end: time) -> tuple[datetime, datetime]:
 
 
 def window_end(start: datetime) -> datetime | None:
-    """Fin de la plage qui contient ce debut, ou None hors plage."""
+    """Fin de la plage qui contient ce debut (plages qui se recoupent : la
+    fermeture la plus tardive), ou None hors plage."""
     day = timezone.localtime(start).date()
-    for window_start, end in active_windows():
-        opens, closes = _bounds(day, window_start, end)
-        if opens <= start < closes:
-            return closes
-    return None
+    bounds = (_bounds(day, window_start, end) for window_start, end in active_windows())
+    return max((closes for opens, closes in bounds if opens <= start < closes), default=None)
 
 
 def fits_market(start: datetime, end: datetime) -> bool:

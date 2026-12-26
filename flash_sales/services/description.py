@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from flash_sales.models import FlashSale, FlashSaleStatus
@@ -83,19 +84,26 @@ def refresh_auto_description(sale_id: int) -> bool:
     """Recalcule la description d'une vente automatique. True si le texte a change."""
     if not assisted_sale_enabled():
         return False
-    sale = FlashSale.objects.filter(
-        pk=sale_id,
-        description_auto=True,
-        status__in=REFRESHABLE_STATUSES,
-        end_time__gt=timezone.now(),
-    ).first()
-    if sale is None:
-        return False
-    text = build_description(sale)
-    if text == sale.description:
-        return False
-    sale.description = text
-    sale.save(update_fields=["description", "updated_at"])
+    # Vente verrouillee : un texte ecrit a la main entre-temps (description_auto
+    # redevenu faux) n'est pas ecrase. `save()` garde le signal de vidage du cache.
+    with transaction.atomic():
+        sale = (
+            FlashSale.objects.select_for_update()
+            .filter(
+                pk=sale_id,
+                description_auto=True,
+                status__in=REFRESHABLE_STATUSES,
+                end_time__gt=timezone.now(),
+            )
+            .first()
+        )
+        if sale is None:
+            return False
+        text = build_description(sale)
+        if text == sale.description:
+            return False
+        sale.description = text
+        sale.save(update_fields=["description", "updated_at"])
     return True
 
 

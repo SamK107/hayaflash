@@ -56,12 +56,23 @@ def title_proposals(category: str, moment: str, day: date, *, today: bool = Fals
     return [first, second, f"{_cap(when)} : {the}"]
 
 
+def _every_proposal(category: str):
+    monday = date(2024, 1, 1)
+    for moment in MOMENTS:
+        for offset in range(7):
+            for today in (False, True):
+                yield title_proposals(category, moment, monday + timedelta(days=offset), today=today)
+
+
 def is_proposed_title(title: str, category: str) -> bool:
     """Vrai si le titre est l'une des propositions de ce type, quel que soit le jour."""
-    monday = date(2024, 1, 1)
-    return any(
-        title in title_proposals(category, moment, monday + timedelta(days=offset), today=today)
-        for moment in MOMENTS
-        for offset in range(7)
-        for today in (False, True)
-    )
+    return any(title in titles for titles in _every_proposal(category))
+
+
+def proposal_index(title: str) -> int | None:
+    """Rang du titre parmi les propositions, tous types et tous moments ; None = saisi."""
+    for category in _SUBJECTS:
+        for titles in _every_proposal(category):
+            if title in titles:
+                return titles.index(title)
+    return None

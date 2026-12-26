@@ -211,9 +211,13 @@ class FlashSale(models.Model):
         # sont revérifies au passage a LIVE, pour l'ouverture manuelle comme
         # pour l'auto-open Celery. Refus : la vente garde son statut (rien n'est
         # modifie ni sauvegarde).
+        from flash_sales.services.market_windows import check_market_window
         from flash_sales.services.rules import SaleRuleError, enforce_opening_rules
 
         try:
+            # Ouverture en avance : les horaires changent, les plages s'appliquent.
+            if new_start != self.start_time:
+                check_market_window(new_start, new_end)
             enforce_opening_rules(self, new_start, new_end)
         except SaleRuleError as exc:
             raise SaleOpeningRefused(" ".join(exc.messages)) from exc
