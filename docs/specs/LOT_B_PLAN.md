@@ -175,3 +175,29 @@ Vérif : `pytest --ds=config.settings.test flash_sales/`
 - Une suite complète : `pytest --ds=config.settings.test` (sans `DISTRIB_ENABLED` dans l'environnement).
 - Journal : décisions, phrases livrées (renvoi à la spec), retour arrière (spec § 3.4), texte proposé pour
   `CLAUDE.md`, variable `HAYAFLASH_ASSISTED_SALE` à ajouter par le mainteneur à l'exemple d'environnement.
+
+## T3 bis. Plages du marché (ajout du 26/12, spec § 6 ; remplace les créneaux 12 h / 19 h de T2, T3 et T8)
+
+À faire avant T3. Fichiers : `flash_sales/models.py`, `flash_sales/admin.py`, `flash_sales/services/market_windows.py`
+(nouveau), `flash_sales/services/rules.py`, `flash_sales/services/crud.py`, `config/settings/base.py`,
+migration de schéma `flash_sales` (numéro suivant celui de T4), `flash_sales/tests_market_windows.py` (nouveau).
+
+Signatures : `MarketWindow(start_time, end_time, is_active)` ;
+`active_windows() -> list[tuple[time, time]]` (valeurs de départ si table vide) ;
+`fits_market(start: datetime, end: datetime) -> bool` ;
+`next_window_starts(now: datetime, count: int = 3) -> list[datetime]` ;
+`check_market_window(start_time, end_time) -> None` (lève `SaleRuleError`, inactif si interrupteur coupé).
+`enforce_creation_rules(..., market=True)` : `enforce_opening_rules` passe `market=False` ; la modification et
+l'admin passent `market=False` si début et fin sont inchangés.
+
+Tests :
+- `test_switch_off_accepts_any_time`.
+- `test_defaults_when_table_empty` : 9 h–10 h et 23 h–00 h acceptés ; 12 h 30, 16 h 30, 00 h 30 refusés.
+- `test_sale_must_fit_entirely` : 11 h 30–12 h accepté, 11 h 30–12 h 30 refusé.
+- `test_admin_windows_replace_defaults` ; `test_inactive_window_ignored`.
+- `test_scheduled_sale_outside_windows_still_opens`.
+- `test_edit_title_of_old_sale_accepted_edit_time_refused`.
+- `test_next_window_starts_order_and_skips_past`.
+- `test_rule_applies_to_vendor_form_assist_and_admin`.
+
+Vérif : `pytest --ds=config.settings.test flash_sales/ assist/`

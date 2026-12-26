@@ -32,8 +32,9 @@ Base commune : `origin/integration/spec06-fil` = `9f0d75f` (même contenu que `m
 - Étape 1 : lot A ∥ lot B (deux sous-agents au plus), puis HayaStudio (`4702bd6`, F-229).
   Reporter les réponses d'Alex dans les specs avant de coder.
 
-## Réponses d'Alex à l'arrêt 1
+## Réponses d'Alex à l'arrêt 1 (26/12)
 
-- B3 (26/12) : les créneaux d'ouverture du marché doivent être réglables dans l'admin ; au
-  démarrage « 9 h à 12 h, puis 17 h, 19 h, 21 h à 00 h ». Lecture exacte à confirmer.
-- Autres questions : sans réponse à ce jour.
+- Toutes les réponses proposées acceptées ; reportées dans les quatre specs (section « Réponses validées »).
+- Plages du marché : 9 h–12 h et 17 h–00 h, réglables dans l'admin (spec B § 6, tâche T3 bis).
+- En attente : numéro WhatsApp de l'équipe (avant activation de D1).
+- Nouvelle règle de `CLAUDE.md` : un seul agent lance des tests à la fois ; donner les durées.

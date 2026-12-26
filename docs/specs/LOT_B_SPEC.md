@@ -172,3 +172,28 @@ Messages : « Choisis quand vendre. » · « Ce soir est passé : choisis un aut
 8. Interrupteur faux par défaut : d'accord ?
 9. « Livraison à {zone}. » reprend la saisie telle quelle (« Livraison à Tout Bamako. » possible). Proposé : accepter.
 10. « La déco maison » pour le type Maison : d'accord ?
+
+## 6. Réponses validées par Alex (26/12) — font foi sur les § 3 à 5
+
+Questions 1, 2 et 4 à 10 : propositions acceptées. Question 3 **remplacée** : les créneaux 12 h / 19 h et la
+désactivation à 18 h 55 sont abandonnés.
+
+### 6.1 Plages du marché
+- Réglables dans l'admin, sans redéployer. Au départ : **9 h – 12 h** et **17 h – 00 h** (heure de Bamako).
+  « 00 h » comme fin signifie minuit à la fin de la journée.
+- Dans une plage, l'heure de début est libre ; la vente tient **entièrement** dans la plage ; durée 2 h au plus.
+- Règle appliquée à toutes les boutiques (formulaire actuel, vente assistée, saisie par l'équipe, admin),
+  à la création et quand les horaires d'une vente sont modifiés.
+- Les ventes déjà programmées ne changent pas : ni à l'ouverture automatique, ni en modifiant autre chose
+  que leurs horaires.
+- Interrupteur `HAYAFLASH_MARKET_WINDOWS_ENABLED`, **coupé par défaut** (aucune restriction). Retour arrière :
+  le couper.
+- Table vide : les deux plages de départ servent de valeurs (pas de migration de données).
+- Refus : « Le marché est ouvert de 9 h à 12 h et de 17 h à 00 h. La vente doit tenir dans une de ces
+  plages. » (horaires lus dans la configuration).
+
+### 6.2 Boutons « Quand ? »
+- Les prochains débuts de plage (« Aujourd'hui 17 h », « Demain 9 h », « Demain 17 h ») puis « Autre ».
+  Ils suivent les plages de l'admin, interrupteur coupé ou non. Aucun n'est choisi d'avance.
+- Titres selon le moment : début avant 12 h « … de ce matin » / « … de {jour} matin » ; à partir de 17 h
+  « … de ce soir » / « … de {jour} soir » ; sinon « … d'aujourd'hui » / « … de {jour} ».

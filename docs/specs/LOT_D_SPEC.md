@@ -118,3 +118,9 @@ Selon la question 1 (option retenue dans le plan : bloquer quand l'interrupteur 
 3. **D2** : garder la quantité (départ 1) dans la Publication rapide simple ? Recommandation : oui.
 4. **D2** : nom proposé « Article N » convient-il (plutôt que « Chaussures N ») ?
 5. **D1** : quel numéro WhatsApp de l'équipe mettre dans `HAYAFLASH_TEAM_WHATSAPP` (nécessaire avant activation, pas avant le code) ?
+
+## 8. Réponses validées par Alex (26/12) — font foi sur les § 6 et 7
+
+(1) Sous le prix minimum : bloquer à l'import, mode simple. (2) Le bouton principal d'une commande mène à la
+carte Livraison, circuit inchangé. (3) Quantité conservée (départ 1) en Publication rapide simple. (4) Nom
+proposé « Article N ». (5) Numéro WhatsApp de l'équipe : **pas encore donné** ; nécessaire avant activation.

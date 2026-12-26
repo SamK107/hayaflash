@@ -124,3 +124,10 @@ Aucune reprise de données. Numéros à vérifier au démarrage.
 - **Q4.** Variantes déjà saisies dans l'admin en production : les garder obligatoires, ou les nettoyer avant activation ?
 - **Q5.** Publication rapide : variantes sur les seules lignes nouvelles (proposé), ou aussi sur les produits existants ?
 - **Q6.** L'indisponibilité porte sur une valeur, pas sur un couple (« 42 noir ») : suffisant en V1 ?
+
+## 7. Réponses validées par Alex (26/12) — font foi sur les § 2 à 6
+
+(1) Pantalons 28 à 44 de 2 en 2 ; enfants 2 à 14 ans de 2 en 2 ; couleurs : noir, blanc, rouge, bleu, vert,
+jaune, rose, marron, gris, beige. (2) Changement du grossiste répercuté chez les revendeuses ; elles ne barrent
+pas. (3) Vente en cours : disponibilité modifiable, liste figée. (4) Variantes déjà en production : à vérifier
+avant activation. (5) Publication rapide : nouvelles lignes seulement. (6) Indisponibilité par valeur en V1.

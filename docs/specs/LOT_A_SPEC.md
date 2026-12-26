@@ -116,3 +116,10 @@ Tableau à reporter dans la gouvernance :
 | Boutique maison | Aucune (marge revente − gros) | Aucun |
 | Revendeur d'un grossiste | 6 %, min. 100 F sous 3 000 F sinon 250 F, max. 1 500 F | Plans actuels, 3 ventes gratuites/mois |
 | Vendeur indépendant | Aucune | Plans actuels |
+
+## 8. Réponses validées par Alex (26/12) — font foi sur les § 2 à 6
+
+Les sept réponses proposées sont acceptées : (1) lignes maison déjà facturables : les lister, soldées à la main,
+aucun automatisme ; (2) ligne re-confirmée par l'équipe recalculée au nouveau barème ; (3) plafond de commission
+inchangé, boutiques maison comprises ; (4) note visible des deux grossistes d'une commande mixte ; (5) revendeur
+révoqué : toujours 6 % ; (6) seuil et petit minimum dans l'admin seulement ; (7) deux interrupteurs, coupés.
