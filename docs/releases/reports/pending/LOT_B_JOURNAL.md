@@ -109,3 +109,6 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 - M4 : le recalcul verrouille la vente (`select_for_update`) et relit `description_auto` avant d'écrire.
 - M5 et M6 : à noter ici seulement ; leur contenu n'a pas été transmis à l'agent d'implémentation. À compléter
   par le pilote.
+
+Après corrections (commit `7e90724`) : suite complète 3183 réussis, 10 ignorés, 1021 sous-tests, 903,02 s
+(15 min 03), sans `DISTRIB_ENABLED` ; ruff propre ; aucune migration nouvelle.
