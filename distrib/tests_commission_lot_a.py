@@ -10,7 +10,8 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from accounts.models import User
-from distrib.models import DistribSettlement, DistribStatement
+from distrib.forms import DistributorCreateForm
+from distrib.models import DistribSettlement, DistribStatement, Distributor
 from distrib.services import ceilings, commission, receipts, statements
 from distrib.services import settlement as svc
 from distrib.tests_models import make_distributor
@@ -166,3 +167,46 @@ class CeilingAndStatementTests(HouseShopMixin, MoneyBase):
         statements.close_weekly_statements(now=aware(2026, 10, 26, 10, 0))
         statement = DistribStatement.objects.get(invite=self.invite)
         self.assertEqual((statement.amount, statement.line_count), (Decimal("3600"), 2))
+
+
+class PilotFormMixin:
+    def payload(self, **over):
+        data = {
+            "business_name": "Gros Kati",
+            "display_name": "Moussa Traoré",
+            "calling_code": "223",
+            "phone": "73 00 00 01",
+            "orange_money_number": "",
+            "commission_rate": "6",
+            "pilot_until": "",
+        }
+        data.update(over)
+        return data
+
+    def post(self, **over):
+        staff = User.objects.create_user(phone="+22379000008", password="x", display_name="Equipe", is_staff=True)
+        self.client.force_login(staff)
+        response = self.client.post("/distrib/pilotage/grossistes/nouveau/", self.payload(**over))
+        self.assertEqual(response.status_code, 200)
+        return Distributor.objects.get(business_name="Gros Kati")
+
+
+@override_settings(DISTRIB_ENABLED=True, DISTRIB_COMMISSION_V2_ENABLED=True)
+class PilotPeriodTests(PilotFormMixin, TestCase):
+    def test_pilot_until_empty_by_default(self):
+        field = DistributorCreateForm().fields["pilot_until"]
+        self.assertIsNone(field.initial)
+        self.assertNotIn("essai", field.help_text)
+        self.assertEqual(field.label, "Commission offerte jusqu'au (période déjà promise)")
+        self.assertIsNone(self.post().pilot_until)
+
+    def test_entered_date_is_saved(self):
+        self.assertEqual(str(self.post(pilot_until="2027-01-31").pilot_until), "2027-01-31")
+
+
+@override_settings(DISTRIB_ENABLED=True)
+class PilotPeriodSwitchOffTests(TestCase):
+    def test_pilot_until_keeps_60_days_when_off(self):
+        field = DistributorCreateForm().fields["pilot_until"]
+        self.assertEqual(field.initial, timezone.localdate() + timedelta(days=60))
+        self.assertIn("essai", field.help_text)

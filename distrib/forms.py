@@ -6,6 +6,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django import forms
+from django.conf import settings
 from django.utils import timezone
 
 from core.choices import SaleCategory
@@ -64,7 +65,11 @@ class DistributorCreateForm(PhoneFieldsMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["pilot_until"].widget.input_type = "date"
-        self.fields["pilot_until"].initial = timezone.localdate() + timedelta(days=60)
+        if settings.DISTRIB_COMMISSION_V2_ENABLED:  # lot A : plus d'essai par defaut
+            self.fields["pilot_until"].label = "Commission offerte jusqu'au (période déjà promise)"
+            self.fields["pilot_until"].help_text = "Vide = commission due dès la première vente."
+        else:
+            self.fields["pilot_until"].initial = timezone.localdate() + timedelta(days=60)
 
     def clean(self):
         cleaned = super().clean()

@@ -7,9 +7,10 @@ Branche `task/commission-maison-note`. Spec `docs/specs/LOT_A_SPEC.md` (§8 fait
 - T2 champs `commission_small_threshold` / `commission_min_small`, migration `distrib/0002` additive.
 - T3 barème et boutique maison (`commission.py`, `_mark_paid`).
 - T4 tests : plafonds et relevés inchangés.
+- T5 plus d'essai proposé par défaut (interrupteur activé).
 
 ## En cours
-- T5 fin de l'essai par défaut.
+- T6 écrans.
 
 ## À faire
-- T6 écrans ; T7 admin ; T8 note ; T9 inventaire ; T10 clôture.
+- T7 admin ; T8 note ; T9 inventaire ; T10 clôture.
