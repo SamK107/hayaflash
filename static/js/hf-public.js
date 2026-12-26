@@ -130,7 +130,7 @@ function orderDrawer(saleId) {
     productId: null, productName: '', productPriceNum: 0, productPrice: '0',
     maxQty: 99, stockInitial: 0, orderUrl: '', qty: 1,
     customerName: '', customerPhone: '', address: '', note: '',
-    submittedPhone: '', knownBuyer: false, orderResult: null,
+    submittedPhone: '', knownBuyer: false, orderResult: null, orderNotice: '',
     geoStatus: 'idle', geoMethod: 'manual', latitude: null, longitude: null, geoAccuracy: null,
     isRecording: false, audioUrl: null, audioBase64: null,
     mediaRecorder: null, audioChunks: [],
@@ -139,7 +139,7 @@ function orderDrawer(saleId) {
       this.productPriceNum = price;
       this.productPrice = Number(price).toLocaleString('fr-FR');
       this.maxQty = stock; this.stockInitial = stockInitial || stock; this.orderUrl = orderUrl;
-      this.qty = 1; this.orderError = ''; this.orderSuccess = false;
+      this.qty = 1; this.orderError = ''; this.orderNotice = ''; this.orderSuccess = false;
       // Acheteur deja venu sur cet appareil : nom/tel/adresse pre-remplis
       // (hf-live-pulse.js, localStorage) -> commande en 2 touches.
       const known = window.hfBuyer && window.hfBuyer.load();
@@ -244,26 +244,25 @@ function orderDrawer(saleId) {
       const timer = setTimeout(() => settle(false), 8000);
     },
     async submitOrder() {
-      this.orderError = '';
+      this.orderError = ''; this.orderNotice = '';
       if (!this.customerPhone.trim()) { this.orderError = 'Le numéro de téléphone est obligatoire.'; return; }
       if (!this.address.trim() && !this.audioBase64) {
         this.orderError = "Indiquez votre adresse (par ecrit ou en message vocal).";
         return;
       }
       this.submitting = true;
-      const reqId = 'hf-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      const orderKey = hfOrderKey(saleId, this.productId, this.customerPhone.trim());
       const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
       try {
-        const res = await fetch('/api/v1/orders/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-          body: JSON.stringify({
+        const { res, data } = await hfPostOrder(
+          orderKey, '/api/v1/orders/',
+          { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          {
             flash_sale_id: saleId,
             product_id: this.productId,
             name: this.customerName.trim() || 'Client',
             phone: this.customerPhone.trim(),
             quantity: this.qty,
-            client_request_id: reqId,
             s: new URLSearchParams(window.location.search).get('s') || '',
             delivery: {
               address_text: this.address.trim(),
@@ -274,10 +273,12 @@ function orderDrawer(saleId) {
               geo_accuracy: this.geoAccuracy,
               audio_base64: this.audioBase64
             }
-          })
-        });
-        const data = await res.json();
+          },
+        );
+        if (data === null) throw new Error('reponse illisible');
         if (res.ok) {
+          this.orderNotice = hfOrderNotice(data, this.qty);
+          if (this.orderNotice) this.qty = data.quantity;
           this.submittedPhone = this.customerPhone.trim();
           this.orderResult = data; // lu par distrib/receipt.js (code de confirmation)
           this.orderSuccess = true;

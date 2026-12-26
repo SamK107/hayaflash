@@ -46,6 +46,8 @@ def _order_response_body(*, order: Order, referral: dict, created_new: bool, pri
         "total_amount": str(order.total_amount),
         "referral": referral,
     }
+    if private:
+        body["quantity"] = sum(item.quantity for item in order.items.all())
     if private and hasattr(order, "delivery"):
         body["delivery"] = delivery_public_snapshot(order.delivery)
     elif private and order.pk:
