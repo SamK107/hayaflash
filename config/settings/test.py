@@ -231,6 +231,8 @@ HEALTH_CELERY_REQUIRED = False
 
 # Module Distrib : coupe par defaut, les tests dedies l'activent (override_settings).
 DISTRIB_ENABLED = False
+DISTRIB_COMMISSION_V2_ENABLED = False
+DISTRIB_CLIENT_NOTE_ENABLED = False
 
 # SPEC_06 : coupe par defaut, les tests dedies l'activent (override_settings).
 CLIENT_CONFIRMATION_ENABLED = False
