@@ -126,3 +126,48 @@ Vérifié : 4 boutons sur 2 colonnes, aucun coché, « Plus d'options » fermé,
 « Choisis quand vendre. » ; titre qui suit le créneau puis le type de produits ; durée personnalisée
 désactivée hors « custom » ; publication puis page d'ajout de produit ; aucune erreur en console.
 Non vérifié : « Autre », audio, photo, « Refaire », refus après créneau expiré, vrai téléphone.
+
+## Ajustements d'Alex (§ 7, arrêt 2)
+
+| Point | État |
+|---|---|
+| § 7.1 titre : un seul affiché, soir de 17 h à 4 h 59 | fait |
+| § 7.2 description | déjà en place, verrouillée par deux tests de plus |
+| § 7.3 « Refaire » : bouton principal, photos, épuisés, titre recréé | fait |
+| § 7.4 et 7.8 grille (heure proposée, jours, marché libre) | fait, migration `flash_sales.0019_marketwindow_grid` |
+| § 7.5 icônes et textes | fait (contrôle visuel à faire) |
+| § 7.6 et 7.7 vente sans produit | fait |
+
+### Décisions
+- Grille vide : les deux lignes sont créées à l'ouverture de la liste dans l'admin (pas de migration de données, § 6.1).
+- Boutique /s/ : même règle que le Marché, ventes en cours et à venir ; on perd « M'alerter » depuis /s/ tant que la
+  vente est vide. Même règle pour la « prochaine vente » et les « autres ventes ».
+- Partage masqué aussi sur la page publique /f/ d'une vente vide, sur la page Réservations et le partage HayaStudio.
+- L'ouverture manuelle est refusée côté serveur ; l'ouverture automatique ne change pas.
+- `is_proposed_title` supprimée (plus utilisée), son test remplacé par un test de `proposal_index`.
+- Tests du lot adaptés aux nouvelles règles : libellés des boutons, message d'heure passée, « Publier ma vente »,
+  titre recréé par « Refaire » (test du titre long repris remplacé), jour coché dans l'ajout d'une plage par l'admin.
+
+### Retour arrière
+- `HAYAFLASH_ASSISTED_SALE=false` : écran, partage, ouverture et listes comme avant. La grille et la case « Marché
+  libre » n'agissent que sur les boutons « Quand ? » et, si `HAYAFLASH_MARKET_WINDOWS_ENABLED=true`, sur la règle.
+- Migration 0019 additive (colonnes avec `db_default` ou nulles, une table) : pas de retour de migration.
+- Non couvert par l'interrupteur : la règle « soir jusqu'à 4 h 59 » ne concerne que les titres et boutons assistés.
+
+### Points ouverts
+- Une plage ne passe pas minuit : avec deux lignes 22 h-00 h et 00 h-2 h, une vente à cheval sur minuit est refusée.
+- Non filtrés : plan du site, API publique des ventes, page /f/ elle-même, QR code dessiné sur les affiches HayaStudio
+  (désactivé), rappels SMS (désactivés).
+
+### Contrôle à l'écran (375 px, interrupteur activé)
+1. « Refaire » en rouge en haut, photos, pastille « Épuisé », ligne des épuisés au-dessus de « Publier ma vente ».
+2. Boutons « Quand ? » avec icônes, après 20 h pas de « Ce soir » ; « Autre heure » avec heure passée.
+3. « Autres idées » fermé ; une idée touchée passe dans le titre et referme.
+4. Page d'une vente sans produit : « Ajouter mes produits » en grand, ni lien ni QR, pas de « Commencer maintenant ».
+5. Admin : grille modifiable dans la liste, case « Marché libre 24 h/24 ».
+6. Console : aucune violation CSP ni erreur Alpine ; icônes visibles.
+
+### Texte proposé pour CLAUDE.md (réservé au pilote)
+> Ajouter au paragraphe du lot B : grille `MarketWindow` (heure proposée, jours) et `MarketSettings.free_market` ;
+> toute nouvelle liste publique de ventes applique `flash_sales.services.sale_products.listable_sales_q()` et tout
+> nouveau bouton de partage `is_empty_sale()`.

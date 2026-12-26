@@ -171,3 +171,27 @@ class RedoAdjustmentTests(FormBase):
         form = self._form(source=self.source, title="Un tres long titre repris de la vente passee")
         self.assertFalse(form.is_valid())
         self.assertIn("title", form.errors)
+
+
+@ON
+class DescriptionLockTests(FormBase):
+    """§ 7.2 : un texte ecrit par la vendeuse n'est jamais ecrase ; champ range."""
+
+    def test_manual_text_survives_products_added_repriced_and_removed(self):
+        sale = self._sale(start=_future_day(5).replace(hour=10), description="Mes robes")
+        with self.captureOnCommitCallbacks(execute=True):
+            product = create_product(owner=self.seller, name="Robe", price=5000, stock=2)
+            link = attach_product_to_sale(flash_sale=sale, product=product)
+        with self.captureOnCommitCallbacks(execute=True):
+            link.promo_price = 3000
+            link.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            link.delete()
+        sale.refresh_from_db()
+        self.assertEqual(sale.description, "Mes robes")
+
+    def test_description_field_is_inside_more_options(self):
+        html = self.client.get(reverse("flash_sales:create")).content.decode()
+        options = re.search(r'<details class="hf-sa-more".*?</details>', html, re.S).group(0)
+        self.assertIn('name="description"', options)
+        self.assertEqual(html.count('name="description"'), options.count('name="description"') + html.count('<meta name="description"'))

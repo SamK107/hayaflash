@@ -258,7 +258,7 @@ Autres textes :
 
 Objectif : une vendeuse peu ou pas lettrée publie sans rien lire de long ni rien écrire. Tout ce qui suit
 reste sous `HAYAFLASH_ASSISTED_SALE` (coupé) : rien ne change tant que l'interrupteur est coupé.
-**Rien n'est codé avant la réponse aux conflits du § 7.7.**
+Les propositions des § 7.7 et 7.8 sont validées et codées.
 
 ### 7.1 Titre
 - Un seul titre affiché, pré-choisi ; les 2 autres restent cachés tant qu'on n'a pas touché « Autres idées ».
@@ -286,7 +286,7 @@ Grands boutons avec icônes, le moins de texte possible. « Description (pas obl
 ### 7.6 Sécurité
 Tant qu'aucun produit n'est ajouté : « Ajouter mes produits » en grand, et ni lien de partage ni QR code.
 
-### 7.7 Conflits avec l'existant (propositions, à valider)
+### 7.7 Conflits avec l'existant (propositions, validées par Alex le 26/12)
 1. **Heures des boutons** : le § 6.2 les tirait des plages de l'admin (9 h, 17 h). Proposition : ajouter à
    chaque plage une « heure proposée » réglable (9 h et 20 h au départ) ; le bouton est masqué si elle est
    passée ou hors plage. Une migration additive.
@@ -303,7 +303,7 @@ Tant qu'aucun produit n'est ajouté : « Ajouter mes produits » en grand, et ni
    ont un produit (`analytics/services/market.py`). Ne pas proposer le partage ne la masque pas. Proposition :
    ne pas la lister tant qu'elle est vide (interrupteur activé).
 
-### 7.8 Grille des plages dans l'admin (proposition, à valider)
+### 7.8 Grille des plages dans l'admin (proposition, validée par Alex le 26/12)
 
 Raison : donner à toutes les boutiques et à toutes les clientes le même rendez-vous, et garder les heures
 fermées pour les livraisons. À terme, le marché pourra être libre 24 h/24.
@@ -319,3 +319,30 @@ fermées pour les livraisons. À terme, le marché pourra être libre 24 h/24.
 - Une case « Marché libre 24 h/24 » dans l'admin : cochée, aucune plage n'est imposée. La variable
   `HAYAFLASH_MARKET_WINDOWS_ENABLED` reste le coupe-circuit technique, réglé une fois au déploiement.
 - Changer la grille ne modifie jamais une vente déjà programmée.
+
+## 8. Précisions de développement des § 7 (à relire)
+
+### 8.1 Textes affichés non dictés par le § 7
+- « Refaire » : « Épuisé » (sur la photo) ; « 1 produit épuisé. » / « 2 produits épuisés. » (au-dessus de « Publier ma vente »).
+- Boutons « Quand ? » hors des exemples : « Aujourd'hui {heure} » (matin ou journée du jour), « {Jour} {heure} » ; heure
+  proposée avant 5 h : « Ce soir 1 h », « Demain soir 1 h », « {Jour} soir 1 h ».
+- Vente sans produit : « Ajoute d'abord tes produits. » (ouverture et QR code refusés) ; « Ajoute tes produits avant de
+  prévenir tes inscrits. » (page Réservations, avec le lien « Ajouter mes produits »).
+- Confirmation de « Commencer maintenant » : « Commencer la vente maintenant ? ».
+- Refus du marché quand aucune plage ne vaut ce jour : « Le marché est fermé ce jour-là. Choisis un autre jour. ».
+- Admin : « Heure proposée », « Vide = heure d'ouverture. », « Lun » à « Dim », « Plage », « Ouvrir » (lien de la ligne),
+  « Réglage du marché », « Réglages du marché », « Réglage », « Marché », « Marché libre 24 h/24 », « Cochée, aucune
+  plage n'est imposée aux ventes. », « L'heure proposée doit être dans la plage. », « Coche au moins un jour, ou décoche
+  « Active ». ».
+- Retirés : « Mêmes produits, mêmes réglages. Choisis seulement quand. », « Ce moment est passé… ».
+
+### 8.2 Règles précisées
+- Grille : aucune migration de données. Quand la grille est vide, l'ouverture de la liste dans l'admin crée les deux
+  lignes de départ (elles s'appliquaient déjà).
+- Une ligne active sans aucun jour compte comme inactive. Sans ligne active, les valeurs de départ servent. Un jour
+  coché sur aucune ligne active est un jour fermé.
+- « Marché libre 24 h/24 » lève la règle ; les boutons gardent les heures proposées.
+- Vente sans produit actif (interrupteur activé) : absente du Marché, de l'entrée Marché, de la boutique /s/ (en
+  cours et à venir), de la « prochaine vente » d'une page terminée et des « autres ventes » après commande ; sa page
+  /f/ reste accessible, sans bouton de partage. L'ouverture automatique à l'heure prévue est inchangée.
+- « Refaire » : le titre n'est jamais recopié ; la vendeuse peut choisir ou saisir un autre titre (32 caractères).
