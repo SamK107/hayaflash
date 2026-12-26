@@ -185,3 +185,6 @@ Non vérifié : « Autre », audio, photo, « Refaire », refus après créneau 
   de grille, partage HayaStudio et « autres ventes » d'une vente vide.
 - Noté, non modifié : une vente à cheval sur minuit reste refusée (les plages ne passent pas minuit, deux lignes
   voisines ne sont pas fusionnées).
+
+- Suite complète après ces corrections (sans `DISTRIB_ENABLED`) : 3251 réussis, 10 ignorés, 1125 sous-tests, 649,64 s
+  (10 min 49). ruff propre ; aucune migration nouvelle.
