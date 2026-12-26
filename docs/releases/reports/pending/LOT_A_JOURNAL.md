@@ -15,8 +15,13 @@ Branche `task/commission-maison-note`. Spec `docs/specs/LOT_A_SPEC.md` (§8 fait
 - T9 commande `lister_commission_lot_a` (lecture seule).
 - T10 documentation (`distrib/README.md`, `STAGING_CHECKLIST.md`), textes proposés ci-dessous.
 
+- Vérifications finales : ruff propre ; `check` sans problème ; aucune migration manquante. Suite complète
+  (26/12, 857 s) : 3103 réussis, 10 ignorés, 2 échecs dans `partners/tests_grossiste_admin.py` (données de
+  formulaire d'admin sans les deux nouveaux champs) ; les deux champs ajoutés au jeu de données du test, puis
+  `partners/tests_grossiste_admin.py` + `distrib` : 421 réussis, 1 ignoré (549 s). Suite complète non rejouée.
+
 ## En cours
-- Vérifications finales (lint, `check`, suite complète).
+- Rien.
 
 ## À faire
 - Reporter les textes proposés (pilote) ; activation sur ordre du mainteneur.
