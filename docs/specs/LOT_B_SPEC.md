@@ -197,3 +197,59 @@ désactivation à 18 h 55 sont abandonnés.
   Ils suivent les plages de l'admin, interrupteur coupé ou non. Aucun n'est choisi d'avance.
 - Titres selon le moment : début avant 12 h « … de ce matin » / « … de {jour} matin » ; à partir de 17 h
   « … de ce soir » / « … de {jour} soir » ; sinon « … d'aujourd'hui » / « … de {jour} ».
+
+### 6.3 Textes ajoutés au développement (à relire)
+
+Titres « de ce matin » et « d'aujourd'hui » (la première proposition est la pré-choisie). Les titres du soir
+sont ceux de la colonne « Ce soir » / « Demain soir » du § 4.1 ; « Autre » garde sa colonne. Les phrases « midi »
+du § 4.1 ne servent plus.
+
+**Mode**
+- Ce matin : « La mode de ce matin » · « Mode : vente ce matin » · « Ce matin : la mode »
+- Matin d'un autre jour : « La mode de {jour} matin » · « Mode : vente de {jour} » · « {Jour} matin : la mode »
+- Aujourd'hui (12 h – 17 h) : « La mode d'aujourd'hui » · « Mode : vente aujourd'hui » · « Aujourd'hui : la mode »
+- Autre jour (12 h – 17 h) : « La mode de {jour} » · « Mode : vente de {jour} » · « {Jour} : la mode »
+
+**Chaussures**
+- Ce matin : « Les chaussures de ce matin » · « Chaussures : vente ce matin » · « Ce matin : les chaussures »
+- Matin d'un autre jour : « Les chaussures de {jour} matin » · « Chaussures : vente de {jour} » · « {Jour} matin : les chaussures »
+- Aujourd'hui (12 h – 17 h) : « Les chaussures d'aujourd'hui » · « Chaussures : vente aujourd'hui » · « Aujourd'hui : les chaussures »
+- Autre jour (12 h – 17 h) : « Les chaussures de {jour} » · « Chaussures : vente de {jour} » · « {Jour} : les chaussures »
+
+**Beauté**
+- Ce matin : « La beauté de ce matin » · « Beauté : vente ce matin » · « Ce matin : la beauté »
+- Matin d'un autre jour : « La beauté de {jour} matin » · « Beauté : vente de {jour} » · « {Jour} matin : la beauté »
+- Aujourd'hui (12 h – 17 h) : « La beauté d'aujourd'hui » · « Beauté : vente aujourd'hui » · « Aujourd'hui : la beauté »
+- Autre jour (12 h – 17 h) : « La beauté de {jour} » · « Beauté : vente de {jour} » · « {Jour} : la beauté »
+
+**Électronique**
+- Ce matin : « Les appareils de ce matin » · « Appareils : vente ce matin » · « Ce matin : les appareils »
+- Matin d'un autre jour : « Les appareils de {jour} matin » · « Appareils : vente de {jour} » · « {Jour} matin : les appareils »
+- Aujourd'hui (12 h – 17 h) : « Les appareils d'aujourd'hui » · « Appareils : vente aujourd'hui » · « Aujourd'hui : les appareils »
+- Autre jour (12 h – 17 h) : « Les appareils de {jour} » · « Appareils : vente de {jour} » · « {Jour} : les appareils »
+
+**Alimentation**
+- Ce matin : « Les provisions de ce matin » · « Provisions : vente ce matin » · « Ce matin : les provisions »
+- Matin d'un autre jour : « Les provisions de {jour} matin » · « Provisions : vente de {jour} » · « {Jour} matin : les provisions »
+- Aujourd'hui (12 h – 17 h) : « Les provisions d'aujourd'hui » · « Provisions : vente aujourd'hui » · « Aujourd'hui : les provisions »
+- Autre jour (12 h – 17 h) : « Les provisions de {jour} » · « Provisions : vente de {jour} » · « {Jour} : les provisions »
+
+**Maison**
+- Ce matin : « La déco maison de ce matin » · « Déco maison : vente ce matin » · « Ce matin : la déco maison »
+- Matin d'un autre jour : « La déco maison de {jour} matin » · « Déco maison : vente de {jour} » · « {Jour} matin : la déco maison »
+- Aujourd'hui (12 h – 17 h) : « La déco maison d'aujourd'hui » · « Déco maison : vente aujourd'hui » · « Aujourd'hui : la déco maison »
+- Autre jour (12 h – 17 h) : « La déco maison de {jour} » · « Déco maison : vente de {jour} » · « {Jour} : la déco maison »
+
+**Autre ou type vide**
+- Ce matin : « Les articles de ce matin » · « Articles : vente ce matin » · « Ce matin : les articles »
+- Matin d'un autre jour : « Les articles de {jour} matin » · « Articles : vente de {jour} » · « {Jour} matin : les articles »
+- Aujourd'hui (12 h – 17 h) : « Les articles d'aujourd'hui » · « Articles : vente aujourd'hui » · « Aujourd'hui : les articles »
+- Autre jour (12 h – 17 h) : « Les articles de {jour} » · « Articles : vente de {jour} » · « {Jour} : les articles »
+
+Boutons : « Aujourd'hui {heure} », « Demain {heure} », « {Jour} {heure} » (ex. « Samedi 9 h »), « Autre ».
+
+Autres textes :
+- « Ce moment est passé : choisis un autre moment. » (remplace « Ce soir est passé… »).
+- « Supprimer » (bouton qui retire l'enregistrement audio).
+- Admin : « Plage d'ouverture du marché », « Plages d'ouverture du marché », « Ouverture », « Fermeture »,
+  « 00:00 = minuit, à la fin de la journée. », « Active », « La fermeture doit être après l'ouverture (00:00 = minuit). ».
