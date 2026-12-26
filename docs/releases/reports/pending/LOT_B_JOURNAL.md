@@ -112,3 +112,10 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 
 Après corrections (commit `7e90724`) : suite complète 3183 réussis, 10 ignorés, 1021 sous-tests, 903,02 s
 (15 min 03), sans `DISTRIB_ENABLED` ; ruff propre ; aucune migration nouvelle.
+
+## M5 et M6 (revue, non corrigés)
+
+- M5 : `flash_sales/signals.py` programme un recalcul par enregistrement (publication rapide de 30 lignes :
+  environ 90 requêtes après la transaction). Piste : un seul recalcul par vente et par transaction.
+- M6 : admin, si un produit est ajouté pendant qu'on modifie une vente automatique, l'ancien texte reposté
+  passe pour une saisie et la vente garde le vieux texte.
