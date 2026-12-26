@@ -132,6 +132,7 @@ def flash_sale_create_view(request):
                 category=data.get("category", ""),
                 cover_image=data.get("cover_image"),
                 max_orders=data.get("max_orders"),
+                teasers=data.get("teasers", ""),
             )
             audio = request.FILES.get("description_audio")
             if audio:
@@ -203,6 +204,7 @@ def flash_sale_edit_view(request, pk: int):
                 category=data.get("category", ""),
                 cover_image=data.get("cover_image"),
                 max_orders=data.get("max_orders"),
+                teasers=data.get("teasers", ""),
             )
             messages.success(request, "Vente mise à jour.")
             return redirect("flash_sales:detail", pk=sale.pk)

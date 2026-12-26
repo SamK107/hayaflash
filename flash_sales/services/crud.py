@@ -38,6 +38,7 @@ def create_flash_sale(
     category: str = "",
     cover_image=None,
     max_orders: int | None = None,
+    teasers: str = "",
 ) -> FlashSale:
     """Cree une nouvelle vente flash pour un vendeur."""
     _ensure_shop_can_sell(owner)
@@ -56,6 +57,7 @@ def create_flash_sale(
         delivery_zone=delivery_zone.strip() if delivery_zone else "",
         category=category or "",
         max_orders=max_orders,
+        teasers=teasers or "",
         status=FlashSaleStatus.SCHEDULED,
     )
     if cover_image:
@@ -91,6 +93,7 @@ def update_flash_sale(*, sale: FlashSale, seller, **kwargs) -> FlashSale:
         "category",
         "cover_image",
         "max_orders",
+        "teasers",
     }
     new_start = kwargs.get("start_time", sale.start_time)
     new_end = kwargs.get("end_time", sale.end_time)
