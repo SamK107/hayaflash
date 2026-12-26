@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.utils import timezone
 
 from core.validators import validate_file_field
 from flash_sales.models import FlashSale, FlashSaleStatus
+from flash_sales.services.description import refresh_auto_description_safely
 from flash_sales.services.market_windows import (
     fits_market,
     market_windows_enabled,
@@ -61,6 +63,7 @@ def create_flash_sale(
     cover_image=None,
     max_orders: int | None = None,
     teasers: str = "",
+    description_auto: bool = False,
 ) -> FlashSale:
     """Cree une nouvelle vente flash pour un vendeur."""
     _ensure_shop_can_sell(owner)
@@ -80,12 +83,16 @@ def create_flash_sale(
         category=category or "",
         max_orders=max_orders,
         teasers=teasers or "",
+        description_auto=description_auto,
         status=FlashSaleStatus.SCHEDULED,
     )
     if cover_image:
         sale.cover_image = cover_image
     sale.full_clean()
     sale.save()
+    if description_auto:
+        refresh_auto_description_safely(sale.pk)
+        sale.refresh_from_db(fields=["description"])
     return sale
 
 
@@ -116,6 +123,7 @@ def update_flash_sale(*, sale: FlashSale, seller, **kwargs) -> FlashSale:
         "cover_image",
         "max_orders",
         "teasers",
+        "description_auto",
     }
     new_start = kwargs.get("start_time", sale.start_time)
     new_end = kwargs.get("end_time", sale.end_time)
@@ -136,6 +144,9 @@ def update_flash_sale(*, sale: FlashSale, seller, **kwargs) -> FlashSale:
 
     sale.full_clean()
     sale.save()
+    if sale.description_auto:  # la zone a pu changer
+        sale_id = sale.pk
+        transaction.on_commit(lambda: refresh_auto_description_safely(sale_id), robust=True)
     return sale
 
 

@@ -11,7 +11,7 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 | T3 bis Plages du marché | fait |
 | T3 Créneaux et valeurs par défaut | fait |
 | T4 Champ, migration, description | fait |
-| T5 Suivi des produits, marquage manuel | à faire |
+| T5 Suivi des produits, marquage manuel | fait |
 | T6 Formulaire assisté | à faire |
 | T7 Vue et interrupteur | à faire |
 | T8 Écran mobile | à faire |
@@ -32,3 +32,9 @@ Branche `task/vente-assistee`. Spec `docs/specs/LOT_B_SPEC.md` (§ 6 fait foi).
 - T3 bis : « Dupliquer » (dates provisoires J+1) se décale à l'ouverture suivante quand J+1 tombe hors plage et
   que l'interrupteur est activé ; sinon le bouton serait refusé la plus grande partie de la journée.
 - T4 : migration `flash_sales.0018_flashsale_description_auto`.
+- T5 : texte affiché inchangé = la valeur en base est gardée ; « vidée = automatique » ne vaut que pour un texte
+  qui existait (une ancienne vente sans description n'est jamais convertie).
+- T5 : interrupteur coupé, un texte modifié arrête quand même le suivi (sinon il serait réécrit à la réactivation) ;
+  un texte vidé ne redevient pas automatique.
+- T5 : admin, si un produit est ajouté entre l'ouverture et l'enregistrement d'une vente automatique, l'ancien
+  texte reposté compte comme une modification (cas rare, réservé à l'équipe ; non traité).

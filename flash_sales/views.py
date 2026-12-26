@@ -19,6 +19,7 @@ from .services.notify_interests import (
     build_notify_row,
     mark_contacted,
 )
+from .services.description import resolve_edited_description
 from .services.ordering import (
     live_now_q,
     seller_done_q,
@@ -182,6 +183,9 @@ def flash_sale_detail_view(request, pk: int):
 def flash_sale_edit_view(request, pk: int):
     seller = _get_seller(request)
     sale = get_object_or_404(FlashSale, pk=pk, owner=seller)
+    # Lus avant la validation du formulaire, qui ecrit dans l'instance.
+    saved_description, saved_auto = sale.description, sale.description_auto
+    shown_description = request.POST.get("description_initial")
     form = FlashSaleForm(
         request.POST or None,
         request.FILES or None,
@@ -193,11 +197,18 @@ def flash_sale_edit_view(request, pk: int):
     if request.method == "POST" and form.is_valid():
         try:
             data = form.cleaned_data
+            description, description_auto = resolve_edited_description(
+                posted=data.get("description", ""),
+                shown=shown_description,
+                saved=saved_description,
+                saved_auto=saved_auto,
+            )
             update_flash_sale(
                 sale=sale,
                 seller=seller,
                 title=data["title"],
-                description=data.get("description", ""),
+                description=description,
+                description_auto=description_auto,
                 start_time=data["start_time"],
                 end_time=data["end_time"],
                 delivery_zone=data.get("delivery_zone", ""),
@@ -211,7 +222,17 @@ def flash_sale_edit_view(request, pk: int):
         except Exception as e:
             messages.error(request, _error_text(e))
 
-    return render(request, "flash_sales/create.html", {"form": form, "sale": sale})
+    return render(
+        request,
+        "flash_sales/create.html",
+        {
+            "form": form,
+            "sale": sale,
+            "description_initial": (
+                saved_description if shown_description is None else shown_description
+            ),
+        },
+    )
 
 
 @seller_required

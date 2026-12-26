@@ -29,6 +29,26 @@ def _price(value) -> str:
     return f"{int(value):,}".replace(",", " ") + " F"
 
 
+def resolve_edited_description(
+    *, posted: str, shown: str | None, saved: str, saved_auto: bool
+) -> tuple[str, bool]:
+    """(texte, description_auto) apres une modification par le vendeur.
+
+    ``shown`` est le texte affiche a l'ouverture de l'ecran : un produit ajoute
+    entre-temps ne compte pas comme une modification. Texte vide : retour a
+    l'automatique ; une vente qui n'avait deja pas de texte ne change pas.
+    """
+
+    def norm(text):
+        return (text or "").replace("\r\n", "\n").strip()
+
+    if norm(posted) == norm(saved if shown is None else shown):
+        return saved, saved_auto
+    if not norm(posted):
+        return "", assisted_sale_enabled()
+    return posted, False
+
+
 def build_description(sale: FlashSale) -> str:
     """Nombre d'articles, prix, promo (seulement si un prix barre est affiche), zone."""
     sentences = []

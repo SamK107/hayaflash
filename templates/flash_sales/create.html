@@ -49,6 +49,7 @@
 
     <form method="post" enctype="multipart/form-data" data-hf-file-fallback="cover_image" data-hf-file-var="__hfCapturedFile" class="px-6 py-6 space-y-6" hx-boost="false">
       {% csrf_token %}
+      {% if sale %}<input type="hidden" name="description_initial" value="{{ description_initial }}">{% endif %}
 
       {% if form.non_field_errors %}
       <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 flex items-start gap-2">

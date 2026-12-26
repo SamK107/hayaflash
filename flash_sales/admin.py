@@ -3,8 +3,13 @@ from __future__ import annotations
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from flash_sales.models import FlashSale, FlashSaleStatus, MarketWindow
+from flash_sales.services.description import (
+    assisted_sale_enabled,
+    refresh_auto_description_safely,
+)
 from flash_sales.services.rules import (
     SaleRuleError,
     check_shop_can_open,
@@ -125,6 +130,19 @@ class FlashSaleAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+    def save_model(self, request, obj, form, change):
+        # Texte modifie ici : la vente ne suit plus ses produits ; vide : elle
+        # les suit de nouveau (lot B).
+        if change and "description" in form.changed_data:
+            obj.description_auto = assisted_sale_enabled() and not obj.description.strip()
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if form.instance.description_auto:  # zone ou produits modifies
+            sale_id = form.instance.pk
+            transaction.on_commit(lambda: refresh_auto_description_safely(sale_id), robust=True)
 
     @admin.display(description="Fenetre active", boolean=True)
     def is_live_display(self, obj):

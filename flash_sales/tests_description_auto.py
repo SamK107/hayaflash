@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from flash_sales.models import FlashSale, FlashSaleStatus
+from flash_sales.services.crud import create_flash_sale
 from flash_sales.services.description import build_description, refresh_auto_description
+from flash_sales.tests_admin_rules import AdminBase
 from flash_sales.tests_rules import RulesBase, _future_day
-from products.services.crud import attach_product_to_sale, create_product
+from products.services.crud import attach_product_to_sale, create_product, update_product
 
 ON = override_settings(HAYAFLASH_ASSISTED_SALE=True)
 
@@ -123,3 +127,175 @@ class RefreshTests(DescriptionBase):
 
     def test_existing_sales_stay_manual(self):
         self.assertFalse(self._sale(start=_future_day(7)).description_auto)
+
+
+@ON
+class FollowsProductsTests(DescriptionBase):
+    def _commit(self):
+        return self.captureOnCommitCallbacks(execute=True)
+
+    def test_follows_attach_price_change_deactivate_and_delete(self):
+        with self._commit():
+            first, _ = self._product(5000)
+        self.assertEqual(self._text(), "1 article à 5 000 F.")
+        with self._commit():
+            second, link = self._product(9000)
+        self.assertEqual(self._text(), "2 articles à partir de 5 000 F.")
+        with self._commit():
+            update_product(product=second, price=4000)
+        self.assertEqual(self._text(), "2 articles à partir de 4 000 F.")
+        with self._commit():
+            link.promo_price = 3000
+            link.save()
+        self.assertEqual(self._text(), "2 articles à partir de 3 000 F. 1 article en promo.")
+        with self._commit():
+            update_product(product=second, is_active=False)
+        self.assertEqual(self._text(), "1 article à 5 000 F.")
+        with self._commit():
+            update_product(product=second, is_active=True)
+        with self._commit():
+            link.delete()
+        self.assertEqual(self._text(), "1 article à 5 000 F.")
+        with self._commit():
+            first.delete()
+        self.assertEqual(self._text(), "")
+
+    def test_stock_only_save_does_not_recompute(self):
+        product, _ = self._product(5000)
+        product.stock_available = 2
+        with self.captureOnCommitCallbacks() as callbacks:
+            product.save(update_fields=["stock_available"])
+        self.assertEqual(callbacks, [])
+
+    def test_shared_product_does_not_rewrite_ended_sale(self):
+        past = timezone.now() - timedelta(days=2)
+        ended = self._sale(
+            start=past, status=FlashSaleStatus.COMPLETED, description_auto=True, description="Ancien texte"
+        )
+        with self._commit():
+            product, _ = self._product(5000)
+            attach_product_to_sale(flash_sale=ended, product=product)
+        with self._commit():
+            update_product(product=product, price=6000)
+        self.assertEqual(self._text(), "1 article à 6 000 F.")
+        ended.refresh_from_db()
+        self.assertEqual(ended.description, "Ancien texte")
+
+    def test_refresh_failure_does_not_break_product_save(self):
+        with self._commit():
+            product, _ = self._product(5000)
+        with patch(
+            "flash_sales.services.description.build_description", side_effect=RuntimeError("panne")
+        ), self.assertLogs("flash_sales.services.description", "ERROR"), self._commit():
+            update_product(product=product, price=7000)
+        product.refresh_from_db()
+        self.assertEqual(product.price, 7000)
+
+    def test_quick_publish_bulk_update_refreshes(self):
+        with self._commit():
+            resp = self.client.post(
+                reverse("flashsaleproduct-bulk-update", kwargs={"flash_sale_pk": self.sale.pk}),
+                data={"mutations": [{"product_new": {"name": "Sac", "price": 5000, "stock": 3}}]},
+                content_type="application/json",
+            )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(self._text(), "1 article à 5 000 F.")
+
+    def test_create_auto_sale_starts_with_zone_sentence(self):
+        sale = create_flash_sale(
+            owner=self.seller,
+            title="Vente",
+            start_time=_future_day(8).replace(hour=10),
+            end_time=_future_day(8).replace(hour=11),
+            delivery_zone="ACI 2000",
+            description_auto=True,
+        )
+        self.assertEqual(sale.description, "Livraison à ACI 2000.")
+        self.assertTrue(sale.description_auto)
+
+
+@ON
+class ManualEditTests(DescriptionBase):
+    def setUp(self):
+        super().setUp()
+        with self.captureOnCommitCallbacks(execute=True):
+            self._product(5000)
+        self.auto_text = "1 article à 5 000 F."
+
+    def _edit(self, description, initial=None, **extra):
+        data = {
+            "title": "Vente",
+            "description": description,
+            "description_initial": self.auto_text if initial is None else initial,
+            "start_time": timezone.localtime(self.sale.start_time).strftime("%Y-%m-%dT%H:%M"),
+            "duration_preset": "60",
+            "delivery_zone": "",
+            **extra,
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(reverse("flash_sales:edit", args=[self.sale.pk]), data)
+        self.assertEqual(resp.status_code, 302)
+        self.sale.refresh_from_db()
+
+    def test_edit_form_sends_the_text_shown(self):
+        resp = self.client.get(reverse("flash_sales:edit", args=[self.sale.pk]))
+        self.assertContains(resp, 'name="description_initial" value="1 article à 5 000 F."')
+
+    def test_edit_manual_text_stops_following(self):
+        self._edit("Mes robes du soir")
+        self.assertFalse(self.sale.description_auto)
+        with self.captureOnCommitCallbacks(execute=True):
+            self._product(9000)
+        self.assertEqual(self._text(), "Mes robes du soir")
+
+    def test_edit_unchanged_stale_text_keeps_auto(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self._product(9000)  # ajoute pendant que la page de modification est ouverte
+        self._edit(self.auto_text)
+        self.assertTrue(self.sale.description_auto)
+        self.assertEqual(self.sale.description, "2 articles à partir de 5 000 F.")
+
+    def test_edit_zone_recomputes(self):
+        self._edit(self.auto_text, delivery_zone="Kati")
+        self.assertEqual(self.sale.description, "1 article à 5 000 F. Livraison à Kati.")
+
+    def test_edit_emptied_returns_to_auto(self):
+        self._edit("Mon texte")
+        self._edit("", initial="Mon texte")
+        self.assertTrue(self.sale.description_auto)
+        self.assertEqual(self.sale.description, self.auto_text)
+
+    def test_existing_sale_without_text_stays_manual(self):
+        FlashSale.objects.filter(pk=self.sale.pk).update(description="", description_auto=False)
+        self._edit("", initial="", title="Nouveau titre")
+        self.assertFalse(self.sale.description_auto)
+        self.assertEqual(self.sale.description, "")
+
+    def test_switch_off_manual_text_still_stops_following(self):
+        with override_settings(HAYAFLASH_ASSISTED_SALE=False):
+            self._edit("Mon texte")
+        self.assertFalse(self.sale.description_auto)
+
+
+@ON
+class AdminDescriptionTests(AdminBase):
+    def setUp(self):
+        super().setUp()
+        self.sale = self._existing(
+            _future_day(5).replace(hour=10), description_auto=True, description="1 article à 5 000 F."
+        )
+
+    def _change(self, **overrides):
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.change(self.sale, **{"description": "1 article à 5 000 F.", **overrides})
+        self.assertEqual(resp.status_code, 302)
+        self.sale.refresh_from_db()
+
+    def test_admin_description_change_stops_following(self):
+        self._change(description="Texte de l'équipe")
+        self.assertFalse(self.sale.description_auto)
+
+    def test_admin_zone_change_recomputes(self):
+        self._change(delivery_zone="Kati")
+        self.assertTrue(self.sale.description_auto)
+        self.assertEqual(self.sale.description, "Livraison à Kati.")
