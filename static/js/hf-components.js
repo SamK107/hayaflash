@@ -146,31 +146,66 @@ function onlineStatus() {
 // ---------------------------------------------------------------------------
 // Identifiant d'envoi d'une commande (F-247).
 // Tant qu'aucun succes n'est recu, reappuyer sur « Commander » pour la meme
-// commande (vente, produit, numero, quantite) reprend le MEME identifiant : le
-// serveur renvoie alors la commande deja creee au lieu d'en creer une seconde.
-// Garde en sessionStorage pour survivre a un rechargement de la page.
+// commande (vente, produit, numero) reprend le MEME identifiant : le serveur
+// renvoie alors la commande deja creee au lieu d'en creer une seconde.
+// La quantite n'est pas dans la cle : une baisse de stock ou le tiroir rouvert
+// la changent sans que la cliente le veuille.
+// Garde en localStorage (autre onglet, navigateur integre ferme) le temps d'une
+// vente.
 // ---------------------------------------------------------------------------
+const HF_ORDER_TTL_MS = 3 * 3600 * 1000;
 const hfOrderIds = {};
 
-function hfOrderKey(saleId, productId, phone, qty) {
-  return 'hf-order:' + [saleId, productId, String(phone).replace(/[^0-9+]/g, ''), qty].join(':');
+function hfOrderKey(saleId, productId, phone) {
+  // 8 derniers chiffres : « 70 00 00 00 » et « +223 70000000 » sont le meme numero.
+  return 'hf-order:' + [saleId, productId, String(phone).replace(/[^0-9]/g, '').slice(-8)].join(':');
 }
 
 function hfOrderRequestId(key) {
-  let id = hfOrderIds[key];
-  if (!id) {
-    try { id = sessionStorage.getItem(key); } catch (e) { /* stockage refuse */ }
+  let entry = hfOrderIds[key];
+  if (!entry) {
+    try { entry = JSON.parse(localStorage.getItem(key)); } catch (e) { /* stockage refuse */ }
   }
-  if (!id) id = 'hf-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-  hfOrderIds[key] = id;
-  try { sessionStorage.setItem(key, id); } catch (e) { /* stockage refuse */ }
-  return id;
+  if (!entry || Date.now() - entry.at > HF_ORDER_TTL_MS) {
+    entry = { id: 'hf-' + Date.now() + '-' + Math.random().toString(36).slice(2), at: Date.now() };
+  }
+  hfOrderIds[key] = entry;
+  try { localStorage.setItem(key, JSON.stringify(entry)); } catch (e) { /* stockage refuse */ }
+  return entry.id;
 }
 
 // Succes recu : la prochaine commande identique est une nouvelle commande.
 function hfOrderDone(key) {
   delete hfOrderIds[key];
-  try { sessionStorage.removeItem(key); } catch (e) { /* stockage refuse */ }
+  try { localStorage.removeItem(key); } catch (e) { /* stockage refuse */ }
+}
+
+// Envoie la commande. Si le serveur rend une commande deja ANNULEE (reponse
+// perdue puis annulation), la cliente veut commander a nouveau : un seul renvoi
+// avec un nouvel identifiant. `data` vaut null si la reponse est illisible.
+async function hfPostOrder(key, url, headers, payload) {
+  const send = async () => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...payload, client_request_id: hfOrderRequestId(key) }),
+    });
+    return { res, data: await res.json().catch(() => null) };
+  };
+  let answer = await send();
+  const data = answer.data;
+  if (answer.res.ok && data && data.already_exists && data.status === 'cancelled') {
+    hfOrderDone(key);
+    answer = await send();
+  }
+  if (answer.res.ok) hfOrderDone(key);
+  return answer;
+}
+
+// Message quand la commande deja recue ne correspond pas a ce qui est affiche.
+function hfOrderNotice(data, qty) {
+  if (!data || !data.already_exists || !data.quantity || data.quantity === qty) return '';
+  return 'Une commande de ' + data.quantity + ' avait déjà été reçue : rien n’a été ajouté.';
 }
 
 // ---------------------------------------------------------------------------
@@ -191,6 +226,7 @@ function clientOrderForm(config) {
     submitted: false,
     submitError: '',
     orderResult: null,
+    orderNotice: '',
     qty: 1,
     maxQty: cfg.maxQty || 99,
     inc() { if (this.qty < this.maxQty) this.qty++; },
@@ -203,6 +239,7 @@ function clientOrderForm(config) {
     async submitOrder() {
       if (this.submitting) return;
       this.submitError = '';
+      this.orderNotice = '';
 
       const name = (this.$refs.customerName?.value || '').trim();
       const phone = (this.$refs.customerPhone?.value || '').trim();
@@ -214,9 +251,6 @@ function clientOrderForm(config) {
         return;
       }
 
-      const orderKey = hfOrderKey(cfg.flashSaleId, cfg.productId, phone, this.qty);
-      const clientRequestId = hfOrderRequestId(orderKey);
-
       const payload = {
         flash_sale_id: cfg.flashSaleId,
         product_id: cfg.productId,
@@ -225,7 +259,6 @@ function clientOrderForm(config) {
         quantity: this.qty,
         address_text: address,
         delivery_notes: notes,
-        client_request_id: clientRequestId,
         s: new URLSearchParams(window.location.search).get('s') || '',
       };
       if (this.lat) payload.latitude = this.lat;
@@ -237,12 +270,12 @@ function clientOrderForm(config) {
 
       this.submitting = true;
       try {
-        const res = await fetch(cfg.apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json().catch(() => ({}));
+        const orderKey = hfOrderKey(cfg.flashSaleId, cfg.productId, phone);
+        const answer = await hfPostOrder(
+          orderKey, cfg.apiUrl, { 'Content-Type': 'application/json' }, payload,
+        );
+        const res = answer.res;
+        const data = answer.data || {};
         if (!res.ok) {
           const firstVal = Object.values(data)[0];
           this.submitError = Array.isArray(firstVal)
@@ -253,7 +286,8 @@ function clientOrderForm(config) {
           }));
           return;
         }
-        hfOrderDone(orderKey);
+        this.orderNotice = hfOrderNotice(data, this.qty);
+        if (this.orderNotice) this.qty = data.quantity;
         this.orderResult = data;
         this.submitted = true;
         if (window.hfInstallInvite) window.hfInstallInvite('buyer', { delay: 2500 });

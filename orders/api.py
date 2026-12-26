@@ -34,6 +34,7 @@ def _order_response_body(*, order: Order, referral: dict, created_new: bool) -> 
         "total_amount": str(order.total_amount),
         "referral": referral,
     }
+    body["quantity"] = sum(item.quantity for item in order.items.all())
     if hasattr(order, "delivery"):
         body["delivery"] = delivery_public_snapshot(order.delivery)
     elif order.pk:
