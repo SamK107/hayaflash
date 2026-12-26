@@ -31,3 +31,9 @@ Base commune : `origin/integration/spec06-fil` = `9f0d75f` (même contenu que `m
 
 - Étape 1 : lot A ∥ lot B (deux sous-agents au plus), puis HayaStudio (`4702bd6`, F-229).
   Reporter les réponses d'Alex dans les specs avant de coder.
+
+## Réponses d'Alex à l'arrêt 1
+
+- B3 (26/12) : les créneaux d'ouverture du marché doivent être réglables dans l'admin ; au
+  démarrage « 9 h à 12 h, puis 17 h, 19 h, 21 h à 00 h ». Lecture exacte à confirmer.
+- Autres questions : sans réponse à ce jour.
