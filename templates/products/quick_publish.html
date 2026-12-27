@@ -99,6 +99,7 @@
     .qp-bar .qp-publish { flex: none; }
   }
 </style>
+{% if simple %}<link rel="stylesheet" href="{% static 'css/hf-simple.css' %}">{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -192,8 +193,12 @@
     </div>
   </div>
 
+  {% if simple %}
+  {% include "products/_quick_simple.html" %}
+  {% endif %}
+
   <!-- Grille produits -->
-  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm">
+  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm"{% if simple %} x-show="advanced" x-cloak{% endif %}>
     <div class="flex items-center justify-between px-5 py-4 border-b border-gray-50 flex-wrap gap-3">
       <h2 class="text-sm font-bold text-gray-900 flex items-center gap-2">
         <i data-lucide="package" class="w-4 h-4 text-gray-400"></i>
@@ -418,10 +423,10 @@
        catalogue pour publier) ; >= 900px : alignee a droite comme avant. -->
   <div class="qp-bar flex items-center justify-end gap-3">
     <a href="{% url 'flash_sales:detail' flash_sale.pk %}" class="px-4 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700">Annuler</a>
-    <button type="button" @click="publish()" :disabled="loading || selectedCount === 0"
+    <button type="button" @click="publish()" :disabled="loading || {% if simple %}publishCount{% else %}selectedCount{% endif %} === 0"
             class="qp-publish px-6 py-3 text-sm font-bold text-white bg-primary rounded-xl hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2">
       <i data-lucide="rocket" class="w-4 h-4"></i>
-      <span x-text="loading ? 'Publication...' : `Publier ${selectedCount} produit(s)`"></span>
+      <span x-text="loading ? 'Publication...' : {% if simple %}publishLabel{% else %}`Publier ${selectedCount} produit(s)`{% endif %}"></span>
     </button>
   </div>
 </div>
@@ -435,6 +440,8 @@
      data-duplicate-url="{{ api_duplicate_url }}"
      data-archive-product-url="{{ api_archive_product_url }}"
      data-delete-product-url="{{ api_delete_product_url }}"
-     data-sale-detail-url="{% url 'flash_sales:detail' flash_sale.pk %}"></div>
+     data-sale-detail-url="{% url 'flash_sales:detail' flash_sale.pk %}"{% if simple %}
+     data-simple="1"{% if is_live_sale %} data-live="1"{% endif %}{% endif %}></div>
+{% if simple %}{{ catalog|json_script:"qp-simple-config" }}{% endif %}
 <script src="{% static 'js/hf-seller.js' %}"></script>
 {% endblock %}

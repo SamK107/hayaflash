@@ -1,0 +1,124 @@
+{% comment %}Nouveau produit sans ecrire (lot E). Inclus par product_form.html.{% endcomment %}
+<div class="hf-simple space-y-5" x-data="simpleProduct()" data-size-groups="{% for t in catalog.types %}{{ t.value }}:{{ t.sizes }};{% endfor %}">
+
+  <fieldset class="hf-simple-group">
+    <legend class="hf-label">Type d'article</legend>
+    <div class="hf-simple-grid">
+      {% for t in catalog.types %}
+      <label class="hf-simple-chip">
+        <input type="radio" name="article_type" value="{{ t.value }}" @change="pick('type', $el.value)"{% if chosen.type == t.value %} checked{% endif %}>
+        <span><i data-lucide="{{ t.icon }}" aria-hidden="true"></i>{{ t.value }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  {% if catalog.for_whom %}
+  <fieldset class="hf-simple-group">
+    <legend class="hf-label">Pour qui</legend>
+    <div class="hf-simple-grid">
+      {% for p in catalog.for_whom %}
+      <label class="hf-simple-chip">
+        <input type="radio" name="for_whom" value="{{ p.value }}" @click="untap($el, 'forWhom')"{% if chosen.for_whom == p.value %} checked{% endif %}>
+        <span><i data-lucide="{{ p.icon }}" aria-hidden="true"></i>{{ p.value }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+
+  <fieldset class="hf-simple-group">
+    <legend class="hf-label">Couleur</legend>
+    <div class="hf-simple-grid">
+      {% for color in catalog.colors %}
+      <label class="hf-simple-chip">
+        <input type="radio" name="color" value="{{ color.value }}" @click="untap($el, 'color')"{% if chosen.color == color.value %} checked{% endif %}>
+        <span><b class="hf-simple-dot" style="background:{{ color.hex }}" aria-hidden="true"></b>{{ color.value }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  {% for group in catalog.sizes %}
+  <fieldset class="hf-simple-group" x-show="sizeGroup === '{{ group.key }}'" :disabled="sizeGroup !== '{{ group.key }}'" x-cloak>
+    <legend class="hf-label">Taille</legend>
+    <div class="hf-simple-grid hf-simple-sizes">
+      {% for size in group.values %}
+      <label class="hf-simple-chip">
+        <input type="checkbox" name="sizes" value="{{ size }}"{% if size in chosen.sizes %} checked{% endif %}>
+        <span>{{ size }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+
+  <div>
+    <label class="hf-label" for="{{ form.price.id_for_label }}">Prix (FCFA)</label>
+    {{ form.price }}
+    {% if form.price.errors %}<p class="hf-simple-error">{{ form.price.errors.0 }}</p>{% endif %}
+  </div>
+
+  <div>
+    <label class="hf-label" for="{{ form.stock_initial.id_for_label }}">Quantité</label>
+    <div class="hf-simple-qty">
+      <button type="button" aria-label="Enlever 1" @click="$el.parentElement.querySelector('input').stepDown()">−</button>
+      {{ form.stock_initial }}
+      <button type="button" aria-label="Ajouter 1" @click="$el.parentElement.querySelector('input').stepUp()">+</button>
+    </div>
+    {% if form.stock_initial.errors %}<p class="hf-simple-error">{{ form.stock_initial.errors.0 }}</p>{% endif %}
+  </div>
+
+  <div data-more="{{ more_open|yesno:'1,0' }}">
+    <button type="button" class="hf-simple-more" @click="more = !more" :aria-expanded="more">
+      <i data-lucide="sliders-horizontal" aria-hidden="true"></i>Plus d'options
+    </button>
+    <div class="hf-simple-folded space-y-5" x-show="more" x-cloak>
+      <fieldset class="hf-simple-group">
+        <legend class="hf-label">État</legend>
+        <div class="hf-simple-grid">
+          {% for state in catalog.states %}
+          <label class="hf-simple-chip">
+            <input type="radio" name="state" value="{{ state }}" @click="untap($el, 'state')"{% if chosen.state == state %} checked{% endif %}>
+            <span>{{ state }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset class="hf-simple-group">
+        <legend class="hf-label">Marque</legend>
+        <div class="hf-simple-grid">
+          {% for brand in catalog.brands %}
+          <label class="hf-simple-chip">
+            <input type="radio" name="brand" value="{{ brand }}" @click="untap($el, 'brand')"{% if chosen.brand == brand %} checked{% endif %}>
+            <span>{{ brand }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <input type="text" name="brand_other" class="hf-input" maxlength="40" value="{{ chosen.brand_other }}"
+               aria-label="Nom de la marque" placeholder="Nom de la marque" x-show="brand === 'Autre marque'" x-cloak>
+      </fieldset>
+
+      <div>
+        <label class="hf-label" for="{{ form.name.id_for_label }}">Nom</label>
+        {{ form.name }}
+        {% if form.name.errors %}<p class="hf-simple-error">{{ form.name.errors.0 }}</p>{% endif %}
+      </div>
+
+      {% include "products/_field_description.html" %}
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="hf-label" for="{{ form.unit.id_for_label }}">{{ form.unit.label }}</label>
+          {{ form.unit }}
+        </div>
+        <div>
+          <label class="hf-label" for="{{ form.display_order.id_for_label }}">{{ form.display_order.label }}</label>
+          {{ form.display_order }}
+          {% if form.display_order.errors %}<p class="hf-simple-error">{{ form.display_order.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

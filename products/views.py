@@ -29,6 +29,7 @@ from .services.images import (
     set_image_role,
     set_primary_image,
 )
+from .services.naming import OTHER_TYPE, catalog_for
 
 
 def _get_seller(request):
@@ -59,7 +60,12 @@ def product_create_view(request, sale_pk: int):
     sale = get_object_or_404(FlashSale, pk=sale_pk, owner=seller)
     if not sale_lock.can_add_products(sale):  # F-192
         return _refuse(request, sale, sale_lock.MSG_LOCKED)
-    form = ProductForm(request.POST or None, request.FILES or None)
+    simple = getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False)  # lot E
+    form = ProductForm(
+        request.POST or None,
+        request.FILES or None,
+        simple_for=(seller, sale.effective_category) if simple else None,
+    )
 
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -81,7 +87,38 @@ def product_create_view(request, sale_pk: int):
         except Exception as e:
             messages.error(request, str(e))
 
-    return render(request, "products/product_form.html", {"form": form, "sale": sale})
+    context = {"form": form, "sale": sale, "simple": simple}
+    if simple:
+        context.update(_simple_context(form, sale))
+    return render(request, "products/product_form.html", context)
+
+
+def _simple_context(form, sale) -> dict:
+    chosen = form.choices_data()
+    return {
+        "catalog": catalog_for(sale.effective_category),
+        "chosen": chosen,
+        "more_open": form.is_bound and _more_open(form, chosen),
+    }
+
+
+def _more_open(form, chosen: dict) -> bool:
+    """Apres une erreur, « Plus d'options » s'ouvre si un champ replie est
+    rempli ou en erreur, ou si « Autre » attend un nom."""
+    # Champ replie -> valeurs qui comptent comme « non rempli ».
+    folded = {
+        "name": ("",),
+        "description": ("",),
+        "unit": ("", "piece"),
+        "display_order": ("", "0"),
+    }
+    if any(name in form.errors for name in folded):
+        return True
+    if any(form.data.get(name, "").strip() not in empty for name, empty in folded.items()):
+        return True
+    return bool(chosen["state"] or chosen["brand"]) or (
+        chosen["type"] == OTHER_TYPE and not form.data.get("name", "").strip()
+    )
 
 
 @seller_required
@@ -202,11 +239,14 @@ def quick_publish_view(request, flash_sale_pk: int):
     if mode == sale_lock.LOCKED:
         return _refuse(request, sale, sale_lock.MSG_LOCKED)
 
+    simple = getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False)  # lot E
     return render(
         request,
         "products/quick_publish.html",
         {
             "flash_sale": sale,
+            "simple": simple,
+            "catalog": catalog_for(sale.effective_category) if simple else None,
             "is_live_sale": mode == sale_lock.LIVE,
             # F-193 : acces direct au catalogue de ses grossistes.
             "wholesaler_invites": accepted_invites_for(seller)

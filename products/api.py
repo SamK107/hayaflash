@@ -41,6 +41,7 @@ from .serializers import (
     ProductCatalogSerializer,
 )
 from .services import sale_lock
+from .services.naming import compose_product
 from .services.crud import (
     adjust_stock,
     attach_product_to_sale,
@@ -151,11 +152,42 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 for index, mutation in enumerate(mutations):
                     try:
                         product_new = mutation.get("product_new")
+                        if "paid_price" in mutation and (mutation["paid_price"] or 0) <= 0:
+                            errors.append(
+                                {
+                                    "index": index,
+                                    "product_id": mutation.get("product_id"),
+                                    "code": "price",
+                                    "error": "Mets le prix.",
+                                }
+                            )
+                            continue
                         if product_new:
+                            fields = {
+                                "name": product_new["name"],
+                                "description": product_new.get("description", ""),
+                            }
+                            if "choices" in product_new:  # lot E
+                                try:
+                                    fields = compose_product(
+                                        seller=seller,
+                                        category=sale.effective_category,
+                                        choices=product_new["choices"],
+                                        **fields,
+                                    )
+                                except DjangoValidationError as exc:
+                                    errors.append(
+                                        {
+                                            "index": index,
+                                            "product_id": None,
+                                            "code": "choices",
+                                            "error": " ".join(exc.messages),
+                                        }
+                                    )
+                                    continue
                             product = create_product(
                                 owner=seller,
-                                name=product_new["name"],
-                                description=product_new.get("description", ""),
+                                **fields,
                                 price=product_new["price"],
                                 stock=product_new["stock"],
                                 unit=product_new.get("unit", "piece"),

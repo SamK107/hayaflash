@@ -45,7 +45,15 @@
 .hf-sa-more summary { min-height: 3rem; padding: 0.75rem 1rem; font-weight: 600; cursor: pointer; }
 .hf-sa-fields { padding: 0 1rem 1rem; }
 .hf-sa-field { margin-bottom: 1rem; }
-.hf-sa-field input[type="file"] { max-width: 100%; }
+.hf-sa-file {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 3.5rem; padding: 0.5rem 1rem; font-size: 1rem; font-weight: 700; color: #111827;
+  background: #fff; border: 1.5px dashed #9CA3AF; border-radius: 0.875rem; cursor: pointer;
+}
+.hf-sa-file svg { flex: none; width: 1.5rem; height: 1.5rem; }
+/* Le champ natif reste dans la page (clavier, envoi), simplement invisible. */
+.hf-sa-file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.hf-sa-file:focus-within { outline: 3px solid rgba(255, 77, 46, 0.45); outline-offset: 2px; }
 .hf-sa-cover { display: block; max-width: 8rem; border-radius: 0.5rem; margin-bottom: 0.5rem; }
 .hf-sa-audio { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
 .hf-sa-audio audio { max-width: 100%; }

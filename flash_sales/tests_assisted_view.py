@@ -288,6 +288,27 @@ class ScreenTests(FormBase):
         missing = sorted(c for c in classes if not re.search(rf"\.{re.escape(c)}(?![\w-])", css))
         self.assertEqual(missing, [])
 
+    # -- « Plus d'options » a 360 px (lot E) --------------------------------
+
+    def test_teasers_field_shows_the_whole_example(self):
+        tag = re.search(r'<textarea[^>]*name="teasers"[^>]*>', self._html()).group(0)
+        rows = int(re.search(r'rows="(\d+)"', tag).group(1))
+        example = re.search(r'placeholder="([^"]*)"', tag).group(1)
+        self.assertGreater(rows, len(example.split("\n")))
+
+    def test_category_empty_label_is_short(self):
+        html = self._html()
+        self.assertRegex(html, r'<option value=""[^>]*>Comme ma boutique</option>')
+        self.assertNotIn("Type de produits de la boutique", html)
+
+    def test_cover_has_a_big_button_with_name_and_preview(self):
+        html = self._html()
+        block = re.search(r'<label class="hf-sa-file".*?</label>', html, re.S).group(0)
+        for marker in ('data-lucide="image-plus"', "Choisir une photo", 'name="cover_image"'):
+            self.assertIn(marker, block)
+        self.assertIn('x-text="name"', html)
+        self.assertIn(':src="url"', html)
+
     def test_csrf_enforced_post_succeeds(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.user)

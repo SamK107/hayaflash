@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import FlashSaleProduct, Product, ProductMedia
@@ -81,6 +82,22 @@ class NewProductPayloadSerializer(serializers.Serializer):
     stock = serializers.IntegerField(min_value=0)
     unit = serializers.CharField(max_length=50, required=False, default="piece")
 
+    def get_fields(self):
+        """Lot E : reglage actif, `choices` (touches a l'ecran) peut remplacer
+        le nom, que le serveur compose. Coupe : champs inchanges, `choices` ignore."""
+        fields = super().get_fields()
+        if getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False):
+            fields["name"] = serializers.CharField(
+                max_length=255, required=False, allow_blank=True, default=""
+            )
+            fields["choices"] = serializers.DictField(required=False)
+        return fields
+
+    def validate(self, attrs):
+        if "choices" not in attrs and not attrs.get("name"):
+            raise serializers.ValidationError({"name": "Ce champ ne peut être vide."})
+        return attrs
+
 
 class FlashSaleProductMutationSerializer(serializers.Serializer):
     """Une ligne de la grille "Publication rapide" (produit existant OU
@@ -100,6 +117,16 @@ class FlashSaleProductMutationSerializer(serializers.Serializer):
     price_confirm = serializers.CharField(required=False, allow_blank=True, max_length=20)
     display_order = serializers.IntegerField(required=False, default=0)
     is_active = serializers.BooleanField(required=False, default=True)
+
+    def get_fields(self):
+        """Lot E : en mode simple, la page envoie aussi le « Prix » saisi, pour
+        qu'un prix vide ne devienne pas le prix catalogue. Coupe : ignore."""
+        fields = super().get_fields()
+        if getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False):
+            fields["paid_price"] = serializers.DecimalField(
+                max_digits=12, decimal_places=0, required=False, allow_null=True
+            )
+        return fields
 
     def validate(self, attrs):
         if not attrs.get("product_id") and not attrs.get("product_new"):
