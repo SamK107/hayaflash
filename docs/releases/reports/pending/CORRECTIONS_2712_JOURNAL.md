@@ -81,3 +81,5 @@ corbeille, vignettes.
 Textes : « Pas de connexion. Vérifie ton réseau puis réessaie. » · « Connexion coupée. Vérifie ton
 réseau et ta vente avant de réessayer. » · « Supprimer définitivement « X » ? Impossible de revenir
 en arrière. »
+
+Suite complète après ces corrections : 3478 réussis, 10 ignorés, 1171 sous-tests, 8 min 33 s ; `ruff` propre.
