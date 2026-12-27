@@ -220,6 +220,24 @@ class SimpleScreenTests(SimpleProductBase):
         opened = self.post(article_type="Chaussures", display_order="abc").content.decode()
         self.assertIn('data-more="1"', opened)
 
+    def test_more_options_opens_when_needed_after_error(self):
+        opened = (
+            {"article_type": "Autre"},  # « Autre » sans nom : le champ Nom est attendu
+            {"article_type": "Chaussures", "description": "Tres jolies"},
+            {"article_type": "Chaussures", "unit": "paire"},
+            {"article_type": "Chaussures", "display_order": "3"},
+            {"article_type": "Chaussures", "name": "Mes belles"},
+            {"article_type": "Chaussures", "state": "Neuf"},
+        )
+        for extra in opened:
+            with self.subTest(extra=extra):
+                html = self.post(price="", **extra).content.decode()
+                self.assertIn('data-more="1"', html)
+        closed = self.post(
+            price="", article_type="Chaussures", unit="piece", display_order="0"
+        ).content.decode()
+        self.assertIn('data-more="0"', closed)
+
     def test_edit_screen_unchanged(self):
         self.post(article_type="Chaussures")
         product = Product.objects.get()

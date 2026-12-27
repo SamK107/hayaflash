@@ -29,7 +29,7 @@ from .services.images import (
     set_image_role,
     set_primary_image,
 )
-from .services.naming import catalog_for
+from .services.naming import OTHER_TYPE, catalog_for
 
 
 def _get_seller(request):
@@ -95,16 +95,30 @@ def product_create_view(request, sale_pk: int):
 
 def _simple_context(form, sale) -> dict:
     chosen = form.choices_data()
-    # « Plus d'options » s'ouvre si l'un de ses champs a une erreur ou est rempli.
-    folded = ("name", "description", "unit", "display_order")
-    more = any(name in form.errors for name in folded) or any(
-        chosen[key] for key in ("state", "brand")
-    )
     return {
         "catalog": catalog_for(sale.effective_category),
         "chosen": chosen,
-        "more_open": more or bool(form.data.get("name")),
+        "more_open": form.is_bound and _more_open(form, chosen),
     }
+
+
+def _more_open(form, chosen: dict) -> bool:
+    """Apres une erreur, « Plus d'options » s'ouvre si un champ replie est
+    rempli ou en erreur, ou si « Autre » attend un nom."""
+    # Champ replie -> valeurs qui comptent comme « non rempli ».
+    folded = {
+        "name": ("",),
+        "description": ("",),
+        "unit": ("", "piece"),
+        "display_order": ("", "0"),
+    }
+    if any(name in form.errors for name in folded):
+        return True
+    if any(form.data.get(name, "").strip() not in empty for name, empty in folded.items()):
+        return True
+    return bool(chosen["state"] or chosen["brand"]) or (
+        chosen["type"] == OTHER_TYPE and not form.data.get("name", "").strip()
+    )
 
 
 @seller_required
