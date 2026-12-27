@@ -47,10 +47,11 @@ corbeille, vignettes.
 
 - `/f/` avant l'ouverture ne montre que le nombre d'articles ; les vignettes de `/s/` montrent
   désormais les photos des ventes à venir (sans prix). À confirmer.
-- Les vignettes chargent la photo entière (1600 px au plus) : pas de miniature générée. Poids à
-  surveiller en données mobiles.
 - Saisie assistée par l'équipe, import grossiste : non concernés.
 - Pas de garde côté serveur contre deux envois séparés (seul le double appui est bloqué).
+
+- Non modifié, à traiter à part : la suppression d'un produit ne supprime pas ses fichiers
+  médias ; le cas d'un produit importé d'un grossiste (Distrib) n'a pas de traitement propre.
 
 ## Retour arrière
 
@@ -64,3 +65,19 @@ corbeille, vignettes.
 - `ruff check . --select E,F,W --ignore E501` : propre. `makemigrations --check` : aucun changement.
 - Aucun build (pas de reconstruction Tailwind ; `static/css/hf-thumbs.css` à part).
 - Méthode : le code a été écrit avant les nouveaux tests (écart au TDD).
+
+## Corrections après relecture et contrôle à l'écran (TDD : tests rouges puis code)
+
+- Vignettes `/s/` : miniatures 200 px (`core/services/thumbnails`), photo illisible ignorée.
+- Publication rapide : retour arrière pendant « Publication... » recharge la page.
+- Migration `0015` : crée les familles de départ absentes, sans toucher aux existantes.
+- Familles et types : grille à deux colonnes à 360 px, mots entiers (non revu à l'écran).
+- « Nouveau produit » : envoi hors ligne bloqué avec message ; coupure pendant l'envoi : bouton
+  réactivé avec message. Un réseau qui traîne sans se couper n'est pas détecté.
+- Suppression refusée : messages propres au mode simple (« Décoche « En vente »… ») ; pas de
+  corbeille sur la fiche quand le refus est certain. Grille avancée : messages inchangés.
+- Publication rapide : retoucher la famille choisie n'efface rien.
+
+Textes : « Pas de connexion. Vérifie ton réseau puis réessaie. » · « Connexion coupée. Vérifie ton
+réseau et ta vente avant de réessayer. » · « Supprimer définitivement « X » ? Impossible de revenir
+en arrière. »
