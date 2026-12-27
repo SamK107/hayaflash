@@ -78,7 +78,7 @@
       {% if not flash_sale.cover_image %}
       <p class="text-xs font-bold text-primary uppercase tracking-wider mb-1">{{ seller_name }}{% if shop_orders %}<span style="text-transform:none;font-weight:400;opacity:.75"> · {{ shop_orders }} commandes</span>{% endif %}</p>
       {% endif %}
-      <h1 class="text-2xl font-black text-gray-900 leading-tight mb-2">{{ flash_sale.title }}</h1>
+      <h1 class="text-2xl font-black text-gray-900 leading-tight mb-2">{{ flash_sale.title }}</h1>{% if product_line %}<span class="hf-products mb-2">{{ product_line }}</span>{% endif %}
       {% if flash_sale.description %}
       {% include "partials/_description.html" with text=flash_sale.description css="text-sm text-gray-600 leading-relaxed" %}
       {% endif %}

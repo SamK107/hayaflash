@@ -100,10 +100,22 @@ class PageTests(LineBase):
         self.assertIn('<span class="hf-products">Robes · Sacs</span>', html)
         self.assertIn('<meta property="og:description" content="Robes · Sacs — Vente flash par', html)
         self.assertIn('<meta property="og:title" content="Trouve ta paire — HayaFlash">', html)
-        self.assertIn(
-            "Montres",
-            self._html(reverse("public_flash_sale", args=[self.later.public_slug])),
-        )
+
+    @ON
+    def test_public_page_before_the_opening(self):
+        response = self.client.get(reverse("public_flash_sale", args=[self.later.public_slug]))
+        self.assertEqual(response.context["page_state"], "waiting")
+        html = response.content.decode()
+        self.assertRegex(html, r'(?s)<h1[^>]*>À ne pas rater</h1>\s*<span class="hf-products[^"]*">Montres</span>')
+        self.assertIn("css/hf-headline", html)
+
+    @ON
+    def test_ended_sale_page_is_unchanged(self):
+        self.live.status = "completed"
+        self.live.save()
+        response = self.client.get(self.public)
+        self.assertEqual(response.context["page_state"], "ended")
+        self.assertNotIn('class="hf-products', response.content.decode())
 
     @ON
     def test_lists_and_htmx_fragment(self):
