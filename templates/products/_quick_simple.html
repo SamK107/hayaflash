@@ -37,7 +37,7 @@ memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcom
         <div class="space-y-4">
           <fieldset class="hf-simple-group">
             <legend class="hf-label">Famille</legend>
-            <div class="hf-simple-grid">
+            <div class="hf-simple-grid hf-simple-words">
               {% for f in catalog.families %}
               <button type="button" class="hf-simple-chip" data-value="{{ f.code }}" @click="chooseFamily(row, $el.dataset.value)"
                       :class="{ 'is-on': row.choices.family === $el.dataset.value }" :aria-pressed="row.choices.family === $el.dataset.value">
@@ -51,7 +51,7 @@ memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcom
           <template x-if="row.choices.family === '{{ f.code }}'">
             <fieldset class="hf-simple-group">
               <legend class="hf-label">Type d'article</legend>
-              <div class="hf-simple-grid">
+              <div class="hf-simple-grid hf-simple-words">
                 {% for t in f.types %}
                 <button type="button" class="hf-simple-chip" data-value="{{ t.code }}" @click="chooseType(row, $el.dataset.value)"
                         :class="{ 'is-on': row.choices.type === $el.dataset.value }" :aria-pressed="row.choices.type === $el.dataset.value">

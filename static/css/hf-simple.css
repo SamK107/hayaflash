@@ -3,6 +3,9 @@
 .hf-simple-group { border: 0; padding: 0; min-width: 0; }
 .hf-simple-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: 0.5rem; }
 .hf-simple-sizes { grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr)); }
+/* Familles et types : deux colonnes a 360 px, aucun mot coupe au milieu. */
+.hf-simple-words { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
+.hf-simple-words .hf-simple-chip > span, .hf-simple-words button.hf-simple-chip { overflow-wrap: break-word; }
 .hf-simple-chip { position: relative; display: block; cursor: pointer; }
 .hf-simple-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .hf-simple-chip > span, button.hf-simple-chip {

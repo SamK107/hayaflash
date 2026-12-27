@@ -4,7 +4,7 @@
 
   <fieldset class="hf-simple-group">
     <legend class="hf-label">Famille</legend>
-    <div class="hf-simple-grid">
+    <div class="hf-simple-grid hf-simple-words">
       {% for f in catalog.families %}
       <label class="hf-simple-chip">
         <input type="radio" name="family" value="{{ f.code }}" @change="pickFamily($el.value)"{% if chosen.family == f.code %} checked{% endif %}>
@@ -17,7 +17,7 @@
   {% for f in catalog.families %}
   <fieldset class="hf-simple-group" data-family="{{ f.code }}" x-show="family === $el.dataset.family" :disabled="family !== $el.dataset.family"{% if chosen.family != f.code %} x-cloak{% endif %}>
     <legend class="hf-label">Type d'article</legend>
-    <div class="hf-simple-grid">
+    <div class="hf-simple-grid hf-simple-words">
       {% for t in f.types %}
       <label class="hf-simple-chip">
         <input type="radio" name="article_type" value="{{ t.code }}" @change="pick('type', $el.value)"{% if chosen.family == f.code and chosen.type == t.code %} checked{% endif %}>
