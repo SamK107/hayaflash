@@ -1,6 +1,8 @@
 # Lot F — Accroche de vente et ligne de produits
 
-Statut : **validée le 27/12**, avec les précisions du § 8 (elles priment).
+Validée le 27/12. Écriture libre du titre conservée.
+Les précisions du § 8 priment. En particulier, « Ce soir », « Matin », « Week-end » et « Prix barré »
+se vérifient sur la date de début et les prix **de la vente**, jamais sur le moment où on la crée.
 Branche : `task/titre-vente` (depuis `integration/spec06-fil`, `eb3d2e0`).
 
 ## 1. But
@@ -39,9 +41,9 @@ Conditions (l'accroche n'est proposée que si elle est vraie) :
 | Condition | Proposée |
 |---|---|
 | Toujours | toujours |
-| Ce soir | vente du jour commençant à 17 h ou après |
+| Soir | vente commençant à 17 h ou après (0 h - 4 h 59 comprises), quel que soit le jour |
 | Matin | vente commençant avant 12 h |
-| Week-end | vente du samedi ou du dimanche |
+| Week-end | jour de la vente samedi ou dimanche (la nuit compte pour la veille) |
 | Prix barré | au moins un produit avec un prix barré affiché |
 | Au choix seulement | jamais d'office ; accessible avec les flèches |
 
@@ -56,7 +58,7 @@ la liste est remplacée par une autre. Si la liste est vide, les titres du lot B
 | Type | Accroches | Condition |
 |---|---|---|
 | Tous | « À ne pas rater » · « Choisis pour toi » · « Fais-toi plaisir » | Toujours |
-| Tous | « La vente de ce soir » | Ce soir |
+| Tous | « La vente du soir » | Soir |
 | Tous | « Les bonnes affaires du matin » | Matin |
 | Tous | « Spécial week-end » | Week-end |
 | Tous | « Prix en baisse » | Prix barré |
@@ -97,9 +99,10 @@ En marge : le message du marché fermé dirait « jusqu'à minuit » au lieu de 
 
 ## 8. Précisions de validation (27/12)
 
-1. **Date de la vente.** « Ce soir », « Matin » et « Week-end » se vérifient sur la date et l'heure
+1. **Date de la vente.** « Soir » (ex « Ce soir »), « Matin » et « Week-end » se vérifient sur la date et l'heure
    de début de la vente, jamais sur celles de sa création (une vente de 0 h à 4 h 59 appartient au
-   soir de la veille). Si la date ou un prix change, une accroche devenue fausse est remplacée.
+   soir de la veille). La vente pouvant être pour un autre jour, « La vente de ce soir » devient
+   « La vente du soir ». Si la date ou un prix change, une accroche devenue fausse est remplacée.
 2. **Titre stable après publication.** Une fois la vente publiée, le titre ne change plus tout
    seul : affiche et lien partagé restent cohérents. Les flèches restent un geste volontaire de la
    vendeuse. Seule exception : l'accroche de la liste devenue fausse ; elle est remplacée, la
