@@ -25,8 +25,8 @@ Aucune migration, aucune `ProductVariant`. Saisie assistée, import grossiste, �
 | Écran | Textes |
 |---|---|
 | Nouveau produit | « Type d'article », « Pour qui », « Couleur », « Taille », « Prix (FCFA) », « Quantité », « − », « + » (lus « Enlever 1 », « Ajouter 1 »), « Plus d'options », « État », « Marque », « Nom de la marque », « Nom » |
-| Publication rapide | « Mode avancé », « Mode simple », « L'ancien prix sera barré. La cliente paie le prix. », « En vente », « Nouveau produit », « Ancien prix (facultatif) », « Retirer cette ligne » |
-| Erreurs | « Choisis le type d'article. », « Mets le prix. », « L'ancien prix doit être plus grand que le prix. », « Choix non reconnu. Recharge la page puis recommence. », « Marque trop longue (40 caractères au plus). », « Ce champ ne peut être vide. » (API) |
+| Publication rapide | « Mode avancé », « Mode simple », « L'ancien prix sera barré. La cliente paie le prix. », « En vente », « Nouveau produit », « Ancien prix (facultatif) », « Retirer cette ligne », « Publier » (retrait seul), « Modifications enregistrées. » |
+| Erreurs | « Choisis le type d'article. », « Mets le prix. », « Mets la quantité. », « L'ancien prix doit être plus grand que le prix. », « Choix non reconnu. Recharge la page puis recommence. », « Marque trop longue (40 caractères au plus). », « Ce champ ne peut être vide. » (API) |
 | Plus d'options (vente) | « Comme ma boutique », « Choisir une photo » |
 
 ## Décisions
@@ -38,6 +38,22 @@ Aucune migration, aucune `ProductVariant`. Saisie assistée, import grossiste, �
 - Mode simple : une nouvelle ligne démarre à la quantité 1 (0 en mode avancé, inchangé).
 - Mode simple, vente en cours : prix d'un produit déjà en vente non modifiable.
 
+## Corrections après relecture
+
+- Publication rapide simple : toute ligne cochée au prix non figé demande un prix > 0, produit existant
+  compris. La page envoie `paid_price` ; le serveur refuse (« Mets le prix. ») s'il est vide ou nul.
+- Décocher « En vente » retire le produit de la vente (`is_active=false`, prix et ordre du lien, stock
+  inchangé). Un refus (produit commandé, vente en cours) s'affiche sur la ligne. Un lien inactif se
+  recharge décoché. Publier reste possible pour un retrait seul.
+- Nouveau produit : après erreur, « Plus d'options » s'ouvre si « Autre » sans nom, ou champ replié
+  rempli ou en erreur.
+- Nouveau produit de la Publication rapide : quantité vide ou 0 refusée à l'écran (pas par le serveur) ;
+  à l'échec, défilement jusqu'à la première ligne en erreur ; erreurs du serveur sur leur ligne.
+- Limite : le contrôle du prix par le serveur ne porte que sur les envois qui contiennent `paid_price`
+  (la page en mode simple).
+- **Non corrigé, à la demande du pilote** : le mineur 4 de la relecture, sur le mode avancé. Le mode
+  avancé est inchangé (un prix vidé y retire la promo, décocher n'y retire pas le produit).
+
 ## Contrôle à l'écran (téléphone, 360 à 375 px)
 
 1. Nouveau produit : photo, type, pour qui, couleur, taille, prix, quantité ; vérifier le nom et la description créés.
@@ -48,6 +64,8 @@ Aucune migration, aucune `ProductVariant`. Saisie assistée, import grossiste, �
 6. Produit existant : Prix sous le catalogue (barré), égal (rien), au-dessus (rien).
 7. « Publier ma vente » > « Plus d'options » : les trois corrections.
 8. Interrupteur coupé : écrans actuels.
+9. Vider le prix d'un produit en promo puis Publier : « Mets le prix. », la page défile jusqu'à la ligne.
+10. Décocher « En vente », Publier, recharger : la ligne reste décochée et le produit n'est plus en vente.
 
 ## Points ouverts
 
