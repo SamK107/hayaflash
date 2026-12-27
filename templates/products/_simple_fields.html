@@ -1,20 +1,34 @@
 {% comment %}Nouveau produit sans ecrire (lot E). Inclus par product_form.html.{% endcomment %}
-<div class="hf-simple space-y-5" x-data="simpleProduct()" data-size-groups="{% for t in catalog.types %}{{ t.value }}:{{ t.sizes }};{% endfor %}">
+{{ catalog|json_script:"hf-simple-catalog" }}
+<div class="hf-simple space-y-5" x-data="simpleProduct()">
 
   <fieldset class="hf-simple-group">
-    <legend class="hf-label">Type d'article</legend>
+    <legend class="hf-label">Famille</legend>
     <div class="hf-simple-grid">
-      {% for t in catalog.types %}
+      {% for f in catalog.families %}
       <label class="hf-simple-chip">
-        <input type="radio" name="article_type" value="{{ t.value }}" @change="pick('type', $el.value)"{% if chosen.type == t.value %} checked{% endif %}>
-        <span><i data-lucide="{{ t.icon }}" aria-hidden="true"></i>{{ t.value }}</span>
+        <input type="radio" name="family" value="{{ f.code }}" @change="pickFamily($el.value)"{% if chosen.family == f.code %} checked{% endif %}>
+        <span><i data-lucide="{{ f.icon }}" aria-hidden="true"></i>{{ f.name }}</span>
       </label>
       {% endfor %}
     </div>
   </fieldset>
 
-  {% if catalog.for_whom %}
-  <fieldset class="hf-simple-group">
+  {% for f in catalog.families %}
+  <fieldset class="hf-simple-group" data-family="{{ f.code }}" x-show="family === $el.dataset.family" :disabled="family !== $el.dataset.family"{% if chosen.family != f.code %} x-cloak{% endif %}>
+    <legend class="hf-label">Type d'article</legend>
+    <div class="hf-simple-grid">
+      {% for t in f.types %}
+      <label class="hf-simple-chip">
+        <input type="radio" name="article_type" value="{{ t.code }}" @change="pick('type', $el.value)"{% if chosen.family == f.code and chosen.type == t.code %} checked{% endif %}>
+        <span><i data-lucide="{{ t.icon }}" aria-hidden="true"></i>{{ t.name }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+
+  <fieldset class="hf-simple-group" x-show="applies.forWhom" :disabled="!applies.forWhom" x-cloak>
     <legend class="hf-label">Pour qui</legend>
     <div class="hf-simple-grid">
       {% for p in catalog.for_whom %}
@@ -25,14 +39,13 @@
       {% endfor %}
     </div>
   </fieldset>
-  {% endif %}
 
-  <fieldset class="hf-simple-group">
+  <fieldset class="hf-simple-group" x-show="applies.colors" :disabled="!applies.colors" x-cloak>
     <legend class="hf-label">Couleur</legend>
     <div class="hf-simple-grid">
       {% for color in catalog.colors %}
       <label class="hf-simple-chip">
-        <input type="radio" name="color" value="{{ color.value }}" @click="untap($el, 'color')"{% if chosen.color == color.value %} checked{% endif %}>
+        <input type="checkbox" name="colors" value="{{ color.value }}"{% if color.value in chosen.colors %} checked{% endif %}>
         <span><b class="hf-simple-dot" style="background:{{ color.hex }}" aria-hidden="true"></b>{{ color.value }}</span>
       </label>
       {% endfor %}
@@ -86,19 +99,10 @@
         </div>
       </fieldset>
 
-      <fieldset class="hf-simple-group">
-        <legend class="hf-label">Marque</legend>
-        <div class="hf-simple-grid">
-          {% for brand in catalog.brands %}
-          <label class="hf-simple-chip">
-            <input type="radio" name="brand" value="{{ brand }}" @click="untap($el, 'brand')"{% if chosen.brand == brand %} checked{% endif %}>
-            <span>{{ brand }}</span>
-          </label>
-          {% endfor %}
-        </div>
-        <input type="text" name="brand_other" class="hf-input" maxlength="40" value="{{ chosen.brand_other }}"
-               aria-label="Nom de la marque" placeholder="Nom de la marque" x-show="brand === 'Autre marque'" x-cloak>
-      </fieldset>
+      <div>
+        <label class="hf-label" for="hf-brand">Marque (facultatif)</label>
+        <input type="text" name="brand" id="hf-brand" class="hf-input" maxlength="40" value="{{ chosen.brand }}">
+      </div>
 
       <div>
         <label class="hf-label" for="{{ form.name.id_for_label }}">Nom</label>

@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -22,6 +23,7 @@ from .services.crud import (
     create_product,
     update_product,
 )
+from .services.deletion import DeletionRefused, delete_catalog_product
 from .services.images import (
     delete_product_image,
     max_photos_for,
@@ -29,7 +31,7 @@ from .services.images import (
     set_image_role,
     set_primary_image,
 )
-from .services.naming import OTHER_TYPE, catalog_for
+from .services.naming import OTHER_TYPE, screen_catalog
 
 
 def _get_seller(request):
@@ -64,7 +66,7 @@ def product_create_view(request, sale_pk: int):
     form = ProductForm(
         request.POST or None,
         request.FILES or None,
-        simple_for=(seller, sale.effective_category) if simple else None,
+        simple_for=seller if simple else None,
     )
 
     if request.method == "POST" and form.is_valid():
@@ -89,14 +91,17 @@ def product_create_view(request, sale_pk: int):
 
     context = {"form": form, "sale": sale, "simple": simple}
     if simple:
-        context.update(_simple_context(form, sale))
+        context.update(_simple_context(form, seller, sale))
     return render(request, "products/product_form.html", context)
 
 
-def _simple_context(form, sale) -> dict:
+def _simple_context(form, seller, sale) -> dict:
+    catalog = screen_catalog(seller, sale.effective_category)
     chosen = form.choices_data()
+    if not form.is_bound:
+        chosen["family"] = catalog["selected"]
     return {
-        "catalog": catalog_for(sale.effective_category),
+        "catalog": catalog,
         "chosen": chosen,
         "more_open": form.is_bound and _more_open(form, chosen),
     }
@@ -177,11 +182,38 @@ def product_edit_view(request, sale_pk: int, pk: int):
             "sale_price": fsp.promo_price,
             "can_change_sale_price": sale_lock.edit_mode(sale) != sale_lock.LIVE,
             "price_alert": price_alert,
+            "can_delete": getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False),
             "photos": product.media.filter(media_type=ProductMedia.MediaType.IMAGE),
             "roles": ProductMedia.Role.choices,
             "max_photos": max_photos_for(product),
         },
     )
+
+
+@seller_required
+@require_POST
+def product_delete_view(request, sale_pk: int, pk: int):
+    """Corbeille de la fiche produit : memes regles que la Publication rapide."""
+    if not getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False):
+        raise Http404
+    seller = _get_seller(request)
+    sale = get_object_or_404(FlashSale, pk=sale_pk, owner=seller)
+    link = get_object_or_404(
+        FlashSaleProduct.objects.select_related("product"),
+        flash_sale=sale,
+        product_id=pk,
+        product__owner=seller,
+    )
+    if sale_lock.edit_mode(sale) == sale_lock.LOCKED:  # F-192
+        return _refuse(request, sale, sale_lock.MSG_LOCKED)
+    name = link.product.name
+    try:
+        delete_catalog_product(product=link.product, seller=seller, request=request)
+    except DeletionRefused as exc:
+        messages.error(request, str(exc).replace("masquez-le à la place", "décoche « En vente »"))
+    else:
+        messages.success(request, f"« {name} » supprimé.")
+    return redirect("flash_sales:detail", pk=sale.pk)
 
 
 @seller_required
@@ -246,7 +278,7 @@ def quick_publish_view(request, flash_sale_pk: int):
         {
             "flash_sale": sale,
             "simple": simple,
-            "catalog": catalog_for(sale.effective_category) if simple else None,
+            "catalog": screen_catalog(seller, sale.effective_category) if simple else None,
             "is_live_sale": mode == sale_lock.LIVE,
             # F-193 : acces direct au catalogue de ses grossistes.
             "wholesaler_invites": accepted_invites_for(seller)

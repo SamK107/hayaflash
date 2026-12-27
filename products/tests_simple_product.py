@@ -14,16 +14,17 @@ from accounts.models import SellerProfile
 from accounts.services.suspension import suspend_shop
 from products.models import FlashSaleProduct, Product, StockMovement
 from products.services.crud import create_product
-from products.services.naming import catalog_for, compose_product, propose_product_name
+from products.services.naming import compose_product, propose_product_name, screen_catalog
 from products.testing_simple import SimpleProductBase
 
 ON = override_settings(HAYAFLASH_SIMPLE_PRODUCT=True)
 
 
 class ComposeTests(SimpleProductBase):
-    def compose(self, category="chaussures", name="", description="", **choices):
+    def compose(self, family="chaussures", name="", description="", **choices):
+        choices = {"family": family, **choices}
         return compose_product(
-            seller=self.seller, category=category, choices=choices,
+            seller=self.seller, choices=choices,
             name=name, description=description,
         )
 
@@ -39,7 +40,7 @@ class ComposeTests(SimpleProductBase):
             self.assertNotIn(word, (data["name"] + data["description"]).lower())
 
     def test_other_brand_written(self):
-        data = self.compose(type="Sandales", brand="Autre marque", brand_other="  Bata  ")
+        data = self.compose(type="Sandales", brand="  Bata  ")
         self.assertEqual(data["name"], "Sandales Bata")
         self.assertEqual(data["characteristics"]["marque"], "Bata")
 
@@ -48,7 +49,8 @@ class ComposeTests(SimpleProductBase):
         self.assertEqual(data["description"], "Taille : 38, 39, 40 · Neuf")
         self.assertEqual(
             data["characteristics"],
-            {"type": "Chaussures", "tailles": ["38", "39", "40"], "etat": "Neuf"},
+            {"famille": "chaussures", "type": "Chaussures", "tailles": ["38", "39", "40"],
+             "etat": "Neuf"},
         )
 
     def test_written_description_is_kept(self):
@@ -86,46 +88,43 @@ class ComposeTests(SimpleProductBase):
 
     def test_values_outside_lists_are_refused(self):
         bad = (
-            {"type": "Robe"},  # pas un type de la categorie Chaussures
+            {"type": "Robe"},  # pas un type de la famille Chaussures
+            {"family": "vehicules"},
             {"type": "Chaussures", "color": "Turquoise"},
+            {"type": "Chaussures", "colors": ["Noir", "Turquoise"]},
             {"type": "Chaussures", "for_whom": "Bebe"},
             {"type": "Chaussures", "sizes": ["99"]},
-            {"type": "Chaussures", "sizes": "38"},
             {"type": "Chaussures", "state": "Comme neuf"},
-            {"type": "Chaussures", "brand": "Gucci"},
+            {"type": "Chaussures", "brand": "x" * 41},
             {"type": ["Chaussures"]},
         )
         for choices in bad:
             with self.subTest(choices=choices), self.assertRaises(ValidationError):
                 self.compose(**choices)
-        with self.assertRaises(ValidationError):
-            self.compose(type="Chaussures", brand="Autre marque", brand_other="x" * 41)
 
     def test_size_lists_follow_type_and_person(self):
         ok = (
-            {"type": "Robe", "sizes": ["XS", "3XL"]},
-            {"type": "Pantalon", "sizes": ["28", "44"]},
-            {"type": "Robe", "for_whom": "Enfant", "sizes": ["2 ans", "14 ans"]},
+            ("mode", {"type": "Robe", "sizes": ["XS", "3XL"]}),
+            ("mode", {"type": "Jean", "sizes": ["28", "44"]}),
+            ("mode", {"type": "Robe", "for_whom": "Enfant", "sizes": ["2 ans", "14 ans"]}),
+            ("chaussures", {"type": "Babouches", "sizes": ["36", "46"]}),
+            ("chaussures", {"type": "Baskets", "for_whom": "Enfant", "sizes": ["20", "35"]}),
+            ("parfums", {"type": "Parfum", "sizes": ["3 ml", "6 ml", "12 ml", "100 ml"]}),
         )
-        for choices in ok:
+        for family, choices in ok:
             with self.subTest(choices=choices):
-                self.compose(category="mode", **choices)
-        for choices in ({"type": "Sac", "sizes": ["M"]}, {"type": "Pantalon", "sizes": ["M"]}):
+                self.compose(family, **choices)
+        refused = (
+            ("mode", {"type": "Pagne", "sizes": ["M"]}),
+            ("mode", {"type": "Voile/Hijab", "sizes": ["M"]}),
+            ("mode", {"type": "Pantalon", "sizes": ["M"]}),
+            ("parfums", {"type": "Encens (wusulan)", "sizes": ["3 ml"]}),
+            ("beaute", {"type": "Savon", "sizes": ["50 ml"]}),
+            ("chaussures", {"type": "Baskets", "for_whom": "Enfant", "sizes": ["46"]}),
+        )
+        for family, choices in refused:
             with self.subTest(choices=choices), self.assertRaises(ValidationError):
-                self.compose(category="mode", **choices)
-        self.compose(category="beaute", type="Parfum", sizes=["50 ml"])
-        with self.assertRaises(ValidationError):
-            self.compose(category="beaute", type="Savon", sizes=["50 ml"])
-        with self.assertRaises(ValidationError):
-            self.compose(category="maison", type="Lampe", for_whom="Femme")
-
-    def test_lists_per_category(self):
-        types = [t["value"] for t in catalog_for("maison")["types"]]
-        self.assertEqual(types, ["Drap", "Rideau", "Tapis", "Marmite", "Vaisselle", "Lampe", "Autre"])
-        for category in ("autre", "", "inconnue"):
-            self.assertEqual([t["value"] for t in catalog_for(category)["types"]], ["Autre"])
-        self.assertEqual(catalog_for("maison")["for_whom"], [])
-        self.assertEqual(len(catalog_for("mode")["colors"]), 14)
+                self.compose(family, **choices)
 
 
 @ON
@@ -134,14 +133,14 @@ class SimpleScreenTests(SimpleProductBase):
         return reverse("products:create", args=[(sale or self.sale).pk])
 
     def post(self, sale=None, **data):
-        payload = {"price": "5000", "stock_initial": "1"}
+        payload = {"price": "5000", "stock_initial": "1", "family": "chaussures"}
         payload.update(data)
         return self.client.post(self.url(sale), payload)
 
     def test_field_order_and_more_options(self):
         html = self.client.get(self.url()).content.decode()
         order = [
-            'name="image"', 'name="article_type"', 'name="for_whom"', 'name="color"',
+            'name="image"', 'name="family"', 'name="article_type"', 'name="for_whom"', 'name="colors"',
             'name="sizes"', 'name="price"', 'name="stock_initial"', "Plus d'options",
             'name="state"', 'name="brand"', 'name="name"', 'name="description"',
             'name="unit"', 'name="display_order"',
@@ -151,19 +150,26 @@ class SimpleScreenTests(SimpleProductBase):
         self.assertEqual(positions, sorted(positions))
         for text in ("Enlever 1", "Ajouter 1", "Ajouter le produit", "Prix (FCFA)", "Quantité"):
             self.assertIn(text, html)
-        self.assertNotIn(" checked", html)  # rien n'est coche d'avance
+        # Seule la famille (celle du type de la vente) est preselectionnee.
+        self.assertEqual(html.count(" checked"), 1)
+        self.assertRegex(html, r'value="chaussures"[^>]*checked')
         self.assertNotRegex(html, r"\son[a-z]+=")
         self.assertRegex(html, r'name="stock_initial"[^>]*value="1"')
 
-    def test_types_follow_sale_category(self):
-        sale = self.make_sale(category="maison", title="Maison")
-        html = self.client.get(self.url(sale)).content.decode()
-        self.assertIn('value="Marmite"', html)
-        self.assertNotIn('value="Sandales"', html)
-        self.assertNotIn('name="for_whom"', html)
+    def test_every_family_offered_whatever_the_sale(self):
+        for category, selected in (("maison", "maison"), ("autre", "")):
+            sale = self.make_sale(category=category, title=category)
+            self.seller.category = ""
+            self.seller.save()
+            html = self.client.get(self.url(sale)).content.decode()
+            self.assertIn('value="Marmite"', html)
+            self.assertIn('value="Sandales"', html)
+            self.assertEqual(screen_catalog(self.seller, category)["selected"], selected)
 
     def test_post_minimal_creates_and_attaches_product(self):
-        response = self.post(article_type="Chaussures", for_whom="Femme", color="Noir")
+        response = self.post(
+            article_type="Chaussures", for_whom="Femme", colors="Noir"
+        )
         self.assertRedirects(response, reverse("flash_sales:detail", args=[self.sale.pk]))
         product = Product.objects.get()
         self.assertEqual(product.name, "Chaussures femme · Noir")
@@ -175,7 +181,8 @@ class SimpleScreenTests(SimpleProductBase):
         )
         self.assertEqual(
             product.characteristics,
-            {"type": "Chaussures", "pour_qui": "Femme", "couleur": "Noir"},
+            {"famille": "chaussures", "type": "Chaussures", "pour_qui": "Femme",
+             "couleurs": ["Noir"]},
         )
 
     def test_details_and_options_saved(self):
@@ -208,10 +215,12 @@ class SimpleScreenTests(SimpleProductBase):
 
     def test_choices_kept_after_error(self):
         html = self.post(
-            article_type="Chaussures", color="Rouge", sizes=["41"], price=""
+            article_type="Chaussures", colors=["Rouge", "Noir"],
+            sizes=["41"], price=""
         ).content.decode()
         self.assertRegex(html, r'value="Chaussures"[^>]*checked')
         self.assertRegex(html, r'value="Rouge"[^>]*checked')
+        self.assertRegex(html, r'value="Noir"[^>]*checked')
         self.assertRegex(html, r'value="41"[^>]*checked')
 
     def test_more_options_opens_on_error(self):

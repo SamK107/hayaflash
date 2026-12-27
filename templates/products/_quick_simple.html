@@ -28,29 +28,42 @@ memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcom
             <input type="checkbox" class="qp-check" x-model="row.selected">En vente
           </label>
         </div>
-        <template x-if="row.isNew">
-          <button type="button" class="qp-iconbtn text-gray-500" aria-label="Retirer cette ligne" @click="deleteRow(idx)">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
-        </template>
+        <button type="button" class="qp-iconbtn text-gray-500" :aria-label="row.isNew ? 'Retirer cette ligne' : 'Supprimer ce produit'" @click="deleteRow(idx)">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
       </div>
 
       <template x-if="row.isNew">
         <div class="space-y-4">
           <fieldset class="hf-simple-group">
-            <legend class="hf-label">Type d'article</legend>
+            <legend class="hf-label">Famille</legend>
             <div class="hf-simple-grid">
-              {% for t in catalog.types %}
-              <button type="button" class="hf-simple-chip" @click="chooseType(row, '{{ t.value }}')"
-                      :class="{ 'is-on': row.choices.type === '{{ t.value }}' }" :aria-pressed="row.choices.type === '{{ t.value }}'">
-                <i data-lucide="{{ t.icon }}" aria-hidden="true"></i>{{ t.value }}
+              {% for f in catalog.families %}
+              <button type="button" class="hf-simple-chip" data-value="{{ f.code }}" @click="chooseFamily(row, $el.dataset.value)"
+                      :class="{ 'is-on': row.choices.family === $el.dataset.value }" :aria-pressed="row.choices.family === $el.dataset.value">
+                <i data-lucide="{{ f.icon }}" aria-hidden="true"></i>{{ f.name }}
               </button>
               {% endfor %}
             </div>
           </fieldset>
 
-          {% if catalog.for_whom %}
-          <fieldset class="hf-simple-group">
+          {% for f in catalog.families %}
+          <template x-if="row.choices.family === '{{ f.code }}'">
+            <fieldset class="hf-simple-group">
+              <legend class="hf-label">Type d'article</legend>
+              <div class="hf-simple-grid">
+                {% for t in f.types %}
+                <button type="button" class="hf-simple-chip" data-value="{{ t.code }}" @click="chooseType(row, $el.dataset.value)"
+                        :class="{ 'is-on': row.choices.type === $el.dataset.value }" :aria-pressed="row.choices.type === $el.dataset.value">
+                  <i data-lucide="{{ t.icon }}" aria-hidden="true"></i>{{ t.name }}
+                </button>
+                {% endfor %}
+              </div>
+            </fieldset>
+          </template>
+          {% endfor %}
+
+          <fieldset class="hf-simple-group" x-show="rowApplies(row).forWhom">
             <legend class="hf-label">Pour qui</legend>
             <div class="hf-simple-grid">
               {% for p in catalog.for_whom %}
@@ -61,14 +74,13 @@ memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcom
               {% endfor %}
             </div>
           </fieldset>
-          {% endif %}
 
-          <fieldset class="hf-simple-group">
+          <fieldset class="hf-simple-group" x-show="rowApplies(row).colors">
             <legend class="hf-label">Couleur</legend>
             <div class="hf-simple-grid">
               {% for color in catalog.colors %}
-              <button type="button" class="hf-simple-chip" @click="toggleChoice(row, 'color', '{{ color.value }}')"
-                      :class="{ 'is-on': row.choices.color === '{{ color.value }}' }" :aria-pressed="row.choices.color === '{{ color.value }}'">
+              <button type="button" class="hf-simple-chip" @click="toggleColor(row, '{{ color.value }}')"
+                      :class="{ 'is-on': row.choices.colors.includes('{{ color.value }}') }" :aria-pressed="row.choices.colors.includes('{{ color.value }}')">
                 <b class="hf-simple-dot" style="background:{{ color.hex }}" aria-hidden="true"></b>{{ color.value }}
               </button>
               {% endfor %}
@@ -126,17 +138,10 @@ memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcom
                 {% endfor %}
               </div>
             </fieldset>
-            <fieldset class="hf-simple-group">
-              <legend class="hf-label">Marque</legend>
-              <div class="hf-simple-grid">
-                {% for brand in catalog.brands %}
-                <button type="button" class="hf-simple-chip" @click="toggleChoice(row, 'brand', '{{ brand }}')"
-                        :class="{ 'is-on': row.choices.brand === '{{ brand }}' }" :aria-pressed="row.choices.brand === '{{ brand }}'">{{ brand }}</button>
-                {% endfor %}
-              </div>
-              <input type="text" class="hf-input mt-2" maxlength="40" aria-label="Nom de la marque" placeholder="Nom de la marque"
-                     x-show="row.choices.brand === 'Autre marque'" x-model="row.choices.brand_other">
-            </fieldset>
+            <div>
+              <label class="hf-label" :for="'qp-s-brand-' + row.key">Marque (facultatif)</label>
+              <input type="text" class="hf-input" maxlength="40" :id="'qp-s-brand-' + row.key" x-model="row.choices.brand">
+            </div>
             <div>
               <label class="hf-label" :for="'qp-s-name-' + row.key">Nom</label>
               <input type="text" class="hf-input" maxlength="255" :id="'qp-s-name-' + row.key" x-model="row.name">

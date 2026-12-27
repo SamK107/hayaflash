@@ -51,14 +51,15 @@ class ProductForm(forms.ModelForm):
         }
 
     def __init__(self, *args, simple_for=None, **kwargs):
-        """``simple_for=(boutique, categorie)`` : ecran simple « Nouveau produit »
+        """``simple_for=boutique`` : ecran simple « Nouveau produit »
         (lot E). Nom, unite et ordre deviennent facultatifs, quantite 1."""
         super().__init__(*args, **kwargs)
         self.simple_for = simple_for
         if simple_for:
             for name in ("name", "unit", "display_order"):
                 self.fields[name].required = False
-            self.initial.update(stock_initial=1, unit="piece", display_order=0)
+            # « price » : sans cela le champ affiche le 0 par defaut du modele.
+            self.initial.update(stock_initial=1, unit="piece", display_order=0, price=None)
             self.fields["price"].widget.attrs.update(inputmode="numeric", placeholder="")
             self.fields["stock_initial"].widget.attrs.update(inputmode="numeric", placeholder="")
             self.fields["name"].widget.attrs["placeholder"] = ""
@@ -67,13 +68,13 @@ class ProductForm(forms.ModelForm):
         """Les choix touches a l'ecran (champs hors formulaire Django)."""
         get = self.data.get
         return {
+            "family": get("family", ""),
             "type": get("article_type", ""),
             "for_whom": get("for_whom", ""),
-            "color": get("color", ""),
+            "colors": self.data.getlist("colors") if self.data else [],
             "sizes": self.data.getlist("sizes") if self.data else [],
             "state": get("state", ""),
             "brand": get("brand", ""),
-            "brand_other": get("brand_other", ""),
         }
 
     def clean_unit(self):
@@ -85,12 +86,10 @@ class ProductForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         if self.simple_for:
-            seller, category = self.simple_for
             try:
                 cleaned.update(
                     compose_product(
-                        seller=seller,
-                        category=category,
+                        seller=self.simple_for,
                         choices=self.choices_data(),
                         name=cleaned.get("name", ""),
                         description=cleaned.get("description", ""),

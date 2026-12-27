@@ -2,72 +2,52 @@
 
 Calculee a l'affichage a partir des produits actifs de la vente, avec le type
 d'article du lot E (``Product.characteristics["type"]``). Seuls les types connus
-de products/services/naming.py y entrent.
+(liste de depart, anciens types, admin) y entrent.
 """
 
 from __future__ import annotations
 
 import logging
 
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 
 from flash_sales.services.headlines import headlines_enabled
-from products.models import FlashSaleProduct
+from products import catalog_defaults
+from products.models import FlashSaleProduct, ProductType
 
 logger = logging.getLogger(__name__)
 
 MAX_WORDS = 5
 
-# Type d'article (naming.TYPES) -> mot affiche.
+# Type d'article (code enregistre) -> mot affiche : liste de depart et anciens types.
 PLURALS = {
-    "Robe": "Robes",
-    "Boubou": "Boubous",
-    "Chemise": "Chemises",
-    "Pantalon": "Pantalons",
-    "T-shirt": "T-shirts",
-    "Jupe": "Jupes",
-    "Sac": "Sacs",
-    "Foulard": "Foulards",
-    "Chaussures": "Chaussures",
-    "Sandales": "Sandales",
-    "Baskets": "Baskets",
-    "Talons": "Talons",
-    "Bottes": "Bottes",
-    "Parfum": "Parfums",
-    "Crème": "Crèmes",
-    "Maquillage": "Maquillage",
-    "Savon": "Savons",
-    "Huile": "Huiles",
-    "Perruque": "Perruques",
-    "Mèches": "Mèches",
-    "Téléphone": "Téléphones",
-    "Écouteurs": "Écouteurs",
-    "Chargeur": "Chargeurs",
-    "Montre": "Montres",
-    "Télévision": "Télévisions",
-    "Ventilateur": "Ventilateurs",
-    "Riz": "Riz",
-    "Sucre": "Sucre",
-    "Lait": "Lait",
-    "Jus": "Jus",
-    "Épices": "Épices",
-    "Drap": "Draps",
-    "Rideau": "Rideaux",
-    "Tapis": "Tapis",
-    "Marmite": "Marmites",
-    "Vaisselle": "Vaisselle",
-    "Lampe": "Lampes",
+    **{t[0]: t[1] for family in catalog_defaults.FAMILIES for t in family[5]},
+    **catalog_defaults.LEGACY_PLURALS,
 }
 
 
-def format_line(types) -> str:
+def plural_map() -> dict[str, str]:
+    """``PLURALS`` complete par la base (noms et pluriels regles dans l'admin).
+    Types desactives compris : leurs produits existent toujours."""
+    words = dict(PLURALS)
+    try:
+        with transaction.atomic():
+            rows = ProductType.objects.values_list("code", "name", "plural")
+            words.update({code: plural or name for code, name, plural in rows})
+    except DatabaseError:
+        logger.exception("Types d'article illisibles")
+    return words
+
+
+def format_line(types, plurals=PLURALS) -> str:
     """Sans doublon, dans l'ordre recu, cinq au plus puis « … »."""
-    words = list(dict.fromkeys(PLURALS[t] for t in types if isinstance(t, str) and t in PLURALS))
+    words = list(dict.fromkeys(plurals[t] for t in types if isinstance(t, str) and t in plurals))
     return " · ".join(words[:MAX_WORDS]) + ("…" if len(words) > MAX_WORDS else "")
 
 
 def product_lines(sale_ids) -> dict[int, str]:
-    """{vente: ligne} en une seule requete ; les ventes sans ligne sont absentes.
+    """{vente: ligne} en deux requetes (produits, puis noms des types), quel que
+    soit le nombre de ventes ; les ventes sans ligne sont absentes.
     Lecture impossible : aucune ligne, la page s'affiche quand meme."""
     types: dict[int, list] = {}
     try:
@@ -83,7 +63,10 @@ def product_lines(sale_ids) -> dict[int, str]:
     except DatabaseError:
         logger.exception("Lignes de produits illisibles")
         return {}
-    lines = {sale_id: format_line(values) for sale_id, values in types.items()}
+    if not any(value for values in types.values() for value in values):
+        return {}
+    plurals = plural_map()
+    lines = {sale_id: format_line(values, plurals) for sale_id, values in types.items()}
     return {sale_id: line for sale_id, line in lines.items() if line}
 
 

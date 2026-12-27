@@ -40,7 +40,7 @@
 
     {% if product %}{% include "products/_photo_gallery.html" %}{% endif %}
 
-    <form method="post" enctype="multipart/form-data" data-hf-file-fallback="image" data-hf-file-var="__hfProductFile" class="px-6 py-6 space-y-5"
+    <form method="post" enctype="multipart/form-data" data-hf-file-fallback="image" data-hf-file-var="__hfProductFile"{% if simple %} data-hf-once{% endif %} class="px-6 py-6 space-y-5"
           x-data="{
             preview: '',
             picked: 0,
@@ -246,7 +246,14 @@
           Annuler
         </a>
       </div>
-    </form>
+    </form>{% if can_delete %}
+    <form method="post" action="{% url 'products:delete' sale.pk product.pk %}" class="px-6 py-6"
+          data-hf-confirm="Supprimer définitivement ce produit ? Impossible de revenir en arrière.">
+      {% csrf_token %}
+      <button type="submit" class="w-full flex items-center justify-center gap-2 py-3 border border-gray-200 text-gray-600 rounded-xl font-semibold">
+        <i data-lucide="trash-2" class="w-5 h-5"></i>Supprimer le produit
+      </button>
+    </form>{% endif %}
   </div>
 </div>
 {% endblock %}

@@ -14,7 +14,6 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Prefetch, Q
-from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -41,6 +40,7 @@ from .serializers import (
     ProductCatalogSerializer,
 )
 from .services import sale_lock
+from .services.deletion import DeletionRefused, delete_catalog_product
 from .services.naming import compose_product
 from .services.crud import (
     adjust_stock,
@@ -171,7 +171,6 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                                 try:
                                     fields = compose_product(
                                         seller=seller,
-                                        category=sale.effective_category,
                                         choices=product_new["choices"],
                                         **fields,
                                     )
@@ -595,34 +594,10 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if sale_lock.ordered_in_live_sale(product):
-            raise _SaleLocked(sale_lock.MSG_KEEP)
-        if sale_lock.in_live_sale(product):
-            raise _SaleLocked(sale_lock.MSG_NO_DELETE)
-
         try:
-            with transaction.atomic():
-                product.delete()
-        except ProtectedError:
-            return Response(
-                {
-                    "detail": (
-                        "Ce produit a déjà des commandes associées et ne peut "
-                        "pas être supprimé définitivement ; masquez-le à la place."
-                    )
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
-
-        audit(
-            "product.delete",
-            entity_type="Product",
-            entity_id=product_id,
-            actor=request.user,
-            request=request,
-            is_admin_action=request.user.is_staff,
-            acting_for_seller_id=seller.pk,
-        )
+            delete_catalog_product(product=product, seller=seller, request=request)
+        except DeletionRefused as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

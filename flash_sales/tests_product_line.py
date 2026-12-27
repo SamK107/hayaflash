@@ -15,7 +15,7 @@ from django.utils.html import escape
 from flash_sales.services.product_line import PLURALS, format_line, product_line, product_lines
 from flash_sales.tests_rules import RulesBase, _future_day
 from products.services.crud import attach_product_to_sale, create_product
-from products.services.naming import OTHER_TYPE, TYPES
+from products.services.naming import OTHER_TYPE, default_families
 
 ON = override_settings(HAYAFLASH_ASSISTED_SALE=True, HAYAFLASH_HEADLINES=True)
 ASSISTED_ONLY = override_settings(HAYAFLASH_ASSISTED_SALE=True)
@@ -49,8 +49,8 @@ class LineBase(RulesBase):
 
 class FormatTests(RulesBase):
     def test_every_type_has_its_plural(self):
-        types = {value for entries in TYPES.values() for value, _, _ in entries}
-        self.assertEqual(types - set(PLURALS), set())
+        types = {t["code"] for f in default_families() for t in f["types"]}
+        self.assertEqual(types - set(PLURALS), {OTHER_TYPE})
         self.assertEqual(PLURALS["Sac"], "Sacs")
         self.assertEqual(PLURALS["Riz"], "Riz")
         self.assertEqual(PLURALS["Tapis"], "Tapis")
@@ -72,10 +72,11 @@ class LineTests(LineBase):
         self._add(self.live, "Montre", is_active=False)
         self.assertEqual(product_line(self.live.pk), "Robes · Sacs")
 
-    def test_one_query_for_many_sales(self):
+    def test_two_queries_whatever_the_number_of_sales(self):
         self._add(self.live, "Robe")
         self._add(self.later, "Sac")
-        with self.assertNumQueries(1):
+        # Les produits, puis les noms des types (admin) ; plus SAVEPOINT / RELEASE.
+        with self.assertNumQueries(4):
             lines = product_lines([self.live.pk, self.later.pk])
         self.assertEqual(lines, {self.live.pk: "Robes", self.later.pk: "Sacs"})
 
