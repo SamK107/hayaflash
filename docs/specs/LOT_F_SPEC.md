@@ -1,6 +1,6 @@
 # Lot F — Accroche de vente et ligne de produits
 
-Statut : **à valider**. Aucun code avant validation.
+Statut : **validée le 27/12**, avec les précisions du § 8 (elles priment).
 Branche : `task/titre-vente` (depuis `integration/spec06-fil`, `eb3d2e0`).
 
 ## 1. But
@@ -21,7 +21,7 @@ Il suppose `HAYAFLASH_ASSISTED_SALE` ; l'ancien écran `create.html` n'est pas t
   et les anciennes phrases (« Notre vente articles », « À vendre : les articles ») disparaissent.
 - Une accroche est proposée d'office. Elle change à chaque vente : la suivante de la liste
   après la dernière utilisée par la boutique, jamais deux fois de suite la même.
-- Toucher le texte permet d'écrire le sien (**à confirmer**). Un titre écrit n'est jamais remplacé.
+- Toucher le texte permet d'écrire le sien. Un titre écrit n'est jamais remplacé.
 - La page de la vente (côté vendeuse) offre les mêmes flèches, pour changer après avoir ajouté
   les produits. Le lien déjà partagé ne change pas.
 - « Refaire ma dernière vente » prend une nouvelle accroche.
@@ -79,7 +79,7 @@ Plusieurs accroches supposent une cliente (« reine », « Prête ») : l'admin 
 - Un produit sans type (nom écrit, type « Autre », produit ancien) n'y figure pas. Aucun type :
   pas de ligne.
 - Affichée sous l'accroche : page publique `/f/`, listes `/ventes/` et boutique `/s/`, page de la
-  vente côté vendeuse. Le message WhatsApp et l'aperçu du lien ne changent pas dans ce lot.
+  vente côté vendeuse, et aperçu du lien dans WhatsApp (description de l'aperçu, voir § 8).
 - La boutique peut vendre de tout : la ligne mélange librement les catégories.
 
 ## 6. Données et risques
@@ -92,5 +92,28 @@ Plusieurs accroches supposent une cliente (« reine », « Prête ») : l'admin 
 
 ## 7. Hors lot
 
-Saisie vocale du titre, image bannière, traduction, ligne de produits dans WhatsApp.
+Saisie vocale du titre, image bannière, traduction, texte du message WhatsApp pré-rempli.
 En marge : le message du marché fermé dirait « jusqu'à minuit » au lieu de « à 00 h ».
+
+## 8. Précisions de validation (27/12)
+
+1. **Date de la vente.** « Ce soir », « Matin » et « Week-end » se vérifient sur la date et l'heure
+   de début de la vente, jamais sur celles de sa création (une vente de 0 h à 4 h 59 appartient au
+   soir de la veille). Si la date ou un prix change, une accroche devenue fausse est remplacée.
+2. **Titre stable après publication.** Une fois la vente publiée, le titre ne change plus tout
+   seul : affiche et lien partagé restent cohérents. Les flèches restent un geste volontaire de la
+   vendeuse. Seule exception : l'accroche de la liste devenue fausse ; elle est remplacée, la
+   vendeuse voit un message (« L'accroche « X » n'était plus vraie : remplacée par « Y ». ») et une
+   entrée `flash_sale.headline_replaced` est écrite au journal d'audit (ancien et nouveau titre).
+   Un titre écrit à la main n'est jamais remplacé. Une vente terminée ou annulée ne change pas.
+3. **Accroches adressées à une femme.** Chaque accroche a une liste de types de produits autorisés
+   (plusieurs possibles, réglable dans l'admin ; vide = tous) et une case « s'adresse à une femme ».
+   Une telle accroche n'est proposée que pour ses types, jamais quand le type est inconnu, ni quand
+   un produit de la vente est marqué « Homme ». Départ : « Habille-toi comme une reine » (mode),
+   « Prête pour la fête » (mode, chaussures, beauté).
+4. **Petit écran et aperçu.** Vérifier à 360 px la plus longue accroche (32 caractères) et cinq
+   types de produits : page publique `/f/` (l'affiche), listes, et balises d'aperçu du lien
+   (`og:title`, `og:description`). Rien ne doit être coupé de façon gênante. Le rendu réel dans
+   WhatsApp se contrôle sur le téléphone, après déploiement.
+5. Branche à part, interrupteur coupé, sans bloquer les essais en cours. Aucun déploiement ni
+   fusion sans l'accord d'Alex.
