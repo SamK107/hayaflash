@@ -114,3 +114,88 @@ class HeadlineCreateScreenTests(FormBase):
         self.assertNotIn('"headlines"', html)
         with override_settings(HAYAFLASH_HEADLINES=True):
             self.assertNotIn("hf-headline", self._page())
+
+
+class HeadlineDetailTests(FormBase):
+    def setUp(self):
+        super().setUp()
+        self.sale = self._sale(start=_future_day(3).replace(hour=14), title="À ne pas rater")
+        self.url = reverse("flash_sales:headline", args=[self.sale.pk])
+        self.detail = reverse("flash_sales:detail", args=[self.sale.pk])
+
+    def _title(self):
+        self.sale.refresh_from_db()
+        return self.sale.title
+
+    @ON
+    def test_arrows_change_the_title_but_not_the_link(self):
+        slug = self.sale.public_slug
+        html = self.client.get(self.detail).content.decode()
+        self.assertIn('aria-label="Accroche suivante"', html)
+        response = self.client.post(self.url, {"direction": "next"})
+        self.assertRedirects(response, self.detail)
+        self.assertEqual(self._title(), "Choisis pour toi")
+        self.client.post(self.url, {"direction": "prev"})
+        self.assertEqual(self._title(), "À ne pas rater")
+        self.assertEqual(self.sale.public_slug, slug)
+
+    @ON
+    def test_struck_price_offered_once_products_are_there(self):
+        product = create_product(owner=self.seller, name="Sac", price=8000, stock=3)
+        attach_product_to_sale(flash_sale=self.sale, product=product, promo_price=5000)
+        seen = set()
+        for _ in range(12):
+            self.client.post(self.url, {"direction": "next"})
+            seen.add(self._title())
+        self.assertIn("Prix en baisse", seen)
+
+    @ON
+    def test_get_changes_nothing(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.assertEqual(self._title(), "À ne pas rater")
+
+    @ON
+    def test_other_shop_and_ended_sale(self):
+        from django.contrib.auth import get_user_model
+
+        from accounts.models import SellerProfile
+
+        ended = self._sale(start=timezone.now() - timedelta(days=2), title="À ne pas rater")
+        self.client.post(reverse("flash_sales:headline", args=[ended.pk]), {"direction": "next"})
+        ended.refresh_from_db()
+        self.assertEqual(ended.title, "À ne pas rater")
+
+        user = get_user_model().objects.create_user(phone="+22370000077", password="x", display_name="W")
+        SellerProfile.objects.create(user=user)
+        self.client.force_login(user)
+        self.assertEqual(self.client.post(self.url, {"direction": "next"}).status_code, 404)
+
+    @ON
+    def test_suspended_shop_is_read_only(self):
+        self.seller.is_active = False
+        self.seller.save()
+        self.assertEqual(self.client.post(self.url, {"direction": "next"}).status_code, 403)
+        self.assertEqual(self._title(), "À ne pas rater")
+        self.assertNotIn("hf-headline", self.client.get(self.detail).content.decode())
+
+    @ON
+    def test_replacement_message_on_the_sale_page(self):
+        self.sale.title = "Spécial week-end"
+        self.sale.save(update_fields=["title"])
+        start = self.sale.start_time
+        while timezone.localtime(start).weekday() != 1:
+            start += timedelta(days=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.sale.start_time, self.sale.end_time = start, start + timedelta(hours=1)
+            self.sale.save()
+        response = self.client.get(self.detail)
+        self.assertContains(
+            response,
+            f"L&#x27;accroche « Spécial week-end » n&#x27;était plus vraie : remplacée par « {self._title()} ».",
+        )
+
+    def test_switch_off(self):
+        with ASSISTED_ONLY:
+            self.assertNotIn("hf-headline", self.client.get(self.detail).content.decode())
+            self.assertEqual(self.client.post(self.url, {"direction": "next"}).status_code, 404)
+        self.assertEqual(self._title(), "À ne pas rater")

@@ -23,6 +23,7 @@ from .services.notify_interests import (
 )
 from .services.assisted import last_sale_with_products
 from .services.description import assisted_sale_enabled, resolve_edited_description
+from .services.headlines import headlines_enabled, replacement_notice, turn_headline
 from .services.phrases import moment_for, proposal_index
 from .services.sale_products import is_empty_sale, listable_sales_q
 from .services.ordering import (
@@ -307,10 +308,17 @@ def flash_sale_detail_view(request, pk: int):
             enforce_opening_rules(sale)
         except SaleRuleError as exc:
             open_blocked_reason = " ".join(exc.messages)
+    headline = {}
+    if headlines_enabled() and sale.seller_state in ("upcoming", "live"):
+        headline = {
+            "headline_arrows": seller.is_active,
+            "headline_notice": replacement_notice(sale),
+        }
     return render(
         request,
         "flash_sales/detail.html",
         {
+            **headline,
             "sale": sale,
             "products": products,
             "open_blocked_reason": open_blocked_reason,
@@ -319,6 +327,19 @@ def flash_sale_detail_view(request, pk: int):
             "refresh": seller_sale_refresh(sale),
         },
     )
+
+
+@seller_required
+def flash_sale_headline_view(request, pk: int):
+    """POST : accroche suivante ou precedente (lot F). Boutique suspendue : refus
+    par SuspendedShopReadOnlyMiddleware."""
+    if not headlines_enabled():
+        raise Http404
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    sale = get_object_or_404(FlashSale, pk=pk, owner=_get_seller(request))
+    turn_headline(sale.pk, -1 if request.POST.get("direction") == "prev" else 1)
+    return redirect("flash_sales:detail", pk=sale.pk)
 
 
 @seller_required

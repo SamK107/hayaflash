@@ -227,3 +227,23 @@ def replacement_notice(sale) -> str:
         f"L'accroche « {entry.metadata.get('old_title')} » n'était plus vraie : "
         f"remplacée par « {sale.title} »."
     )
+
+
+def turn_headline(sale_id: int, direction: int) -> bool:
+    """Fleche de la page de vente : geste volontaire de la vendeuse. Le lien
+    public (slug) ne change pas. False pour une vente terminee ou annulee."""
+    now = timezone.now()
+    with transaction.atomic():
+        sale = (
+            FlashSale.objects.select_for_update()
+            .filter(pk=sale_id, status__in=REFRESHABLE_STATUSES, end_time__gt=now)
+            .first()
+        )
+        if sale is None:
+            return False
+        title = step_headline(all_headlines(), context_for_sale(sale, now), sale.title, direction)
+        if title is None or title == sale.title:
+            return False
+        sale.title = title
+        sale.save(update_fields=["title", "updated_at"])
+    return True
