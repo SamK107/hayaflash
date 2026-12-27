@@ -423,10 +423,10 @@
        catalogue pour publier) ; >= 900px : alignee a droite comme avant. -->
   <div class="qp-bar flex items-center justify-end gap-3">
     <a href="{% url 'flash_sales:detail' flash_sale.pk %}" class="px-4 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700">Annuler</a>
-    <button type="button" @click="publish()" :disabled="loading || selectedCount === 0"
+    <button type="button" @click="publish()" :disabled="loading || {% if simple %}publishCount{% else %}selectedCount{% endif %} === 0"
             class="qp-publish px-6 py-3 text-sm font-bold text-white bg-primary rounded-xl hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2">
       <i data-lucide="rocket" class="w-4 h-4"></i>
-      <span x-text="loading ? 'Publication...' : `Publier ${selectedCount} produit(s)`"></span>
+      <span x-text="loading ? 'Publication...' : {% if simple %}publishLabel{% else %}`Publier ${selectedCount} produit(s)`{% endif %}"></span>
     </button>
   </div>
 </div>

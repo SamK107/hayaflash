@@ -9,7 +9,7 @@ memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcom
   <p class="text-sm text-gray-600 mb-3">L'ancien prix sera barré. La cliente paie le prix.</p>
 
   <template x-for="(row, idx) in rows" :key="row.key">
-    <div class="hf-simple-row bg-white rounded-2xl border border-gray-100 shadow-sm">
+    <div class="hf-simple-row bg-white rounded-2xl border border-gray-100 shadow-sm" :data-row-key="row.key">
       <div class="hf-simple-head">
         <div>
           <button type="button" class="hf-simple-photo" aria-label="Changer la photo principale" @click="openRowFilePicker(row)">
@@ -106,7 +106,7 @@ memes lignes (`rows`) et meme publication que la grille du mode avance.{% endcom
         <label class="hf-label" :for="'qp-s-qty-' + row.key">Quantité</label>
         <div class="hf-simple-qty">
           <button type="button" aria-label="Enlever 1" @click="stepStock(row, -1)">−</button>
-          <input type="number" class="hf-input" :id="'qp-s-qty-' + row.key" inputmode="numeric" min="0" step="1" x-model.number="row.stock">
+          <input type="number" class="hf-input" :id="'qp-s-qty-' + row.key" inputmode="numeric" min="0" step="1" x-model.number="row.stock" @input="row.error = ''">
           <button type="button" aria-label="Ajouter 1" @click="stepStock(row, 1)">+</button>
         </div>
       </div>

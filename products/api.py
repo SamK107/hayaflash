@@ -152,6 +152,16 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
                 for index, mutation in enumerate(mutations):
                     try:
                         product_new = mutation.get("product_new")
+                        if "paid_price" in mutation and (mutation["paid_price"] or 0) <= 0:
+                            errors.append(
+                                {
+                                    "index": index,
+                                    "product_id": mutation.get("product_id"),
+                                    "code": "price",
+                                    "error": "Mets le prix.",
+                                }
+                            )
+                            continue
                         if product_new:
                             fields = {
                                 "name": product_new["name"],

@@ -142,6 +142,68 @@ class BulkUpdateChoicesTests(QuickBase):
         self.assertEqual(Product.objects.count(), 0)
 
 
+@ON
+class BulkUpdatePaidPriceTests(QuickBase):
+    """Mode simple : la saisie « Prix » (`paid_price`) doit etre un prix > 0."""
+
+    def test_emptied_price_keeps_the_promo(self):
+        product = create_product(owner=self.seller, name="P", price=7000, stock=5)
+        attach_product_to_sale(flash_sale=self.sale, product=product, promo_price=5000)
+        for paid in (None, 0):
+            with self.subTest(paid=paid):
+                response = self.publish(
+                    {"product_id": product.pk, "promo_price": None, "paid_price": paid}
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data["errors"][0]["code"], "price")
+                self.assertEqual(response.data["errors"][0]["error"], "Mets le prix.")
+                self.assertEqual(FlashSaleProduct.objects.get().promo_price, Decimal("5000"))
+
+    def test_new_product_without_price_refused(self):
+        response = self.publish(self.new(price=0, choices={"type": "Chaussures"}, paid_price=None))
+        self.assertEqual(response.data["errors"][0]["code"], "price")
+        self.assertEqual(Product.objects.count(), 0)
+
+    def test_price_given(self):
+        response = self.publish(self.new(choices={"type": "Chaussures"}, paid_price=5000))
+        self.assertEqual(response.status_code, 200, response.data)
+
+
+@ON
+class BulkUpdateRemovalTests(QuickBase):
+    def linked(self, sale, promo=5000):
+        product = create_product(owner=self.seller, name="P", price=7000, stock=5)
+        attach_product_to_sale(flash_sale=sale, product=product, promo_price=promo)
+        return product
+
+    def removal(self, product):
+        return {"product_id": product.pk, "promo_price": 5000, "is_active": False}
+
+    def test_removal_is_kept_on_reload(self):
+        product = self.linked(self.sale)
+        response = self.publish(self.removal(product))
+        self.assertEqual(response.status_code, 200, response.data)
+        link = FlashSaleProduct.objects.get()
+        self.assertEqual((link.is_active, link.promo_price), (False, Decimal("5000")))
+        product.refresh_from_db()
+        self.assertEqual(product.stock_available, 5)
+        catalog = self.api.get(
+            reverse("flashsaleproduct-catalog", kwargs={"flash_sale_pk": self.sale.pk})
+        ).data
+        self.assertFalse(catalog["flash_sale_products"][0]["is_active"])
+
+    def test_ordered_product_stays_in_live_sale(self):
+        sale = self.make_sale(live=True, title="Live")
+        self.sale = sale
+        product = self.linked(sale)
+        self.paid_price(product)
+        response = self.publish(self.removal(product), sale=sale)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["errors"][0]["code"], "sale_locked")
+        self.assertEqual(response.data["errors"][0]["index"], 0)
+        self.assertTrue(FlashSaleProduct.objects.get().is_active)
+
+
 class BulkUpdateSwitchOffTests(QuickBase):
     def test_choices_ignored_and_name_required(self):
         response = self.publish(self.new(choices={"type": "Chaussures"}))
@@ -178,7 +240,15 @@ class QuickScreenTests(QuickBase):
         self.assertNotIn("qp-simple-config", html)
         self.assertNotIn("Mode avancé", html)
 
+    @ON
+    def test_publish_button_counts_removals(self):
+        html = self.client.get(self.url()).content.decode()
+        self.assertIn(':disabled="loading || publishCount === 0"', html)
+        self.assertIn(':data-row-key="row.key"', html)
+
     def test_switch_off_current_grid(self):
         html = self.client.get(self.url()).content.decode()
+        self.assertIn(':disabled="loading || selectedCount === 0"', html)
+        self.assertNotIn("publishCount", html)
         for marker in ("qp-simple-config", "Mode avancé", "Ancien prix", "data-simple", "hf-simple"):
             self.assertNotIn(marker, html)

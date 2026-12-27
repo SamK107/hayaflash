@@ -118,6 +118,16 @@ class FlashSaleProductMutationSerializer(serializers.Serializer):
     display_order = serializers.IntegerField(required=False, default=0)
     is_active = serializers.BooleanField(required=False, default=True)
 
+    def get_fields(self):
+        """Lot E : en mode simple, la page envoie aussi le « Prix » saisi, pour
+        qu'un prix vide ne devienne pas le prix catalogue. Coupe : ignore."""
+        fields = super().get_fields()
+        if getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False):
+            fields["paid_price"] = serializers.DecimalField(
+                max_digits=12, decimal_places=0, required=False, allow_null=True
+            )
+        return fields
+
     def validate(self, attrs):
         if not attrs.get("product_id") and not attrs.get("product_new"):
             raise serializers.ValidationError(

@@ -204,6 +204,21 @@ function quickPublishApp() {
       return this.rows.filter(r => r.selected).length;
     },
 
+    // Mode simple (lot E) : lignes en vente qu'on a decochees « En vente ».
+    get removedRows() {
+      if (!this.simple || this.advanced) return [];
+      return this.rows.filter(r => !r.selected && r.inSale && r.linkActive);
+    },
+
+    get publishCount() {
+      return this.selectedCount + this.removedRows.length;
+    },
+
+    get publishLabel() {
+      return !this.selectedCount && this.removedRows.length
+        ? 'Publier' : `Publier ${this.selectedCount} produit(s)`;
+    },
+
     csrfToken() {
       const m = document.cookie.match(/csrftoken=([^;]+)/);
       return m ? m[1] : '';
@@ -246,7 +261,11 @@ function quickPublishApp() {
             image_url: (p.media && p.media[0]) ? p.media[0].file_url : null,
             photo_count: (p.media || []).filter(m => m.media_type === 'image' && m.file_url).length,
             pendingPhotos: [],
-            selected: !!link,
+            // Mode simple : un produit retire de la vente reste decoche.
+            selected: !!link && (!this.simple || link.is_active),
+            linkActive: !!link && link.is_active,
+            linkPromo: link && link.promo_price ? parseFloat(link.promo_price) : null,
+            linkOrder: link ? link.display_order : 0,
             promo_price: link && link.promo_price ? parseFloat(link.promo_price) : null,
             stock: p.stock_available,
             loadedStock: p.stock_available,
@@ -351,6 +370,7 @@ function quickPublishApp() {
     },
 
     stepStock(row, delta) {
+      row.error = '';
       row.stock = Math.max(0, (Number(row.stock) || 0) + delta);
     },
 
@@ -377,20 +397,44 @@ function quickPublishApp() {
     },
 
     simpleError(row) {
-      if (!row.isNew) return '';
-      if (!row.name.trim() && !row.choices.type) return 'Choisis le type d\'article.';
+      if (row.isNew && !row.name.trim() && !row.choices.type) return 'Choisis le type d\'article.';
       const paid = toNumber(row.sp);
+      // Prix vide ou 0 : la cliente paierait le prix catalogue sans qu'on le voie.
+      if (!this.priceFrozen(row) && !(paid > 0)) return 'Mets le prix.';
+      if (!row.isNew) return '';
       const old = toNumber(row.op);
-      if (!paid) return 'Mets le prix.';
       if (old !== null && old <= paid) return 'L\'ancien prix doit être plus grand que le prix.';
+      if (!(Number(row.stock) > 0)) return 'Mets la quantité.';
       return '';
     },
 
     checkSimple(selected) {
+      this.rows.forEach(r => { r.error = ''; });
       selected.forEach(r => { r.error = this.simpleError(r); });
       const wrong = selected.find(r => r.error);
-      if (wrong) this.setMessage(wrong.error, 'error');
-      return !wrong;
+      if (!wrong) return true;
+      this.setMessage(wrong.error, 'error');
+      this.showRowError();
+      return false;
+    },
+
+    // Refus du serveur : chaque message sur sa ligne (`sent` = ordre d'envoi).
+    showServerErrors(sent, errors) {
+      const shown = ['choices', 'price', 'sale_locked', 'stock_changed'];
+      (errors || []).forEach(e => {
+        if (sent[e.index] && shown.includes(e.code)) sent[e.index].error = e.error;
+      });
+      this.showRowError();
+    },
+
+    // Fait defiler jusqu'a la premiere ligne en erreur.
+    showRowError() {
+      const row = this.rows.find(r => r.error);
+      if (!row) return;
+      this.$nextTick(() => {
+        const el = document.querySelector(`[data-row-key="${row.key}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
     },
 
     removeRow(idx) {
@@ -728,8 +772,12 @@ function quickPublishApp() {
 
     async publish() {
       const selected = this.rows.filter(r => r.selected);
-      if (selected.length === 0) return;
-      if (this.simple && !this.advanced && !this.checkSimple(selected)) return;
+      const simpleView = this.simple && !this.advanced;
+      const removed = this.removedRows;
+      if (selected.length === 0 && removed.length === 0) return;
+      if (simpleView && !this.checkSimple(selected)) return;
+      // Lignes envoyees, dans l'ordre des mutations (retraits a la fin).
+      const sent = selected.concat(removed);
       this.loading = true;
       try {
         const mutations = selected.map(r => {
@@ -754,8 +802,16 @@ function quickPublishApp() {
               base.stock_seen = r.loadedStock;
             }
           }
+          if (simpleView && !this.priceFrozen(r)) base.paid_price = toNumber(r.sp);
           return base;
         });
+        // Retrait : rien d'autre ne change (prix et ordre du lien, pas de stock).
+        removed.forEach(r => mutations.push({
+          product_id: r.product_id,
+          promo_price: r.linkPromo,
+          display_order: r.linkOrder,
+          is_active: false,
+        }));
 
         const res = await fetch(this.apiBulkUpdateUrl, {
           method: 'POST',
@@ -778,9 +834,10 @@ function quickPublishApp() {
             this.setMessage('Publication annulée : aucun prix modifié.', 'error');
             return;
           }
-          const moved = (data.errors || []).find(e => e.code === 'stock_changed' || e.code === 'sale_locked' || e.code === 'choices');
+          const moved = (data.errors || []).find(e => ['stock_changed', 'sale_locked', 'choices', 'price'].includes(e.code));
           const detail = (moved && moved.error) || data.detail || 'Certaines lignes sont invalides.';
           this.setMessage(detail, 'error');
+          if (simpleView) this.showServerErrors(sent, data.errors);
           return;
         }
 
@@ -806,7 +863,9 @@ function quickPublishApp() {
           return;
         }
 
-        this.setMessage(`${data.created_count + data.updated_count} produit(s) publié(s).`, 'success');
+        this.setMessage(selected.length
+          ? `${data.created_count + data.updated_count} produit(s) publié(s).`
+          : 'Modifications enregistrées.', 'success');
         setTimeout(() => { window.location.href = this.saleDetailUrl; }, 900);
       } catch (e) {
         this.setMessage('Erreur pendant la publication.', 'error');
