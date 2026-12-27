@@ -23,7 +23,7 @@ from .services.crud import (
     create_product,
     update_product,
 )
-from .services.deletion import DeletionRefused, delete_catalog_product
+from .services.deletion import DeletionRefused, delete_catalog_product, deletion_refusal
 from .services.images import (
     delete_product_image,
     max_photos_for,
@@ -182,7 +182,9 @@ def product_edit_view(request, sale_pk: int, pk: int):
             "sale_price": fsp.promo_price,
             "can_change_sale_price": sale_lock.edit_mode(sale) != sale_lock.LIVE,
             "price_alert": price_alert,
-            "can_delete": getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False),
+            # Pas de corbeille quand le refus est certain.
+            "can_delete": getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False)
+            and deletion_refusal(product, simple=True) is None,
             "photos": product.media.filter(media_type=ProductMedia.MediaType.IMAGE),
             "roles": ProductMedia.Role.choices,
             "max_photos": max_photos_for(product),
@@ -208,9 +210,9 @@ def product_delete_view(request, sale_pk: int, pk: int):
         return _refuse(request, sale, sale_lock.MSG_LOCKED)
     name = link.product.name
     try:
-        delete_catalog_product(product=link.product, seller=seller, request=request)
+        delete_catalog_product(product=link.product, seller=seller, request=request, simple=True)
     except DeletionRefused as exc:
-        messages.error(request, str(exc).replace("masquez-le à la place", "décoche « En vente »"))
+        messages.error(request, str(exc))
     else:
         messages.success(request, f"« {name} » supprimé.")
     return redirect("flash_sales:detail", pk=sale.pk)

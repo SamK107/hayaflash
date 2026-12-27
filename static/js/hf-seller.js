@@ -28,7 +28,11 @@ document.addEventListener('DOMContentLoaded', function () {
           if (!html) return;
           document.open(); document.write(html); document.close();
         })
-        .catch(function () { delete form.dataset.hfSent; });
+        .catch(function () {
+          if (!form.dataset.hfSent) return;  // formulaire sans data-hf-once : inchange
+          hfReleaseForm(form);
+          hfToastError(HF_CUT);
+        });
     });
   });
 });
@@ -176,10 +180,22 @@ function simpleProduct() {
 
 /* <form data-hf-once> : un seul envoi, meme si on touche deux fois le bouton.
  * En capture : passe avant l'envoi en fetch de data-hf-file-fallback. */
+function hfToastError(msg) {
+  window.dispatchEvent(new CustomEvent('hf-toast', { detail: { msg: msg, type: 'error' } }));
+}
+
+// Rend le bouton a nouveau actif.
+function hfReleaseForm(form) {
+  delete form.dataset.hfSent;
+  form.querySelectorAll('[type=submit]').forEach(b => { b.removeAttribute('aria-disabled'); b.style.opacity = ''; });
+}
+
 document.addEventListener('submit', function (e) {
   const form = e.target;
   if (!form.hasAttribute || !form.hasAttribute('data-hf-once')) return;
-  if (form.dataset.hfSent) {
+  const offline = navigator.onLine === false;
+  if (offline) hfToastError('Pas de connexion. Vérifie ton réseau puis réessaie.');
+  if (offline || form.dataset.hfSent) {
     e.preventDefault();
     e.stopImmediatePropagation();
     return;
@@ -188,12 +204,20 @@ document.addEventListener('submit', function (e) {
   form.querySelectorAll('[type=submit]').forEach(b => { b.setAttribute('aria-disabled', 'true'); b.style.opacity = '0.6'; });
 }, true);
 
+const HF_CUT = 'Connexion coupée. Vérifie ton réseau et ta vente avant de réessayer.';
+
+// Reseau coupe pendant l'envoi.
+window.addEventListener('offline', function () {
+  document.querySelectorAll('form[data-hf-once]').forEach(form => {
+    if (!form.dataset.hfSent) return;
+    hfReleaseForm(form);
+    hfToastError(HF_CUT);
+  });
+});
+
 // Retour arriere du navigateur : la page restauree doit pouvoir renvoyer.
 window.addEventListener('pageshow', function () {
-  document.querySelectorAll('form[data-hf-once]').forEach(form => {
-    delete form.dataset.hfSent;
-    form.querySelectorAll('[type=submit]').forEach(b => { b.removeAttribute('aria-disabled'); b.style.opacity = ''; });
-  });
+  document.querySelectorAll('form[data-hf-once]').forEach(hfReleaseForm);
 });
 
 /* ── Publication rapide (products/quick_publish.html) ── */
@@ -264,6 +288,11 @@ function quickPublishApp() {
     },
 
     async init() {
+      // Retour arriere apres « Publier » : la page restauree reste sur
+      // « Publication... ». On la recharge (relancer creerait des doublons).
+      if (this.simple) {
+        window.addEventListener('pageshow', e => { if (e.persisted && this.loading) location.reload(); });
+      }
       await this.loadCatalog();
     },
 
@@ -414,11 +443,12 @@ function quickPublishApp() {
     },
 
     chooseFamily(row, value) {
+      this.lastFamily = value;
+      if (row.choices.family === value) return;  // retoucher n'efface rien
       row.choices.family = value;
       row.choices.type = '';
       row.choices.sizes = [];
       row.error = '';
-      this.lastFamily = value;
       this.refreshIcons();
     },
 
@@ -550,20 +580,20 @@ function quickPublishApp() {
     async deleteRow(idx) {
       const row = this.rows[idx];
       if (row.isNew) { this.removeRow(idx); return; }
-      if (!confirm(`Supprimer définitivement « ${row.name} » ? Cette action est irréversible. Si ce produit a déjà été vendu, la suppression sera refusée -- utilisez plutôt « masquer » dans ce cas.`)) return;
+      const simpleView = this.simple && !this.advanced;
+      if (!confirm(simpleView
+        ? `Supprimer définitivement « ${row.name} » ? Impossible de revenir en arrière.`
+        : `Supprimer définitivement « ${row.name} » ? Cette action est irréversible. Si ce produit a déjà été vendu, la suppression sera refusée -- utilisez plutôt « masquer » dans ce cas.`)) return;
 
       try {
         const res = await fetch(this.apiDeleteProductUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrfToken() },
-          body: JSON.stringify({ product_id: row.product_id }),
+          body: JSON.stringify(Object.assign({ product_id: row.product_id }, simpleView ? { simple: true } : {})),
         });
         if (res.status === 409) {
           const data = await res.json();
-          // Mode simple : pas de « masquer » a l'ecran.
-          this.setMessage(this.simple && !this.advanced
-            ? data.detail.replace('masquez-le à la place', 'décochez « En vente » à la place')
-            : data.detail, 'warning');
+          this.setMessage(data.detail, 'warning');
           return;
         }
         if (!res.ok) {

@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from django.db import transaction
-from django.db.models.deletion import ProtectedError
+from django.db import router, transaction
+from django.db.models.deletion import Collector, ProtectedError
 
 from core.models import audit
 from products.models import Product
@@ -16,22 +16,45 @@ MSG_ORDERED = (
 )
 
 
+# Mode simple : pas de bouton « masquer », on renvoie a « En vente ».
+MSG_NO_DELETE_SIMPLE = (
+    "Vente en cours : ce produit ne peut pas être supprimé. "
+    "Décoche « En vente » dans Publication rapide pour le retirer."
+)
+MSG_ORDERED_SIMPLE = (
+    "Ce produit a déjà des commandes : il ne peut pas être supprimé. "
+    "Décoche « En vente » dans Publication rapide pour le retirer de la vente."
+)
+
+
 class DeletionRefused(Exception):
     pass
 
 
-def delete_catalog_product(*, product: Product, seller, request) -> None:
-    """Supprime et journalise, ou leve DeletionRefused avec le message a montrer."""
+def deletion_refusal(product: Product, *, simple: bool = False) -> str | None:
+    """Pourquoi la suppression serait refusee, ou None. N'ecrit rien."""
     if sale_lock.ordered_in_live_sale(product):
-        raise DeletionRefused(sale_lock.MSG_KEEP)
+        return sale_lock.MSG_KEEP
     if sale_lock.in_live_sale(product):
-        raise DeletionRefused(sale_lock.MSG_NO_DELETE)
+        return MSG_NO_DELETE_SIMPLE if simple else sale_lock.MSG_NO_DELETE
+    try:  # memes protections que la suppression (PROTECT)
+        Collector(using=router.db_for_write(Product, instance=product)).collect([product])
+    except ProtectedError:
+        return MSG_ORDERED_SIMPLE if simple else MSG_ORDERED
+    return None
+
+
+def delete_catalog_product(*, product: Product, seller, request, simple: bool = False) -> None:
+    """Supprime et journalise, ou leve DeletionRefused avec le message a montrer."""
+    refusal = deletion_refusal(product, simple=simple)
+    if refusal:
+        raise DeletionRefused(refusal)
     product_id = product.pk
     try:
         with transaction.atomic():
             product.delete()
-    except ProtectedError as exc:  # commandes existantes (PROTECT)
-        raise DeletionRefused(MSG_ORDERED) from exc
+    except ProtectedError as exc:  # commande passee entre-temps
+        raise DeletionRefused(MSG_ORDERED_SIMPLE if simple else MSG_ORDERED) from exc
     audit(
         "product.delete",
         entity_type="Product",

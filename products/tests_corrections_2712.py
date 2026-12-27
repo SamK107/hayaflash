@@ -7,6 +7,7 @@ import io
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, connection
 from django.test import override_settings
@@ -15,6 +16,7 @@ from django.urls import reverse
 from PIL import Image
 
 from core.models import AuditLog
+from core.services.thumbnails import THUMB_SMALL, get_thumbnail
 from flash_sales.services.product_line import product_line
 from products.catalog_defaults import ICONS
 from products.models import FlashSaleProduct, Product, ProductFamily, ProductType
@@ -75,9 +77,24 @@ class CatalogTests(SimpleProductBase):
         seed.unseed(apps, None)
         self.assertEqual([f.code for f in ProductFamily.objects.all()], ["jouets"])
         self.assertFalse(ProductType.objects.exists())
-        ProductFamily.objects.all().delete()
+        seed.seed(apps, None)  # la famille de l'admin reste, les autres reviennent
+        self.assertEqual(ProductFamily.objects.count(), 12)
+        self.assertEqual([f for f in load_families() if f["code"] != "jouets"], default_families())
+
+    def test_seed_keeps_admin_settings(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        seed = import_module("products.migrations.0015_seed_catalog")
+        ProductFamily.objects.filter(code="mode").update(name="Habits", is_active=False)
+        ProductType.objects.filter(code="Robe").update(plural="Jolies robes")
+        ProductFamily.objects.filter(code="sacs").delete()
         seed.seed(apps, None)
-        self.assertEqual(load_families(), default_families())
+        mode = ProductFamily.objects.get(code="mode")
+        self.assertEqual((mode.name, mode.is_active), ("Habits", False))
+        self.assertEqual(ProductType.objects.get(code="Robe").plural, "Jolies robes")
+        self.assertEqual(ProductFamily.objects.get(code="sacs").types.count(), 5)
 
     def test_for_whom_and_colors_follow_the_type(self):
         families = {f["code"]: f for f in load_families()}
@@ -156,6 +173,39 @@ class CatalogTests(SimpleProductBase):
         ):
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
+    def test_admin_save_really_changes_the_screens(self):
+        admin = get_user_model().objects.create_superuser(phone="+22300000797", password="x")
+        self.client.force_login(admin)
+        family = ProductFamily.objects.get(code="chapeaux")
+        url = reverse("admin:products_productfamily_change", args=[family.pk])
+        page = self.client.get(url)
+        data = {"name": "Coiffes", "icon": family.icon, "position": family.position,
+                "for_whom": "on", "colors": "on", "is_active": "on"}
+        for inline in page.context["inline_admin_formsets"]:
+            formset = inline.formset
+            prefix = formset.prefix
+            data.update({
+                f"{prefix}-TOTAL_FORMS": str(len(formset.initial_forms) + 1),
+                f"{prefix}-INITIAL_FORMS": str(len(formset.initial_forms)),
+                f"{prefix}-MIN_NUM_FORMS": "0",
+                f"{prefix}-MAX_NUM_FORMS": "1000",
+            })
+            for form in formset.initial_forms:
+                for name in form.fields:
+                    value = form[name].value()
+                    if value not in (None, False):
+                        data[form.add_prefix(name)] = "on" if value is True else value
+                data[form.add_prefix("family")] = family.pk
+            new = f"{prefix}-{len(formset.initial_forms)}"
+            data.update({f"{new}-name": "Turban", f"{new}-plural": "Turbans", f"{new}-position": "40",
+                         f"{new}-is_active": "on", f"{new}-family": family.pk})
+        self.assertRedirects(self.client.post(url, data),
+                             reverse("admin:products_productfamily_changelist"))
+        saved = next(f for f in load_families() if f["code"] == "chapeaux")
+        self.assertEqual(saved["name"], "Coiffes")
+        self.assertEqual([t["name"] for t in saved["types"]],
+                         ["Chapeau", "Casquette", "Bonnet", "Turban", "Autre"])
+
     def test_last_family_of_the_shop_is_preselected(self):
         self.assertEqual(screen_catalog(self.seller, "autre")["selected"], "")
         self.assertEqual(screen_catalog(self.seller, "mode")["selected"], "mode")
@@ -212,6 +262,23 @@ class ScreenTests(SimpleProductBase):
         self.assertNotIn("value=", price)
         self.assertIn(" data-hf-once", html)
 
+    def test_families_and_types_never_cut_words(self):
+        from pathlib import Path
+
+        from django.conf import settings
+
+        css = Path(settings.BASE_DIR, "static/css/hf-simple.css").read_text(encoding="utf-8")
+        rule = css[css.index(".hf-simple-words {") :]
+        self.assertIn("minmax(7rem, 1fr)", rule[: rule.index("}")])
+        self.assertRegex(css, r"\.hf-simple-words [^{]*\{[^}]*overflow-wrap: break-word")
+        families = len(load_families())
+        for url, count in (
+            (reverse("products:create", args=[self.sale.pk]), families + 1),
+            (reverse("products:quick_publish", args=[self.sale.pk]), families + 1),
+        ):
+            html = self.client.get(url).content.decode()
+            self.assertEqual(html.count("hf-simple-grid hf-simple-words"), count, url)
+
     def test_delete_from_the_product_page(self):
         product = create_product(owner=self.seller, name="Doublon", price=5000, stock=1)
         attach_product_to_sale(flash_sale=self.sale, product=product)
@@ -226,33 +293,67 @@ class ScreenTests(SimpleProductBase):
         self.assertFalse(FlashSaleProduct.objects.exists())
         self.assertTrue(AuditLog.objects.filter(action="product.delete").exists())
 
-    def test_delete_refused(self):
+    def order(self, sale, product):
         from orders.services.create_order import create_order
 
-        sale = self.make_sale(live=True, title="Live")
-        product = create_product(owner=self.seller, name="P", price=5000, stock=5)
-        attach_product_to_sale(flash_sale=sale, product=product)
-        url = reverse("products:delete", args=[sale.pk, product.pk])
-        self.client.post(url)  # vente en cours
-        self.assertTrue(Product.objects.exists())
         create_order(
             {
                 "flash_sale_id": sale.pk,
                 "customer_name": "Fanta",
                 "customer_phone": "+22370000001",
-                "client_request_id": "suppression",
+                "client_request_id": f"suppression-{sale.pk}-{product.pk}",
                 "items": [{"product_id": product.pk, "quantity": 1}],
                 "delivery": {"address_text": "ACI, Bamako", "geo_method": "manual"},
             }
         )
+
+    def refused(self, sale, product, message):
+        """La fiche n'offre pas la corbeille ; les deux routes refusent avec ce message."""
+        page = self.client.get(reverse("products:edit", args=[sale.pk, product.pk]))
+        url = reverse("products:delete", args=[sale.pk, product.pk])
+        if page.status_code == 200:
+            self.assertNotContains(page, f'action="{url}"')
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual([str(m) for m in get_messages(response.wsgi_request)][-1], message)
+        api = self.client.post(
+            reverse("flashsaleproduct-delete-product", kwargs={"flash_sale_pk": sale.pk}),
+            {"product_id": product.pk, "simple": True},
+            content_type="application/json",
+        )
+        self.assertEqual((api.status_code, api.json()["detail"]), (409, message))
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+
+    def test_delete_refused(self):
+        sale = self.make_sale(live=True, title="Live")
+        product = create_product(owner=self.seller, name="P", price=5000, stock=5)
+        attach_product_to_sale(flash_sale=sale, product=product)
+        self.refused(
+            sale, product,
+            "Vente en cours : ce produit ne peut pas être supprimé. "
+            "Décoche « En vente » dans Publication rapide pour le retirer.",
+        )
+        self.order(sale, product)
+        self.refused(
+            sale, product,
+            "Vente en cours : ce produit a déjà été commandé, il ne peut pas être retiré.",
+        )
         sale.status = "completed"
         sale.save(update_fields=["status"])
         attach_product_to_sale(flash_sale=self.sale, product=product)
-        response = self.client.post(
-            reverse("products:delete", args=[self.sale.pk, product.pk]), follow=True
+        self.refused(
+            self.sale, product,
+            "Ce produit a déjà des commandes : il ne peut pas être supprimé. "
+            "Décoche « En vente » dans Publication rapide pour le retirer de la vente.",
         )
-        self.assertContains(response, "commandes associées")
-        self.assertTrue(Product.objects.exists())
+
+    def test_advanced_grid_keeps_its_messages(self):
+        sale = self.make_sale(live=True, title="Live")
+        product = create_product(owner=self.seller, name="P", price=5000, stock=5)
+        attach_product_to_sale(flash_sale=sale, product=product)
+        url = reverse("flashsaleproduct-delete-product", kwargs={"flash_sale_pk": sale.pk})
+        response = self.client.post(url, {"product_id": product.pk}, content_type="application/json")
+        self.assertIn("Masque-le plutôt", response.json()["detail"])
 
     def test_delete_refused_for_another_shop_and_suspended_shop(self):
         from accounts.models import SellerProfile
@@ -321,7 +422,8 @@ class ShopThumbnailTests(SimpleProductBase):
         live = response.context["active_sales"][0]
         self.assertEqual([t["name"] for t in live.thumbs], [f"Live{n}" for n in range(5)])
         first = Product.objects.get(name="Live0").primary_image
-        self.assertEqual(live.thumbs[0]["url"], first.file.url)
+        self.assertEqual(live.thumbs[0]["url"], get_thumbnail(first.file, THUMB_SMALL)["url"])
+        self.assertIn("/thumbs/200/", live.thumbs[0]["url"])
         self.assertEqual([t["name"] for t in response.context["upcoming_sales"][0].thumbs], ["Bientot"])
         html = response.content.decode()
         self.assertEqual(html.count('loading="lazy"'), 6)
@@ -332,9 +434,22 @@ class ShopThumbnailTests(SimpleProductBase):
     @ON
     def test_etag_changes_with_the_photos(self):
         product = self.add(self.live, "A")
-        before = self.client.get(self.url)["ETag"]
-        product.media.all().delete()
-        self.assertNotEqual(self.client.get(self.url)["ETag"], before)
+        # Version de page figee : seul le contenu des vignettes peut changer l'ETag.
+        with patch("analytics.services.public_pages.get_page_version", return_value=1):
+            before = self.client.get(self.url)["ETag"]
+            self.assertEqual(self.client.get(self.url)["ETag"], before)
+            product.media.all().delete()
+            self.assertNotEqual(self.client.get(self.url)["ETag"], before)
+
+    @ON
+    def test_unreadable_photo_is_skipped(self):
+        broken = self.add(self.live, "Cassee", display_order=0)
+        media = broken.media.get()
+        media.file.storage.delete(media.file.name)
+        self.add(self.live, "Bonne", display_order=1)
+        with self.assertLogs("core.services.thumbnails", level="WARNING"):
+            response = self.client.get(self.url)
+        self.assertEqual([t["name"] for t in response.context["active_sales"][0].thumbs], ["Bonne"])
 
     @ON
     def test_one_query_for_all_thumbnails(self):

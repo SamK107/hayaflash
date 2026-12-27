@@ -11,6 +11,7 @@ throttling global (config/settings/base.py) s'appliquent deja.
 from __future__ import annotations
 
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Prefetch, Q
@@ -595,7 +596,10 @@ class FlashSaleProductViewSet(SellerOwnershipMixin, viewsets.ViewSet):
             )
 
         try:
-            delete_catalog_product(product=product, seller=seller, request=request)
+            simple = getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False) and bool(
+                request.data.get("simple")
+            )
+            delete_catalog_product(product=product, seller=seller, request=request, simple=simple)
         except DeletionRefused as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(status=status.HTTP_204_NO_CONTENT)
