@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from django.test import override_settings
@@ -134,11 +134,13 @@ class ReplaceTests(ReplaceBase):
             self.assertTrue(replace_false_headline(sale.pk))
 
     def test_early_opening_changes_the_date(self):
-        sale = self._headline_sale("Spécial week-end")
-        saturday = timezone.localtime().weekday() >= 5
-        with self.captureOnCommitCallbacks(execute=True):
-            sale.open_sale()
-        self.assertEqual(self._title(sale) == "Spécial week-end", saturday)
+        # Horloge figee un mardi a 10 h : ni le jour ni l'heure du test ne comptent.
+        now = timezone.make_aware(datetime(2027, 1, 5, 10))
+        with patch("django.utils.timezone.now", return_value=now):
+            sale = self._headline_sale("Spécial week-end", start=now + timedelta(days=4))  # samedi
+            with self.captureOnCommitCallbacks(execute=True):
+                sale.open_sale()
+            self.assertNotEqual(self._title(sale), "Spécial week-end")
 
     def test_ended_closed_and_cancelled_sales_do_not_change(self):
         for offset, status in enumerate((FlashSaleStatus.CLOSED, FlashSaleStatus.CANCELLED)):

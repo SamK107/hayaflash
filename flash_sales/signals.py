@@ -70,24 +70,42 @@ SALE_HEADLINE_FIELDS = {"start_time", "end_time", "category"}
 PRODUCT_HEADLINE_FIELDS = {"price", "is_active", "characteristics"}
 
 
+class _HeadlineCheck:
+    """Controle en attente d'une vente : un seul par vente et par transaction."""
+
+    def __init__(self, sale_id: int):
+        self.sale_id, self.done = sale_id, False
+
+    def __call__(self):
+        self.done = True
+        replace_false_headline_safely(self.sale_id)
+
+
 def _check_headline_later(sale_id: int) -> None:
-    transaction.on_commit(lambda: replace_false_headline_safely(sale_id), robust=True)
+    # Lu dans la file de la transaction : un point de sauvegarde annule en retire
+    # aussi le controle.
+    for entry in transaction.get_connection().run_on_commit:
+        check = entry[1]
+        if isinstance(check, _HeadlineCheck) and check.sale_id == sale_id and not check.done:
+            return
+    transaction.on_commit(_HeadlineCheck(sale_id), robust=True)
 
 
 def _check_headlines_of_product(product_id: int) -> None:
     try:
-        sale_ids = list(
-            FlashSaleProduct.objects.filter(
-                product_id=product_id,
-                flash_sale__status__in=REFRESHABLE_STATUSES,
-                flash_sale__end_time__gt=timezone.now(),
-            ).values_list("flash_sale_id", flat=True)
-        )
+        with transaction.atomic():
+            sale_ids = list(
+                FlashSaleProduct.objects.filter(
+                    product_id=product_id,
+                    flash_sale__status__in=REFRESHABLE_STATUSES,
+                    flash_sale__end_time__gt=timezone.now(),
+                ).values_list("flash_sale_id", flat=True)
+            )
     except Exception:
         logger.exception("Ventes du produit %s introuvables pour l'accroche", product_id)
         return
     for sale_id in sale_ids:
-        replace_false_headline_safely(sale_id)
+        _check_headline_later(sale_id)
 
 
 @receiver(post_save, sender=FlashSale, dispatch_uid="flash_sales_headline_sale_saved")
@@ -112,5 +130,4 @@ def product_changed_headline(sender, instance, created, update_fields=None, **kw
         return
     if update_fields is not None and not PRODUCT_HEADLINE_FIELDS & set(update_fields):
         return
-    product_id = instance.pk
-    transaction.on_commit(lambda: _check_headlines_of_product(product_id), robust=True)
+    _check_headlines_of_product(instance.pk)

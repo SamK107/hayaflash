@@ -436,6 +436,18 @@ class SaleHeadline(models.Model):
     def __str__(self):
         return self.text
 
+    def _normalize_text(self) -> None:
+        # Une seule espace entre les mots : le titre publie est normalise de meme.
+        self.text = " ".join((self.text or "").split())
+
+    def clean_fields(self, exclude=None):
+        self._normalize_text()
+        super().clean_fields(exclude=exclude)
+
+    def save(self, *args, **kwargs):
+        self._normalize_text()
+        super().save(*args, **kwargs)
+
     @property
     def categories(self) -> list[str]:
         return [value for value in SaleCategory.values if getattr(self, f"for_{value}")]
