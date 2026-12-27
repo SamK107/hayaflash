@@ -70,3 +70,58 @@ Icônes : celles déjà embarquées (Lucide) ; il n'en existe pas pour chaque ty
 ## 6. Retour arrière
 
 Interrupteur à `false` : écrans actuels. Les noms déjà composés restent. Aucune migration.
+
+## § Corrections du 27/12
+
+Issues des essais du mainteneur sur téléphone. Elles priment sur les § 3 et § 4. Tout est sous
+`HAYAFLASH_SIMPLE_PRODUCT` (faux par défaut) : coupé, rien ne change.
+
+### 1. Familles et types (remplacent le choix lié à la catégorie de la vente)
+
+En haut de chaque produit, toujours, un choix de famille en image. Préselection : la dernière famille
+utilisée par la boutique ; à défaut, la famille correspondant au type de la vente ; sinon aucune.
+Types, « Pour qui », couleurs et tailles suivent la famille et le type. « Pour qui », couleur et
+taille sont toujours facultatifs. Chaque famille finit par « Autre » (nom à écrire, sinon « Article N »).
+
+| Famille | Types | Pour qui | Couleurs | Taille |
+|---|---|---|---|---|
+| Mode | Robe, Boubou, Chemise, T-shirt, Pantalon, Jupe, Ensemble, Pagne, Foulard, Bazin, Tissu, Voile/Hijab, Abaya, Jean, Sous-vêtements | oui | oui | XS à 3XL ; Pantalon et Jean 28 à 44 ; enfant 2 à 14 ans ; aucune pour Pagne, Foulard, Bazin, Tissu, Voile/Hijab |
+| Chaussures | Chaussures, Sandales, Baskets, Talons, Bottes, Babouches, Claquettes, Mocassins | oui | oui | 36 à 46 ; enfant 20 à 35 |
+| Sacs | Sac à main, Sac à dos, Pochette, Portefeuille, Valise | oui | oui | non |
+| Beauté | Crème, Savon, Huile de beauté, Maquillage, Perruque, Mèches, Déodorant | non | Maquillage, Perruque, Mèches | non |
+| Parfums | Parfum, Brume, Encens (wusulan) | oui, sauf Encens | non | 3, 6, 12, 30, 50, 100 ml ; aucune pour Encens |
+| Montres et bijoux | Montre, Collier, Bracelet, Bague, Boucles d'oreilles, Parure | oui | oui | non |
+| Chapeaux | Chapeau, Casquette, Bonnet | oui | oui | non |
+| Électronique | Téléphone, Écouteurs, Chargeur, Télévision, Ventilateur, Enceinte, Montre connectée, Batterie externe | non | oui | non |
+| Alimentation et boissons | Riz, Huile alimentaire, Sucre, Lait, Jus, Boisson, Épices, Thé | non | non | non |
+| Maison | Drap, Rideau, Tapis, Marmite, Vaisselle, Lampe | non | oui | non |
+| Autre | (seulement « Autre ») | non | oui | non |
+
+Les anciens types (« Sac », « Huile »…) restent affichés et comptés dans la ligne de produits.
+
+**Admin** : familles et types modifiables sans redéploiement (ajout, désactivation, ordre, nom,
+pluriel, icône Lucide embarquée, « Pour qui », couleurs, groupe de tailles choisi parmi ceux du code).
+Pas de suppression. Migration de schéma puis migration de données séparée et réversible. Table vide
+ou illisible : liste du code. Un identifiant interne fixe suit chaque type : un renommage ne détache
+pas les produits existants de la ligne de produits.
+
+### 2. Marque
+Aucune marque proposée : un champ libre facultatif dans « Plus d'options ». Vide : rien.
+
+### 3. Couleurs
+Plusieurs possibles. Une seule : dans le nom (« · Noir »). Plusieurs : nom sans couleur, détail
+« Couleurs : Noir, Blanc ». Descriptif, aucune variante. Une ancienne valeur (chaîne) reste lisible.
+
+### 4. Suppression et double envoi
+Corbeille avec confirmation en Publication rapide simple et sur la fiche du produit (mêmes règles
+serveur). Double envoi de « Ajouter le produit » et « Publier » empêché.
+
+### 5. Prix
+Le champ « Prix » est vide au départ (il affichait « 0 », valeur par défaut du modèle).
+
+### 6. Page boutique `/s/`
+Sous chaque vente en cours et à venir : vignettes des produits actifs (première photo, cinq au plus),
+sans prix, chargées en différé, comprises dans l'ETag.
+
+### Retour arrière
+`HAYAFLASH_SIMPLE_PRODUCT=false`. Migrations `products.0014` / `0015` sans effet sur les écrans actuels.
