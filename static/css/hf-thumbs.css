@@ -1,0 +1,4 @@
+/* Vignettes des produits sur la page boutique /s/. Feuille a part : pas de
+ * reconstruction de Tailwind. Cinq colonnes egales, lisible a 360 px. */
+.hf-thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 4rem)); gap: 0.375rem; margin-top: 0.5rem; }
+.hf-thumbs img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 0.5rem; background: #F3F4F6; }

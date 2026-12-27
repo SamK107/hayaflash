@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.utils import timezone
 
@@ -18,6 +19,7 @@ from analytics.services.cache import (
 )
 from analytics.services.seo import compute_page_etag
 from analytics.services.sale_source import with_sale_source
+from analytics.services.sale_thumbnails import attach_thumbnails
 from analytics.services.share_links import (
     absolute_url,
     build_order_share_urls,
@@ -152,6 +154,13 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
     )
 
     attach_product_lines(active_sales + upcoming_sales)
+    thumbs_tag = ""
+    if getattr(settings, "HAYAFLASH_SIMPLE_PRODUCT", False):  # corrections du 27/12
+        attach_thumbnails(active_sales + upcoming_sales)
+        thumbs_tag = "".join(
+            f":{s.pk}=" + ",".join(t["url"] for t in s.thumbs)
+            for s in active_sales + upcoming_sales
+        )
     # Accroches (lot F) : titre et ligne de produits font partie de l'empreinte.
     lines_tag = ""
     if headlines_enabled():
@@ -183,6 +192,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
             f"{_seller_display_name(seller)}:"
             + ",".join(f"{s.pk}@{s.start_time:%Y%m%d%H%M}" for s in upcoming_sales)
             + lines_tag
+            + thumbs_tag
         ),
     )
 
@@ -194,6 +204,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "shop_avatar_url": seller.avatar.url if seller.avatar else "",
         "shop_initials": _initials(_seller_display_name(seller)),
         "headlines_css": headlines_enabled(),
+        "thumbs_css": bool(thumbs_tag),
         "active_sales": active_sales,
         "upcoming_sales": upcoming_sales,
         "refresh": shop_refresh(active_sales, upcoming_sales),
