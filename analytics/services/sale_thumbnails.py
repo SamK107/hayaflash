@@ -5,20 +5,21 @@ Photos seulement, jamais de prix. Une seule requete pour toutes les ventes.
 
 from __future__ import annotations
 
+from core.services.thumbnails import THUMB_SMALL, get_thumbnail
 from products.models import ProductMedia
 
 MAX_THUMBS = 5
 
 
 def attach_thumbnails(sales) -> None:
-    """Pose ``thumbs`` ([{url, name}]) sur chaque vente : premiere photo des
-    produits actifs, dans l'ordre de la vente."""
+    """Pose ``thumbs`` ([{url, name}]) sur chaque vente : miniature de la premiere
+    photo des produits actifs, dans l'ordre de la vente. Jamais l'original : une
+    photo illisible est ignoree."""
     for sale in sales:
         sale.thumbs = []
     if not sales:
         return
     by_id = {sale.pk: sale for sale in sales}
-    storage = ProductMedia._meta.get_field("file").storage
     # Un seul filter() : les conditions portent sur le meme lien vente-produit.
     rows = (
         ProductMedia.objects.filter(
@@ -45,4 +46,6 @@ def attach_thumbnails(sales) -> None:
         if (sale_id, product_id) in seen or len(thumbs) >= MAX_THUMBS:
             continue
         seen.add((sale_id, product_id))
-        thumbs.append({"url": storage.url(file), "name": name})
+        info = get_thumbnail(ProductMedia(file=file).file, THUMB_SMALL)
+        if info:
+            thumbs.append({"url": info["url"], "name": name})
