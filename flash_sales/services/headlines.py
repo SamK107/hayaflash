@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 UNKNOWN_CATEGORIES = ("", "autre")
 REPLACED_ACTION = "flash_sale.headline_replaced"
+TYPED_ACTION = "flash_sale.title_typed"  # titre ecrit a la main
+TURNED_ACTION = "flash_sale.headline_turned"  # accroche choisie avec les fleches
 HISTORY_DEPTH = 20
 
 
@@ -170,11 +172,38 @@ def _lot_b_title(sale, now) -> str:
     )[0]
 
 
+def _last_title_event(sale_id: int) -> AuditLog | None:
+    """Derniere decision sur le titre : ecrit, tourne aux fleches ou remplace."""
+    return (
+        AuditLog.objects.filter(
+            entity_type="FlashSale",
+            entity_id=sale_id,
+            action__in=(TYPED_ACTION, TURNED_ACTION, REPLACED_ACTION),
+        )
+        .order_by("-timestamp", "-pk")
+        .first()
+    )
+
+
+def record_typed_title(sale) -> None:
+    """A appeler quand une personne a ecrit le titre : il ne sera plus remplace,
+    meme identique a une accroche (pas de colonne sur la vente : journal d'audit)."""
+    if headlines_enabled():
+        audit(TYPED_ACTION, entity_type="FlashSale", entity_id=sale.pk, title=sale.title)
+
+
+def _was_typed(sale) -> bool:
+    event = _last_title_event(sale.pk)
+    return bool(
+        event and event.action == TYPED_ACTION and event.metadata.get("title") == sale.title
+    )
+
+
 def replace_false_headline(sale_id: int) -> bool:
     """Remplace le titre d'une vente s'il vient de la liste et n'est plus vrai.
 
-    Un titre ecrit a la main (absent de la liste) et une vente terminee ou
-    annulee ne changent jamais. True si le titre a change.
+    Un titre ecrit a la main (absent de la liste, ou note par
+    ``record_typed_title``) et une vente terminee ou annulee ne changent jamais. True si le titre a change.
     """
     if not headlines_enabled():
         return False
@@ -192,7 +221,7 @@ def replace_false_headline(sale_id: int) -> bool:
         if current is None:
             return False
         ctx = context_for_sale(sale)
-        if is_true(current, ctx):
+        if is_true(current, ctx) or _was_typed(sale):
             return False
         old = sale.title
         previous = shop_titles(sale.owner_id, exclude_pk=sale.pk)
@@ -220,12 +249,12 @@ def replace_false_headline_safely(sale_id: int) -> None:
 
 def replacement_notice(sale) -> str:
     """Message a la vendeuse tant que le titre pose par le remplacement est en place."""
-    entry = (
-        AuditLog.objects.filter(action=REPLACED_ACTION, entity_type="FlashSale", entity_id=sale.pk)
-        .order_by("-timestamp", "-pk")
-        .first()
-    )
-    if entry is None or entry.metadata.get("new_title") != sale.title:
+    entry = _last_title_event(sale.pk)
+    if (
+        entry is None
+        or entry.action != REPLACED_ACTION  # un choix volontaire efface le message
+        or entry.metadata.get("new_title") != sale.title
+    ):
         return ""
     return (
         f"L'accroche « {entry.metadata.get('old_title')} » n'était plus vraie : "
@@ -250,4 +279,5 @@ def turn_headline(sale_id: int, direction: int) -> bool:
             return False
         sale.title = title
         sale.save(update_fields=["title", "updated_at"])
+        audit(TURNED_ACTION, entity_type="FlashSale", entity_id=sale.pk, title=title)
     return True

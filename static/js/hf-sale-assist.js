@@ -15,7 +15,7 @@ function assistedSale() {
     when: data.when || '',
     title: data.title || '',
     typed: !!data.typed,
-    picked: false,  // accroche choisie avec les fleches (lot F)
+    picked: !!data.picked,  // accroche choisie avec les fleches (lot F)
     category: data.category || '',
     choice: Math.max(listFor(data.category, data.when).indexOf(data.title), 0),
     durationPreset: data.durationPreset || '60',

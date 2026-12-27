@@ -209,6 +209,8 @@ class AssistedSaleForm(FlashSaleForm):
         if "title" in self.errors:
             return
         title = (self.cleaned_data.get("title") or "").strip()
+        typed = self.headlines and bool(title and self.data.get("title_typed"))
+        self.cleaned_data["title_typed"] = typed
         if self.headlines:
             title = " ".join(title.split())  # champ sur deux lignes : une seule en base
         when = self.cleaned_data.get("when") or self.data.get("when", "")

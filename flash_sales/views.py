@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -23,7 +26,12 @@ from .services.notify_interests import (
 )
 from .services.assisted import last_sale_with_products
 from .services.description import assisted_sale_enabled, resolve_edited_description
-from .services.headlines import headlines_enabled, replacement_notice, turn_headline
+from .services.headlines import (
+    headlines_enabled,
+    record_typed_title,
+    replacement_notice,
+    turn_headline,
+)
 from .services.phrases import moment_for, proposal_index
 from .services.product_line import product_line
 from .services.sale_products import is_empty_sale, listable_sales_q
@@ -206,18 +214,26 @@ def _save_assisted_sale(request, seller, data, source):
         "teasers": data.get("teasers", ""),
         "description_auto": not description.strip(),
     }
-    if source is None:
-        sale = create_flash_sale(
-            owner=seller, start_time=data["start_time"], end_time=data["end_time"], **fields
-        )
-    else:
-        sale = clone_flash_sale(
+    def save():
+        if source is None:
+            return create_flash_sale(
+                owner=seller, start_time=data["start_time"], end_time=data["end_time"], **fields
+            )
+        return clone_flash_sale(
             sale=source,
             seller=seller,
             start_time=data["start_time"],
             end_time=data["end_time"],
             overrides=fields,
         )
+
+    if data.get("title_typed"):
+        # Note avant les controles d'accroche, qui partent apres la transaction.
+        with transaction.atomic():
+            sale = save()
+            record_typed_title(sale)
+    else:
+        sale = save()
     audio = request.FILES.get("description_audio")
     if audio:
         save_sale_audio(sale=sale, audio_file=audio)
@@ -263,7 +279,7 @@ def _assisted_context(form, *, source, previous, shop_category: str) -> dict:
     if form.headlines:
         listed = any(h.text == title for h in form.headline_list)
         typed = bool(form.data.get("title_typed")) or (typed and not listed)
-        headline_data = {"headlines": True}
+        headline_data = {"headlines": True, "picked": bool(form.data.get("title_picked"))}
     return {
         "form": form,
         "source": source,
@@ -349,6 +365,7 @@ def flash_sale_edit_view(request, pk: int):
     sale = get_object_or_404(FlashSale, pk=pk, owner=seller)
     # Lus avant la validation du formulaire, qui ecrit dans l'instance.
     saved_description, saved_auto = sale.description, sale.description_auto
+    saved_title = sale.title
     shown_description = request.POST.get("description_initial")
     form = FlashSaleForm(
         request.POST or None,
@@ -367,20 +384,25 @@ def flash_sale_edit_view(request, pk: int):
                 saved=saved_description,
                 saved_auto=saved_auto,
             )
-            update_flash_sale(
-                sale=sale,
-                seller=seller,
-                title=data["title"],
-                description=description,
-                description_auto=description_auto,
-                start_time=data["start_time"],
-                end_time=data["end_time"],
-                delivery_zone=data.get("delivery_zone", ""),
-                category=data.get("category", ""),
-                cover_image=data.get("cover_image"),
-                max_orders=data.get("max_orders"),
-                teasers=data.get("teasers", ""),
-            )
+            typed = headlines_enabled() and data["title"] != saved_title
+            # Le titre ecrit est note avant le controle d'accroche de la transaction.
+            with transaction.atomic() if typed else nullcontext():
+                update_flash_sale(
+                    sale=sale,
+                    seller=seller,
+                    title=data["title"],
+                    description=description,
+                    description_auto=description_auto,
+                    start_time=data["start_time"],
+                    end_time=data["end_time"],
+                    delivery_zone=data.get("delivery_zone", ""),
+                    category=data.get("category", ""),
+                    cover_image=data.get("cover_image"),
+                    max_orders=data.get("max_orders"),
+                    teasers=data.get("teasers", ""),
+                )
+                if typed:
+                    record_typed_title(sale)
             messages.success(request, "Vente mise à jour.")
             return redirect("flash_sales:detail", pk=sale.pk)
         except Exception as e:

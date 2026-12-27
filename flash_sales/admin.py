@@ -13,6 +13,7 @@ from flash_sales.models import (
     MarketWindow,
     SaleHeadline,
 )
+from flash_sales.services.headlines import record_typed_title
 from flash_sales.services.description import (
     assisted_sale_enabled,
     refresh_auto_description_safely,
@@ -176,7 +177,7 @@ class SaleHeadlineAdmin(admin.ModelAdmin):
     list_filter = ("is_active", "condition")
     search_fields = ("text",)
 
-    @admin.display(description="Accroche n°")
+    @admin.display(description="Fiche")
     def row_label(self, obj):
         return "Ouvrir"
 
@@ -239,6 +240,8 @@ class FlashSaleAdmin(admin.ModelAdmin):
         if change and "description" in form.changed_data:
             obj.description_auto = assisted_sale_enabled() and not obj.description.strip()
         super().save_model(request, obj, form, change)
+        if "title" in form.changed_data:
+            record_typed_title(obj)
 
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)

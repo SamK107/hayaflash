@@ -65,6 +65,7 @@
         <button type="button" class="hf-headline-arrow" @click="step(1)" aria-label="Accroche suivante"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
       </div>
       <input type="hidden" name="title_typed" value="{% if assist_data.typed %}1{% endif %}" :value="typed ? '1' : ''">
+      <input type="hidden" name="title_picked" value="{% if assist_data.picked %}1{% endif %}" :value="picked ? '1' : ''">
       {% for error in form.title.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
     </div>
 {% else %}    <div class="hf-sa-block">
