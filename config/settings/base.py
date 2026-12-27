@@ -161,6 +161,10 @@ HAYAFLASH_MARKET_WINDOWS_ENABLED = _env_bool("HAYAFLASH_MARKET_WINDOWS_ENABLED",
 # et description qui suit les produits. Coupe par defaut : ecran actuel.
 HAYAFLASH_ASSISTED_SALE = _env_bool("HAYAFLASH_ASSISTED_SALE", default="false")
 
+# Accroche de vente et ligne de produits (docs/specs/LOT_F_SPEC.md). Coupe par
+# defaut ; sans effet si HAYAFLASH_ASSISTED_SALE est faux.
+HAYAFLASH_HEADLINES = _env_bool("HAYAFLASH_HEADLINES", default="false")
+
 # Nom de produit sans ecrire (docs/specs/LOT_E_SPEC.md) : ecran « Nouveau produit »
 # et Publication rapide en mode simple. Coupe par defaut : ecrans actuels.
 HAYAFLASH_SIMPLE_PRODUCT = _env_bool("HAYAFLASH_SIMPLE_PRODUCT", default="false")

@@ -6,7 +6,13 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms.models import BaseInlineFormSet
 
-from flash_sales.models import FlashSale, FlashSaleStatus, MarketSettings, MarketWindow
+from flash_sales.models import (
+    FlashSale,
+    FlashSaleStatus,
+    MarketSettings,
+    MarketWindow,
+    SaleHeadline,
+)
 from flash_sales.services.description import (
     assisted_sale_enabled,
     refresh_auto_description_safely,
@@ -147,6 +153,32 @@ class MarketSettingsAdmin(admin.ModelAdmin):
         if self.has_change_permission(request):
             MarketSettings.objects.get_or_create(pk=1)
         return super().changelist_view(request, extra_context)
+
+
+@admin.register(SaleHeadline)
+class SaleHeadlineAdmin(admin.ModelAdmin):
+    """Liste des accroches, modifiable dans la liste (spec lot F § 4 et § 8.3).
+
+    Types : aucun coche = tous les types.
+    """
+
+    _COLUMNS = (
+        "text",
+        "condition",
+        "for_women",
+        *SaleHeadline.TYPE_FIELDS,
+        "position",
+        "is_active",
+    )
+    list_display = ("row_label", *_COLUMNS)
+    list_display_links = ("row_label",)
+    list_editable = _COLUMNS
+    list_filter = ("is_active", "condition")
+    search_fields = ("text",)
+
+    @admin.display(description="Accroche n°")
+    def row_label(self, obj):
+        return "Ouvrir"
 
 
 @admin.register(FlashSale)
