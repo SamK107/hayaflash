@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import re
+from unittest import mock
 from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
@@ -285,8 +286,31 @@ class RedoSourceTests(FormBase):
         self.assertIn(f'data-full="{media.file.url}"', img.group(0))
         self.assertIn('alt="Robe"', img.group(0))
 
+
+@ON
+class RedoTitleTests(FormBase):
+    """Horloge figee un mardi : un dimanche, le titre propose pour le lendemain
+    etait justement « La mode de lundi matin », l'ancien titre du test."""
+
+    url = RedoSourceTests.url
+
+    def setUp(self):
+        clock = mock.patch(
+            "django.utils.timezone.now",
+            return_value=timezone.make_aware(datetime(2027, 1, 5, 10, 0)),
+        )
+        clock.start()
+        self.addCleanup(clock.stop)
+        super().setUp()
+        self.full = self._sale(
+            start=timezone.now() - timedelta(days=5),
+            status=FlashSaleStatus.COMPLETED,
+            title="La mode de lundi matin",
+        )
+        product = create_product(owner=self.seller, name="Robe", price=5000, stock=3)
+        attach_product_to_sale(flash_sale=self.full, product=product)
+
     def test_title_is_rebuilt_for_the_new_day(self):
-        FlashSale.objects.filter(pk=self.full.pk).update(title="La mode de lundi matin")
         screen = self.client.get(self.url + "?refaire=1").context["form"]["title"].value()
         self.client.post(self.url + "?refaire=1", self._data(title=screen))
         sale = FlashSale.objects.latest("pk")
