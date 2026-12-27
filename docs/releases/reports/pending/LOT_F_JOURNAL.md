@@ -76,3 +76,21 @@ La table peut rester ; pour la retirer : `migrate flash_sales 0019`.
 - `ruff check . --select E,F,W --ignore E501` et `makemigrations --check` : rien à signaler.
 - Interrupteur coupé : 18 rendus (`/f/`, `/ventes/`, `/s/`, création, « Refaire », page vendeuse)
   identiques à `eb3d2e0`, hors heures et jetons.
+
+## Corrections après relecture et contrôle à l'écran
+
+- Titre écrit à la main jamais remplacé, même identique à une accroche : entrée d'audit
+  `flash_sale.title_typed` (sans colonne) posée par « Publier ma vente », « Refaire », la
+  modification (si le titre change), la saisie assistée et l'admin. Les flèches écrivent
+  `flash_sale.headline_turned` : la règle normale reprend et le message de remplacement disparaît.
+  Rien n'est écrit interrupteur coupé : un titre saisi pendant ce temps n'est pas protégé s'il est
+  identique à une accroche.
+- La protection dépend du journal d'audit : ne pas purger ces actions tant que la vente n'est pas
+  terminée.
+- Ligne de produits ajoutée sur `/f/` avant l'ouverture ; page « vente terminée » inchangée.
+- Choix aux flèches conservé après une erreur de formulaire ; espaces des accroches normalisés ;
+  colonne admin « Fiche » ; un contrôle par vente et par transaction ; test d'ouverture anticipée à
+  horloge figée.
+- À revoir à l'écran : `/f/` avant l'ouverture, à 360 px.
+- Suite complète sans `DISTRIB_ENABLED`, sur `55bdb6b` : 3448 réussis, 10 ignorés, 1 échec (le test
+  du lot B dépendant de la date), 759 s. Interrupteur coupé : 21 rendus identiques à `eb3d2e0`.
