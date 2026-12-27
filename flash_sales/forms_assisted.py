@@ -22,6 +22,15 @@ from .services.assisted import (
     shortened_minutes,
     upcoming_slots,
 )
+from .services.headlines import (
+    HeadlineContext,
+    all_headlines,
+    headline_choices,
+    headlines_enabled,
+    last_used,
+    product_facts,
+    shop_titles,
+)
 from .services.market_windows import check_market_window
 from .services.phrases import (
     is_today,
@@ -54,6 +63,12 @@ class AssistedSaleForm(FlashSaleForm):
         self.source_sale = source_sale
         self.now = timezone.now()
         self.slots = upcoming_slots(self.now)
+        # Accroches (lot F) : lues une fois pour tout le formulaire.
+        self.headlines = headlines_enabled()
+        if self.headlines:
+            self.headline_list = all_headlines()
+            self.last_headline = last_used(self.headline_list, shop_titles(seller))
+            self.sale_facts = product_facts(source_sale) if source_sale else {}
         for name in ("title", "start_time", "duration_preset"):
             self.fields[name].required = False
         # A 360 px : l'exemple des apercus tient en entier, le libelle vide aussi.
@@ -114,9 +129,17 @@ class AssistedSaleForm(FlashSaleForm):
     def proposals_for(
         self, when: str, start: datetime | None = None, *, category: str | None = None
     ) -> list[str]:
-        """Les trois titres d'un choix « Quand ? »."""
+        """Les titres d'un choix « Quand ? », celui propose d'office en premier :
+        les accroches (lot F), sinon les trois titres du lot B."""
         category = self.chosen_category() if category is None else category
         start = start or (None if when == OTHER_SLOT else _parse_slot(when))
+        if self.headlines:
+            context = HeadlineContext(
+                category=category or "", start=start, **self.sale_facts
+            )
+            texts = headline_choices(self.headline_list, context, last=self.last_headline)
+            if texts:
+                return texts
         if when == OTHER_SLOT or start is None:
             return title_proposals(category, "autre", timezone.localdate(self.now))
         return title_proposals(
@@ -129,8 +152,13 @@ class AssistedSaleForm(FlashSaleForm):
         proposals = self.proposals_for(when, start)
         if title in proposals:
             return title
+        if self.headlines:
+            if self.is_bound and self.data.get("title_typed"):
+                return title  # ecrit par la vendeuse : jamais remplace
+            if any(h.text == title for h in self.headline_list):
+                return proposals[0]
         index = proposal_index(title)
-        return title if index is None else proposals[index]
+        return title if index is None else proposals[min(index, len(proposals) - 1)]
 
     # -- validation ---------------------------------------------------------
 
@@ -181,6 +209,10 @@ class AssistedSaleForm(FlashSaleForm):
         if "title" in self.errors:
             return
         title = (self.cleaned_data.get("title") or "").strip()
+        typed = self.headlines and bool(title and self.data.get("title_typed"))
+        self.cleaned_data["title_typed"] = typed
+        if self.headlines:
+            title = " ".join(title.split())  # champ sur deux lignes : une seule en base
         when = self.cleaned_data.get("when") or self.data.get("when", "")
         proposals = self.proposals_for(when, start)
         current = self.current_title(title, when, start)

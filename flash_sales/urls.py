@@ -9,6 +9,7 @@ urlpatterns = [
     path("analytics/", views.seller_analytics_view, name="analytics"),
     path("<int:pk>/", views.flash_sale_detail_view, name="detail"),
     path("<int:pk>/edit/", views.flash_sale_edit_view, name="edit"),
+    path("<int:pk>/headline/", views.flash_sale_headline_view, name="headline"),
     path("<int:pk>/open/", views.flash_sale_open_view, name="open"),
     path("<int:pk>/close/", views.flash_sale_close_view, name="close"),
     path("<int:pk>/cancel/", views.flash_sale_cancel_view, name="cancel"),

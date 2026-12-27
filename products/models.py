@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.text import slugify
 
 from core.uploads import RandomUploadPath
 from core.validators import AUDIO_VALIDATORS, IMAGE_VALIDATORS
+from products import catalog_defaults
 
 
 class Product(models.Model):
@@ -335,3 +338,90 @@ class FlashSaleProduct(models.Model):
             and self.product.is_active
             and self.product.stock_available > 0
         )
+
+
+OTHER_TYPE = "Autre"  # ajoute par le code a la fin de chaque famille
+ICON_CHOICES = [(name, name) for name in catalog_defaults.ICONS]
+OVERRIDE_CHOICES = [("", "Comme la famille"), ("oui", "Oui"), ("non", "Non")]
+
+
+class ProductFamily(models.Model):
+    """Famille d'articles proposee en images (lot E, corrections du 27/12)."""
+
+    code = models.SlugField(max_length=60, unique=True, editable=False)
+    name = models.CharField(max_length=40, verbose_name="Nom")
+    icon = models.CharField(max_length=30, choices=ICON_CHOICES, default="package", verbose_name="Icône")
+    for_whom = models.BooleanField(default=False, verbose_name="Pour qui")
+    colors = models.BooleanField(default=True, verbose_name="Couleurs")
+    position = models.PositiveIntegerField(default=100, verbose_name="Ordre")
+    is_active = models.BooleanField(default=True, verbose_name="Active")
+
+    class Meta:
+        ordering = ["position", "pk"]
+        verbose_name = "Famille d'articles"
+        verbose_name_plural = "Familles d'articles"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.code:  # fixe a la creation : les produits le gardent
+            base = slugify(self.name)[:50] or "famille"
+            code, n = base, 2
+            while ProductFamily.objects.filter(code=code).exists():
+                code, n = f"{base}-{n}", n + 1
+            self.code = code
+        super().save(*args, **kwargs)
+
+
+class ProductType(models.Model):
+    family = models.ForeignKey(
+        ProductFamily, on_delete=models.CASCADE, related_name="types", verbose_name="Famille"
+    )
+    # Identifiant enregistre dans Product.characteristics["type"] : un renommage
+    # ne detache pas les produits existants.
+    code = models.CharField(max_length=60, editable=False)
+    name = models.CharField(max_length=40, verbose_name="Nom")
+    plural = models.CharField(
+        max_length=50, blank=True, verbose_name="Pluriel (ligne de produits)",
+        help_text="Vide : le nom.",
+    )
+    icon = models.CharField(
+        max_length=30, choices=ICON_CHOICES, blank=True, verbose_name="Icône",
+        help_text="Vide : celle de la famille.",
+    )
+    for_whom = models.CharField(
+        max_length=3, choices=OVERRIDE_CHOICES, blank=True, verbose_name="Pour qui"
+    )
+    colors = models.CharField(
+        max_length=3, choices=OVERRIDE_CHOICES, blank=True, verbose_name="Couleurs"
+    )
+    sizes = models.CharField(
+        max_length=20, choices=catalog_defaults.SIZE_CHOICES, blank=True, verbose_name="Tailles"
+    )
+    position = models.PositiveIntegerField(default=100, verbose_name="Ordre")
+    is_active = models.BooleanField(default=True, verbose_name="Actif")
+
+    class Meta:
+        ordering = ["position", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["family", "code"], name="producttype_code_par_famille")
+        ]
+        verbose_name = "Type d'article"
+        verbose_name_plural = "Types d'article"
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        if (self.name or "").strip().lower() == OTHER_TYPE.lower():
+            raise ValidationError({"name": "« Autre » est déjà ajouté à chaque famille."})
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            base = " ".join(self.name.split())[:50]
+            code, n = base, 2
+            while ProductType.objects.filter(code=code).exists():
+                code, n = f"{base} {n}", n + 1
+            self.code = code
+        super().save(*args, **kwargs)

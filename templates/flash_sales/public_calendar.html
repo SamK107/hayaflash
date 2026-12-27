@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Le Marché HayaFlash — ventes flash en direct à Bamako{% endblock %}
-{% block meta_description %}Les ventes flash en direct et programmées des boutiques HayaFlash : commandez pendant le live, livraison rapide.{% endblock %}
+{% block meta_description %}Les ventes flash en direct et programmées des boutiques HayaFlash : commandez pendant le live, livraison rapide.{% endblock %}{% block extra_head %}{% if headlines %}<link rel="stylesheet" href="{% static 'css/hf-headline.css' %}">{% endif %}{% endblock %}
 
 {% block content %}
 {# Styles locaux : le build Tailwind est fige (docs/FRONTEND_VENDORING.md). #}

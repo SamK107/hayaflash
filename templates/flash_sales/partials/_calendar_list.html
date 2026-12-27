@@ -72,7 +72,7 @@
     {% endif %}
     <span class="hfc-main">
       <span class="hfc-shop">{{ hero.owner.business_name|default:"Boutique" }}</span>
-      <span class="hfc-meta"><b>{{ hero.effective_category_label }}</b> · {{ hero.title }}</span>
+      <span class="hfc-meta{% if headlines %} hf-wrap{% endif %}"><b>{{ hero.effective_category_label }}</b> · {{ hero.title }}</span>{% if hero.product_line %}<span class="hf-products">{{ hero.product_line }}</span>{% endif %}
     </span>
   </div>
   <p class="hfc-hero-clock" data-start="{{ hero.start_time.isoformat }}" data-hero="1"><span data-clock>--:--:--</span></p>
@@ -119,7 +119,7 @@
               <span class="hfc-meta"><b>{{ sale.effective_category_label }}</b></span>
             </span>
           </span>
-          <span class="hfc-card-title">{{ sale.title }}</span>
+          <span class="hfc-card-title">{{ sale.title }}</span>{% if sale.product_line %}<span class="hf-products">{{ sale.product_line }}</span>{% endif %}
           {% if sale.market.percent_sold %}
           <span class="hfc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sale.market.percent_sold }}">
             <span class="hfc-bar-fill" style="width: {{ sale.market.percent_sold }}%"></span>
@@ -143,7 +143,7 @@
           {% endif %}
           <span class="hfc-main">
             <span class="hfc-shop">{{ sale.owner.business_name|default:"Boutique" }}</span>
-            <span class="hfc-meta"><b>{{ sale.effective_category_label }}</b> · {{ sale.title }}</span>
+            <span class="hfc-meta{% if headlines %} hf-wrap{% endif %}"><b>{{ sale.effective_category_label }}</b> · {{ sale.title }}</span>{% if sale.product_line %}<span class="hf-products">{{ sale.product_line }}</span>{% endif %}
             <span class="hfc-time">
               {{ sale.start_time|time:"H:i" }} – {{ sale.end_time|time:"H:i" }}{% if group.key == 'soon' %} · <span data-until-min></span>{% endif %}
             </span>
@@ -179,7 +179,7 @@
           {% endif %}
           <span class="hfc-main">
             <span class="hfc-shop">{{ item.shop_name|default:"Boutique" }}</span>
-            <span class="hfc-meta"><b>{{ item.category_label }}</b> · {{ item.title }}</span>
+            <span class="hfc-meta{% if headlines %} hf-wrap{% endif %}"><b>{{ item.category_label }}</b> · {{ item.title }}</span>{% if item.product_line %}<span class="hf-products">{{ item.product_line }}</span>{% endif %}
           </span>
         </span>
         {% if item.showcase.thumbs %}{% include "flash_sales/partials/_calendar_thumbs.html" with sc=item.showcase slug=item.public_slug show_price=False linked=False %}{% endif %}

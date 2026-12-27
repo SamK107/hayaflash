@@ -51,25 +51,25 @@ class QuickBase(SimpleProductBase):
 class BulkUpdateChoicesTests(QuickBase):
     def test_server_composes_name_and_details(self):
         response = self.publish(
-            self.new(choices={"type": "Chaussures", "for_whom": "Femme", "color": "Noir",
+            self.new(choices={"family": "chaussures", "type": "Chaussures", "for_whom": "Femme", "color": "Noir",
                               "sizes": ["38"], "state": "Neuf"}),
-            self.new(choices={"type": "Autre"}),
+            self.new(choices={"family": "autre", "type": "Autre"}),
         )
         self.assertEqual(response.status_code, 200, response.data)
         first, second = Product.objects.order_by("pk")
         self.assertEqual(first.name, "Chaussures femme · Noir")
         self.assertEqual(first.description, "Taille : 38 · Neuf")
-        self.assertEqual(first.characteristics["couleur"], "Noir")
+        self.assertEqual(first.characteristics["couleurs"], ["Noir"])
         self.assertEqual(second.name, "Article 2")
 
     def test_written_name_is_not_overwritten(self):
-        self.publish(self.new(name="Mes belles", choices={"type": "Chaussures"}))
+        self.publish(self.new(name="Mes belles", choices={"family": "chaussures", "type": "Chaussures"}))
         self.assertEqual(Product.objects.get().name, "Mes belles")
 
     def test_value_outside_list_refused_and_nothing_written(self):
         response = self.publish(
-            self.new(choices={"type": "Chaussures"}),
-            self.new(choices={"type": "Robe"}),
+            self.new(choices={"family": "chaussures", "type": "Chaussures"}),
+            self.new(choices={"family": "chaussures", "type": "Robe"}),
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data["errors"][0]["code"], "choices")
@@ -135,7 +135,7 @@ class BulkUpdateChoicesTests(QuickBase):
         self.client.force_login(self.user)
         url = reverse("flashsaleproduct-bulk-update", kwargs={"flash_sale_pk": self.sale.pk})
         response = self.client.post(
-            url, {"mutations": [self.new(choices={"type": "Chaussures"})]},
+            url, {"mutations": [self.new(choices={"family": "chaussures", "type": "Chaussures"})]},
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 403)
@@ -160,12 +160,12 @@ class BulkUpdatePaidPriceTests(QuickBase):
                 self.assertEqual(FlashSaleProduct.objects.get().promo_price, Decimal("5000"))
 
     def test_new_product_without_price_refused(self):
-        response = self.publish(self.new(price=0, choices={"type": "Chaussures"}, paid_price=None))
+        response = self.publish(self.new(price=0, choices={"family": "chaussures", "type": "Chaussures"}, paid_price=None))
         self.assertEqual(response.data["errors"][0]["code"], "price")
         self.assertEqual(Product.objects.count(), 0)
 
     def test_price_given(self):
-        response = self.publish(self.new(choices={"type": "Chaussures"}, paid_price=5000))
+        response = self.publish(self.new(choices={"family": "chaussures", "type": "Chaussures"}, paid_price=5000))
         self.assertEqual(response.status_code, 200, response.data)
 
 
@@ -206,7 +206,7 @@ class BulkUpdateRemovalTests(QuickBase):
 
 class BulkUpdateSwitchOffTests(QuickBase):
     def test_choices_ignored_and_name_required(self):
-        response = self.publish(self.new(choices={"type": "Chaussures"}))
+        response = self.publish(self.new(choices={"family": "chaussures", "type": "Chaussures"}))
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Product.objects.count(), 0)
         response = self.publish(self.new(name="Sac", choices={"type": "Robe"}))

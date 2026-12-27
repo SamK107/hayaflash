@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ seo.title|default:seller_name }} -- HayaFlash{% endblock %}
+{% load static %}{% block title %}{{ seo.title|default:seller_name }} -- HayaFlash{% endblock %}
 {% block meta_description %}Boutique {{ seller_name }} sur HayaFlash -- Ventes flash a Bamako{% endblock %}
 {% block og_meta %}{% include "analytics/partials/_og_specific.html" %}{% endblock %}
 
 {% block extra_head %}
-{% if seo.canonical_url %}<link rel="canonical" href="{{ seo.canonical_url }}">{% endif %}
+{% if headlines_css %}<link rel="stylesheet" href="{% static 'css/hf-headline.css' %}">{% endif %}{% if thumbs_css %}<link rel="stylesheet" href="{% static 'css/hf-thumbs.css' %}">{% endif %}{% if seo.canonical_url %}<link rel="canonical" href="{{ seo.canonical_url }}">{% endif %}
 {% if seo.json_ld %}<script type="application/ld+json">{{ seo.json_ld }}</script>{% endif %}
 {% endblock %}
 
@@ -48,7 +48,7 @@
               <i data-lucide="zap" class="w-3 h-3"></i>
               LIVE
             </span>
-          </div>
+          </div>{% if sale.product_line %}<span class="hf-products">{{ sale.product_line }}</span>{% endif %}{% if sale.thumbs %}{% include "analytics/partials/_sale_thumbs.html" %}{% endif %}
           <p class="text-sm text-gray-500 mt-1">
             Jusqu'au {{ sale.end_time|date:"d/m H:i" }}
           </p>
@@ -71,7 +71,7 @@
               <i data-lucide="clock" class="w-3 h-3"></i>
               {{ sale.start_time|date:"d/m H:i" }}
             </span>
-          </div>
+          </div>{% if sale.product_line %}<span class="hf-products">{{ sale.product_line }}</span>{% endif %}{% if sale.thumbs %}{% include "analytics/partials/_sale_thumbs.html" %}{% endif %}
           <p class="text-sm text-amber-700 mt-1 flex items-center gap-1">
             <i data-lucide="bell" class="w-4 h-4"></i>
             Être alerté à l'ouverture

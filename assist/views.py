@@ -19,6 +19,7 @@ from core.models import audit
 from products.services import sale_lock
 from flash_sales.models import FlashSale
 from flash_sales.services.crud import create_flash_sale
+from flash_sales.services.headlines import record_typed_title
 from flash_sales.services.ordering import ORDERABLE_STATUSES
 from products.models import FlashSaleProduct
 from products.services.crud import products_for_sale
@@ -78,6 +79,7 @@ def assist_start(request, seller_id: int):
                 acting_for_seller_id=seller.pk,
                 whatsapp_ref=data["whatsapp_ref"],
             )
+            record_typed_title(sale)  # titre saisi par l'equipe : jamais remplace
             messages.success(request, "Vente créée. Ajoute maintenant les produits.")
             return redirect("assist:products", seller_id=seller.pk, sale_pk=sale.pk)
     return render(

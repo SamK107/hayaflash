@@ -383,3 +383,71 @@ class SaleInterest(models.Model):
 
     def __str__(self):
         return f"{self.phone} → {self.flash_sale}"
+
+
+class HeadlineCondition(models.TextChoices):
+    ALWAYS = "always", "Toujours"
+    TONIGHT = "tonight", "Soir"
+    MORNING = "morning", "Matin"
+    WEEKEND = "weekend", "Week-end"
+    STRUCK_PRICE = "struck_price", "Prix barré"
+    MANUAL = "manual", "Au choix seulement"
+
+
+HEADLINE_MAX_LENGTH = 32
+
+
+def _type_field(label):
+    return models.BooleanField(default=False, verbose_name=label)
+
+
+class SaleHeadline(models.Model):
+    """Accroche proposee comme titre de vente, reglable dans l'admin (spec lot F).
+
+    Lue uniquement par flash_sales/services/headlines.py.
+    """
+
+    text = models.CharField(max_length=HEADLINE_MAX_LENGTH, unique=True, verbose_name="Accroche")
+    condition = models.CharField(
+        max_length=20,
+        choices=HeadlineCondition.choices,
+        default=HeadlineCondition.ALWAYS,
+        verbose_name="Condition",
+    )
+    for_women = models.BooleanField(default=False, verbose_name="S'adresse à une femme")
+    # Types de produits autorises ; aucun coche = tous.
+    for_mode = _type_field("Mode")
+    for_chaussures = _type_field("Chaussures")
+    for_beaute = _type_field("Beauté")
+    for_electronique = _type_field("Électronique")
+    for_alimentation = _type_field("Alimentation")
+    for_maison = _type_field("Maison")
+    for_autre = _type_field("Autre")
+    position = models.PositiveIntegerField(default=0, verbose_name="Ordre")
+    is_active = models.BooleanField(default=True, verbose_name="Active")
+
+    TYPE_FIELDS = tuple(f"for_{value}" for value in SaleCategory.values)
+
+    class Meta:
+        ordering = ["position", "pk"]
+        verbose_name = "Accroche"
+        verbose_name_plural = "Accroches"
+
+    def __str__(self):
+        return self.text
+
+    def _normalize_text(self) -> None:
+        # Une seule espace entre les mots : le titre publie est normalise de meme.
+        self.text = " ".join((self.text or "").split())
+
+    def clean_fields(self, exclude=None):
+        self._normalize_text()
+        super().clean_fields(exclude=exclude)
+
+    def save(self, *args, **kwargs):
+        self._normalize_text()
+        super().save(*args, **kwargs)
+
+    @property
+    def categories(self) -> list[str]:
+        return [value for value in SaleCategory.values if getattr(self, f"for_{value}")]

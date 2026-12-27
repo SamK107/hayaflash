@@ -27,6 +27,11 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (html) {
           if (!html) return;
           document.open(); document.write(html); document.close();
+        })
+        .catch(function () {
+          if (!form.dataset.hfSent) return;  // formulaire sans data-hf-once : inchange
+          hfReleaseForm(form);
+          hfToastError(HF_CUT);
         });
     });
   });
@@ -110,36 +115,51 @@ function audioRec(fieldName) {
 
 /* ── Nouveau produit sans ecrire (products/_simple_fields.html, lot E) ── */
 
-// Groupe de tailles a montrer : un enfant a des ages a la place des tailles adultes.
+// Groupe de tailles a montrer : un enfant a ses propres tailles.
 function hfSizeGroup(group, forWhom) {
-  return forWhom === 'Enfant' && (group === 'lettres' || group === 'pantalon') ? 'enfant' : (group || '');
+  if (forWhom !== 'Enfant') return group || '';
+  if (group === 'lettres' || group === 'pantalon') return 'enfant';
+  return group === 'pointure' ? 'enfant_pointure' : (group || '');
+}
+
+// Famille et type choisis -> ce qui a un sens (le type prime sur la famille).
+function hfApplies(families, familyCode, typeCode) {
+  const family = (families || []).find(f => f.code === familyCode);
+  const type = family && family.types.find(t => t.code === typeCode);
+  const rules = type || family || {};
+  return { forWhom: !!rules.for_whom, colors: !!rules.colors, sizes: (type && type.sizes) || '' };
 }
 
 function simpleProduct() {
   return {
+    family: '',
     type: '',
     forWhom: '',
-    color: '',
     state: '',
-    brand: '',
     more: false,
-    groups: {},
+    families: [],
     init() {
-      (this.$el.dataset.sizeGroups || '').split(';').forEach(pair => {
-        const parts = pair.split(':');
-        if (parts.length === 2) this.groups[parts[0]] = parts[1];
-      });
+      const data = document.getElementById('hf-simple-catalog');
+      this.families = data ? JSON.parse(data.textContent).families : [];
       const checked = name => (this.$el.querySelector(`input[name="${name}"]:checked`) || {}).value || '';
+      this.family = checked('family');
       this.type = checked('article_type');
       this.forWhom = checked('for_whom');
-      this.color = checked('color');
       this.state = checked('state');
-      this.brand = checked('brand');
       const more = this.$el.querySelector('[data-more]');
       this.more = !!more && more.dataset.more === '1';
     },
+    get applies() {
+      return hfApplies(this.families, this.family, this.type);
+    },
     get sizeGroup() {
-      return hfSizeGroup(this.groups[this.type], this.forWhom);
+      return hfSizeGroup(this.applies.sizes, this.applies.forWhom ? this.forWhom : '');
+    },
+    pickFamily(value) {
+      this.family = value;
+      this.type = '';
+      this.$el.closest('.hf-simple').querySelectorAll('input[name="article_type"], input[name="sizes"]')
+        .forEach(input => { input.checked = false; });
     },
     pick(field, value) {
       this[field] = value;
@@ -157,6 +177,48 @@ function simpleProduct() {
     },
   };
 }
+
+/* <form data-hf-once> : un seul envoi, meme si on touche deux fois le bouton.
+ * En capture : passe avant l'envoi en fetch de data-hf-file-fallback. */
+function hfToastError(msg) {
+  window.dispatchEvent(new CustomEvent('hf-toast', { detail: { msg: msg, type: 'error' } }));
+}
+
+// Rend le bouton a nouveau actif.
+function hfReleaseForm(form) {
+  delete form.dataset.hfSent;
+  form.querySelectorAll('[type=submit]').forEach(b => { b.removeAttribute('aria-disabled'); b.style.opacity = ''; });
+}
+
+document.addEventListener('submit', function (e) {
+  const form = e.target;
+  if (!form.hasAttribute || !form.hasAttribute('data-hf-once')) return;
+  const offline = navigator.onLine === false;
+  if (offline) hfToastError('Pas de connexion. Vérifie ton réseau puis réessaie.');
+  if (offline || form.dataset.hfSent) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
+  form.dataset.hfSent = '1';
+  form.querySelectorAll('[type=submit]').forEach(b => { b.setAttribute('aria-disabled', 'true'); b.style.opacity = '0.6'; });
+}, true);
+
+const HF_CUT = 'Connexion coupée. Vérifie ton réseau et ta vente avant de réessayer.';
+
+// Reseau coupe pendant l'envoi.
+window.addEventListener('offline', function () {
+  document.querySelectorAll('form[data-hf-once]').forEach(form => {
+    if (!form.dataset.hfSent) return;
+    hfReleaseForm(form);
+    hfToastError(HF_CUT);
+  });
+});
+
+// Retour arriere du navigateur : la page restauree doit pouvoir renvoyer.
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('form[data-hf-once]').forEach(hfReleaseForm);
+});
 
 /* ── Publication rapide (products/quick_publish.html) ── */
 function quickPublishApp() {
@@ -180,6 +242,7 @@ function quickPublishApp() {
     discountPercent: 10,
     defaultStock: 10,
     duplicateFromId: '',
+    lastFamily: (catalog && catalog.selected) || '',  // preselection d'une nouvelle ligne
 
     // URLs d'API posees par le template sur <div id="qp-config" data-*> (CSP :
     // aucune interpolation Django dans le JS).
@@ -225,6 +288,11 @@ function quickPublishApp() {
     },
 
     async init() {
+      // Retour arriere apres « Publier » : la page restauree reste sur
+      // « Publication... ». On la recharge (relancer creerait des doublons).
+      if (this.simple) {
+        window.addEventListener('pageshow', e => { if (e.persisted && this.loading) location.reload(); });
+      }
       await this.loadCatalog();
     },
 
@@ -310,7 +378,7 @@ function quickPublishApp() {
     prepareSimple(row) {
       if (!this.simple) return;
       if (!row.choices) {
-        row.choices = { type: '', for_whom: '', color: '', sizes: [], state: '', brand: '', brand_other: '' };
+        row.choices = { family: this.lastFamily, type: '', for_whom: '', colors: [], sizes: [], state: '', brand: '' };
         row.more = false;
         row.error = '';
       }
@@ -374,6 +442,34 @@ function quickPublishApp() {
       row.stock = Math.max(0, (Number(row.stock) || 0) + delta);
     },
 
+    chooseFamily(row, value) {
+      this.lastFamily = value;
+      if (row.choices.family === value) return;  // retoucher n'efface rien
+      row.choices.family = value;
+      row.choices.type = '';
+      row.choices.sizes = [];
+      row.error = '';
+      this.refreshIcons();
+    },
+
+    rowApplies(row) {
+      return hfApplies(catalog && catalog.families, row.choices.family, row.choices.type);
+    },
+
+    toggleColor(row, color) {
+      const colors = row.choices.colors;
+      row.choices.colors = colors.includes(color) ? colors.filter(c => c !== color) : colors.concat(color);
+    },
+
+    // « Pour qui » et couleurs sans objet pour ce type ne partent pas.
+    sentChoices(row) {
+      const applies = this.rowApplies(row);
+      return Object.assign({}, row.choices, {
+        for_whom: applies.forWhom ? row.choices.for_whom : '',
+        colors: applies.colors ? row.choices.colors : [],
+      });
+    },
+
     chooseType(row, value) {
       row.choices.type = value;
       row.choices.sizes = [];
@@ -392,8 +488,8 @@ function quickPublishApp() {
     },
 
     rowSizeGroup(row) {
-      const type = ((catalog && catalog.types) || []).find(t => t.value === row.choices.type);
-      return hfSizeGroup(type && type.sizes, row.choices.for_whom);
+      const applies = this.rowApplies(row);
+      return hfSizeGroup(applies.sizes, applies.forWhom ? row.choices.for_whom : '');
     },
 
     simpleError(row) {
@@ -484,13 +580,16 @@ function quickPublishApp() {
     async deleteRow(idx) {
       const row = this.rows[idx];
       if (row.isNew) { this.removeRow(idx); return; }
-      if (!confirm(`Supprimer définitivement « ${row.name} » ? Cette action est irréversible. Si ce produit a déjà été vendu, la suppression sera refusée -- utilisez plutôt « masquer » dans ce cas.`)) return;
+      const simpleView = this.simple && !this.advanced;
+      if (!confirm(simpleView
+        ? `Supprimer définitivement « ${row.name} » ? Impossible de revenir en arrière.`
+        : `Supprimer définitivement « ${row.name} » ? Cette action est irréversible. Si ce produit a déjà été vendu, la suppression sera refusée -- utilisez plutôt « masquer » dans ce cas.`)) return;
 
       try {
         const res = await fetch(this.apiDeleteProductUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrfToken() },
-          body: JSON.stringify({ product_id: row.product_id }),
+          body: JSON.stringify(Object.assign({ product_id: row.product_id }, simpleView ? { simple: true } : {})),
         });
         if (res.status === 409) {
           const data = await res.json();
@@ -771,6 +870,9 @@ function quickPublishApp() {
     },
 
     async publish() {
+      // Mode simple : un second appui pendant l'envoi ou la redirection est ignore.
+      if (this.simple && this.loading) return;
+      let leaving = false;
       const selected = this.rows.filter(r => r.selected);
       const simpleView = this.simple && !this.advanced;
       const removed = this.removedRows;
@@ -791,7 +893,7 @@ function quickPublishApp() {
               name: r.name, price: r.price, stock: r.stock || 0, unit: 'piece',
             };
             // Lot E : le serveur compose le nom a partir des choix touches.
-            if (this.simple && (!this.advanced || r.choices.type)) base.product_new.choices = r.choices;
+            if (this.simple && (!this.advanced || r.choices.type)) base.product_new.choices = this.sentChoices(r);
           } else {
             base.product_id = r.product_id;
             if (this.priceConfirms[r.product_id]) base.price_confirm = this.priceConfirms[r.product_id];
@@ -866,11 +968,12 @@ function quickPublishApp() {
         this.setMessage(selected.length
           ? `${data.created_count + data.updated_count} produit(s) publié(s).`
           : 'Modifications enregistrées.', 'success');
+        leaving = this.simple;
         setTimeout(() => { window.location.href = this.saleDetailUrl; }, 900);
       } catch (e) {
         this.setMessage('Erreur pendant la publication.', 'error');
       } finally {
-        this.loading = false;
+        this.loading = leaving;
       }
     },
 

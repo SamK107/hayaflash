@@ -1,0 +1,15 @@
+/* HayaFlash — accroche de vente et ligne de produits (lot F).
+ * Feuille à part, chargée seulement avec HAYAFLASH_HEADLINES : pas de
+ * reconstruction de Tailwind. */
+/* Ligne de produits sous l'accroche : passe à la ligne, jamais coupée. */
+.hf-products { display: block; font-size: 0.8125rem; font-weight: 600; line-height: 1.35; color: #4B5563; overflow-wrap: anywhere; }
+h1 + .hf-products, h3 + .hf-products { margin-top: 0.25rem; }
+/* Listes du Marché : avec les accroches, le titre passe à la ligne. */
+.hfc-meta.hf-wrap { white-space: normal; overflow: visible; }
+/* Page de vente côté vendeuse : flèches autour du titre. */
+.hf-headline-steps { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+.hf-headline-steps span { font-size: 0.875rem; color: #4B5563; }
+.hf-headline-notice {
+  margin-top: 0.75rem; padding: 0.625rem 0.75rem; font-size: 0.875rem; color: #92400E;
+  background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 0.75rem;
+}

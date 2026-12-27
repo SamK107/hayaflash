@@ -8,8 +8,10 @@ from core.choices import SaleCategory
 
 from .market_stats import get_market_stats
 from .models import FlashSale
+from .services.headlines import headlines_enabled
 from .services.marche_visibility import marche_shop_q
 from .services.ordering import live_now_q, upcoming_q
+from .services.product_line import attach_product_lines
 from .services.sale_products import listable_sales_q
 
 SOON_WINDOW = timedelta(hours=1)
@@ -107,6 +109,10 @@ def _market_context(now):
     if len(moment) < MOMENT_MIN_ITEMS:
         moment = []
 
+    # Ligne de produits (lot F) : une seule requete pour toutes les cartes.
+    shown = [s for g in groups for s in g["sales"]] + ([hero] if hero is not None else [])
+    attach_product_lines(shown + ended)
+
     # Puces de filtre : categories presentes parmi les ventes affichees.
     present = {s.effective_category for g in groups for s in g["sales"]}
     if hero is not None:
@@ -116,6 +122,7 @@ def _market_context(now):
 
     return {
         "stats": get_market_stats(now),
+        "headlines": headlines_enabled(),
         "groups": groups,
         "hero": hero,
         "moment": moment,
