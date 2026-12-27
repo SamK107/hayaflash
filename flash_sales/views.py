@@ -256,6 +256,12 @@ def _assisted_context(form, *, source, previous, shop_category: str) -> dict:
     title = form.current_title(title, when)
     current = form.proposals_for(when)
     duration = form["duration_preset"].value() or "60"
+    typed = bool(title) and proposal_index(title) is None
+    headline_data = {}
+    if form.headlines:
+        listed = any(h.text == title for h in form.headline_list)
+        typed = bool(form.data.get("title_typed")) or (typed and not listed)
+        headline_data = {"headlines": True}
     return {
         "form": form,
         "source": source,
@@ -269,10 +275,12 @@ def _assisted_context(form, *, source, previous, shop_category: str) -> dict:
         "ideas": [idea for idea in current if idea != title][:2],
         "options_open": bool(_OPTION_FIELDS & set(form.errors)),
         "title_maxlength": max(TITLE_MAX_LENGTH, len(title)),
+        "headlines": form.headlines,
         "assist_data": {
             "when": selected,
             "title": title,
-            "typed": bool(title) and proposal_index(title) is None,
+            "typed": typed,
+            **headline_data,
             "durationPreset": str(duration),
             "category": form["category"].value() or "",
             "shopCategory": shop_category,

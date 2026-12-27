@@ -56,6 +56,19 @@
       {% for error in form.start_time.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
     </fieldset>
 
+{% if headlines %}
+    <div class="hf-sa-block">
+      <label class="hf-label" for="id_title">Titre</label>
+      <div class="hf-headline-card">
+        <button type="button" class="hf-headline-arrow" @click="step(-1)" aria-label="Accroche précédente"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+        <textarea id="id_title" name="title" class="hf-headline-text" rows="2" maxlength="{{ title_maxlength }}"
+                  x-model="title" @input="typed = true" @keydown.enter.prevent>{{ assist_data.title }}</textarea>
+        <button type="button" class="hf-headline-arrow" @click="step(1)" aria-label="Accroche suivante"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <input type="hidden" name="title_typed" value="{% if assist_data.typed %}1{% endif %}" :value="typed ? '1' : ''">
+      {% for error in form.title.errors %}<p class="hf-error">{{ error }}</p>{% endfor %}
+    </div>
+    {% else %}
     <div class="hf-sa-block">
       <label class="hf-label" for="id_title">Titre</label>
       <input type="text" id="id_title" name="title" class="hf-input" maxlength="{{ title_maxlength }}"
@@ -71,6 +84,7 @@
         </div>
       </details>
     </div>
+    {% endif %}
 
     <details class="hf-sa-more"{% if options_open %} open{% endif %}>
       <summary><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Plus d'options</summary>

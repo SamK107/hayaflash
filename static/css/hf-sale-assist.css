@@ -73,3 +73,20 @@
 .hf-sa-idea svg, .hf-sa-more summary svg { display: inline-block; vertical-align: -0.25rem; margin-right: 0.375rem; }
 .hf-sa-ideas summary svg { margin-right: 0; }
 .hf-sa-publish { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+/* Carte « ‹ accroche › » (lot F). */
+.hf-headline-card {
+  display: flex; align-items: center; gap: 0.25rem; padding: 0.375rem;
+  background: #fff; border: 1.5px solid #FF4D2E; border-radius: 0.875rem;
+}
+.hf-headline-card:focus-within { outline: 3px solid rgba(255, 77, 46, 0.45); outline-offset: 2px; }
+.hf-headline-arrow {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem;
+  color: #111827; background: #FFF5F3; border: 0; border-radius: 9999px; cursor: pointer;
+}
+.hf-headline-arrow svg { width: 1.5rem; height: 1.5rem; }
+/* Deux lignes : 32 caractères restent visibles en entier à 360 px. */
+.hf-headline-text {
+  flex: 1; min-width: 0; height: 3.25rem; padding: 0.125rem 0; resize: none; overflow: hidden;
+  text-align: center; font: inherit; font-size: 1.0625rem; font-weight: 800; line-height: 1.5rem;
+  color: #111827; background: transparent; border: 0; outline: none;
+}
