@@ -25,6 +25,7 @@ from .services.assisted import last_sale_with_products
 from .services.description import assisted_sale_enabled, resolve_edited_description
 from .services.headlines import headlines_enabled, replacement_notice, turn_headline
 from .services.phrases import moment_for, proposal_index
+from .services.product_line import product_line
 from .services.sale_products import is_empty_sale, listable_sales_q
 from .services.ordering import (
     live_now_q,
@@ -308,9 +309,9 @@ def flash_sale_detail_view(request, pk: int):
             enforce_opening_rules(sale)
         except SaleRuleError as exc:
             open_blocked_reason = " ".join(exc.messages)
-    headline = {}
+    headline = {"product_line": product_line(sale.pk)}
     if headlines_enabled() and sale.seller_state in ("upcoming", "live"):
-        headline = {
+        headline |= {
             "headline_arrows": seller.is_active,
             "headline_notice": replacement_notice(sale),
         }

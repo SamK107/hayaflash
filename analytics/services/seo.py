@@ -63,6 +63,12 @@ def build_flash_sale_seo(
         f"Vente flash {sale.title} par {context['seller_name']}. "
         "Commandez en direct sur HayaFlash."
     )
+    if context.get("product_line"):
+        # Apercu du lien (lot F) : les produits d'abord, ils ne sont pas coupes.
+        description = (
+            f"{context['product_line']} — Vente flash par {context['seller_name']}. "
+            "Commandez en direct sur HayaFlash."
+        )
     canonical = context["flash_sale_url"]
     og_image = absolute_url(request, _sale_image_url(sale, context.get("products", [])))
     offers = []

@@ -32,6 +32,8 @@ from analytics.services.share_links import (
 from flash_sales.models import FlashSale, FlashSaleStatus
 from flash_sales.services.ordering import ORDERABLE_STATUSES, live_now_q, upcoming_q
 from flash_sales.services.description import assisted_sale_enabled
+from flash_sales.services.headlines import headlines_enabled
+from flash_sales.services.product_line import attach_product_lines, product_line
 from flash_sales.services.sale_products import listable_sales_q
 from flash_sales.services.refresh import shop_refresh
 
@@ -149,6 +151,14 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         .order_by("start_time")[:6]
     )
 
+    attach_product_lines(active_sales + upcoming_sales)
+    # Accroches (lot F) : titre et ligne de produits font partie de l'empreinte.
+    lines_tag = ""
+    if headlines_enabled():
+        lines_tag = "".join(
+            f":{s.title}/{s.product_line}" for s in active_sales + upcoming_sales
+        )
+
     share_link = get_or_create_seller_share_link(seller=seller)
     seller_path = seller_public_path(seller.public_slug)
     seller_url = absolute_url(request, seller_path)
@@ -172,6 +182,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
             f"{stats['total_orders']}:{len(active_sales)}:{seller.avatar.name}:"
             f"{_seller_display_name(seller)}:"
             + ",".join(f"{s.pk}@{s.start_time:%Y%m%d%H%M}" for s in upcoming_sales)
+            + lines_tag
         ),
     )
 
@@ -182,6 +193,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "seller_id": seller.pk,
         "shop_avatar_url": seller.avatar.url if seller.avatar else "",
         "shop_initials": _initials(_seller_display_name(seller)),
+        "headlines_css": headlines_enabled(),
         "active_sales": active_sales,
         "upcoming_sales": upcoming_sales,
         "refresh": shop_refresh(active_sales, upcoming_sales),
@@ -290,6 +302,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
 
         social_proof = social_proof_lines(get_live_pulse(flash_sale))
     next_sale = ended.get("next_sale")
+    line = product_line(flash_sale.pk)
     etag = compute_page_etag(
         slug=cleaned,
         version=version,
@@ -297,12 +310,14 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         + (f"{next_sale.pk}@{next_sale.start_time:%Y%m%d%H%M}" if next_sale else "-")
         + (f":{ended['ended_stats']['items_sold']}" if ended else "")
         # F-237 : un numero de paiement change doit toujours changer l'ETag.
-        + ":" + "|".join(r["orange_money_number"] or r["payment_phone"] for r in product_links),
+        + ":" + "|".join(r["orange_money_number"] or r["payment_phone"] for r in product_links)
+        + (f":{flash_sale.title}/{line}" if headlines_enabled() else ""),
     )
 
     return {
         "not_found": False,
         "flash_sale": flash_sale,
+        "product_line": line,
         "seller_name": _seller_display_name(flash_sale.owner),
         "seller_slug": flash_sale.owner.public_slug,
         "seller_id": flash_sale.owner_id,
