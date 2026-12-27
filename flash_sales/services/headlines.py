@@ -8,16 +8,31 @@ HAYAFLASH_HEADLINES **et** HAYAFLASH_ASSISTED_SALE.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 
 from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
 
-from flash_sales.models import HeadlineCondition, SaleHeadline
-from flash_sales.services.description import assisted_sale_enabled
-from flash_sales.services.phrases import NIGHT_ENDS, is_today, moment_for, sale_day
+from core.models import AuditLog, audit
+from flash_sales.models import FlashSale, HeadlineCondition, SaleHeadline
+from flash_sales.services.description import REFRESHABLE_STATUSES, assisted_sale_enabled
+from flash_sales.services.phrases import (
+    is_today,
+    moment_for,
+    sale_day,
+    title_proposals,
+)
+from products.models import FlashSaleProduct
+from products.services.crud import promo_discount_percent
+
+logger = logging.getLogger(__name__)
 
 UNKNOWN_CATEGORIES = ("", "autre")
+REPLACED_ACTION = "flash_sale.headline_replaced"
+HISTORY_DEPTH = 20
 
 
 def headlines_enabled() -> bool:
@@ -106,3 +121,109 @@ def step_headline(entries, ctx, current: str, direction: int) -> str | None:
     if current not in texts:
         return texts[0] if direction > 0 else texts[-1]
     return texts[(texts.index(current) + direction) % len(texts)]
+
+
+def product_facts(sale) -> dict[str, bool]:
+    """Ce que les produits actifs de la vente disent aux conditions."""
+    rows = FlashSaleProduct.objects.filter(
+        flash_sale=sale, is_active=True, product__is_active=True
+    ).values_list("product__price", "promo_price", "product__characteristics")
+    shown = getattr(settings, "HAYAFLASH_PROMO_DISPLAY", True)
+    struck = for_man = False
+    for price, promo, characteristics in rows:
+        struck = struck or bool(shown and promo_discount_percent(price, promo))
+        for_man = for_man or (characteristics or {}).get("pour_qui") == "Homme"
+    return {"struck_price": struck, "for_man": for_man}
+
+
+def context_for_sale(sale, now: datetime | None = None) -> HeadlineContext:
+    return HeadlineContext(
+        category=sale.effective_category,
+        start=sale.start_time,
+        now=now or timezone.now(),
+        **product_facts(sale),
+    )
+
+
+def shop_titles(seller, *, exclude_pk=None) -> list[str]:
+    """Derniers titres de la boutique, du plus recent au plus ancien."""
+    sales = FlashSale.objects.filter(owner=seller)
+    if exclude_pk:
+        sales = sales.exclude(pk=exclude_pk)
+    return list(sales.order_by("-created_at", "-pk").values_list("title", flat=True)[:HISTORY_DEPTH])
+
+
+def last_used(entries, titles) -> str | None:
+    """Derniere accroche de la liste parmi ``titles``."""
+    texts = {h.text for h in entries}
+    return next((t for t in titles if t in texts), None)
+
+
+def _lot_b_title(sale, now) -> str:
+    start = sale.start_time
+    return title_proposals(
+        sale.effective_category, moment_for(start), sale_day(start), today=is_today(start, now)
+    )[0]
+
+
+def replace_false_headline(sale_id: int) -> bool:
+    """Remplace le titre d'une vente s'il vient de la liste et n'est plus vrai.
+
+    Un titre ecrit a la main (absent de la liste) et une vente terminee ou
+    annulee ne changent jamais. True si le titre a change.
+    """
+    if not headlines_enabled():
+        return False
+    now = timezone.now()
+    with transaction.atomic():
+        sale = (
+            FlashSale.objects.select_for_update()
+            .filter(pk=sale_id, status__in=REFRESHABLE_STATUSES, end_time__gt=now)
+            .first()
+        )
+        if sale is None:
+            return False
+        entries = all_headlines()
+        current = next((h for h in entries if h.text == sale.title), None)
+        if current is None:
+            return False
+        ctx = context_for_sale(sale, now)
+        if is_true(current, ctx):
+            return False
+        old = sale.title
+        previous = shop_titles(sale.owner_id, exclude_pk=sale.pk)
+        sale.title = default_headline(
+            entries, ctx, after=old, avoid=previous[:1]
+        ) or _lot_b_title(sale, now)
+        sale.save(update_fields=["title", "updated_at"])
+        audit(
+            REPLACED_ACTION,
+            entity_type="FlashSale",
+            entity_id=sale.pk,
+            old_title=old,
+            new_title=sale.title,
+        )
+    return True
+
+
+def replace_false_headline_safely(sale_id: int) -> None:
+    """Un echec est journalise et ne fait jamais echouer l'enregistrement d'origine."""
+    try:
+        replace_false_headline(sale_id)
+    except Exception:
+        logger.exception("Remplacement de l'accroche de la vente %s impossible", sale_id)
+
+
+def replacement_notice(sale) -> str:
+    """Message a la vendeuse tant que le titre pose par le remplacement est en place."""
+    entry = (
+        AuditLog.objects.filter(action=REPLACED_ACTION, entity_type="FlashSale", entity_id=sale.pk)
+        .order_by("-timestamp", "-pk")
+        .first()
+    )
+    if entry is None or entry.metadata.get("new_title") != sale.title:
+        return ""
+    return (
+        f"L'accroche « {entry.metadata.get('old_title')} » n'était plus vraie : "
+        f"remplacée par « {sale.title} »."
+    )

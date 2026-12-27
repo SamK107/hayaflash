@@ -1,7 +1,9 @@
-"""La description automatique suit les produits (spec lot B § 3.3).
+"""La description automatique suit les produits (spec lot B § 3.3) et une
+accroche devenue fausse est remplacee (spec lot F § 8).
 
-Le recalcul part apres la validation de la transaction et n'echoue jamais cote
-appelant. Sans HAYAFLASH_ASSISTED_SALE, rien n'est programme.
+Tout part apres la validation de la transaction et n'echoue jamais cote
+appelant. Sans HAYAFLASH_ASSISTED_SALE (et HAYAFLASH_HEADLINES pour les
+accroches), rien n'est programme.
 """
 
 from __future__ import annotations
@@ -11,11 +13,15 @@ import logging
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
+from django.utils import timezone
 
+from flash_sales.models import FlashSale
 from flash_sales.services.description import (
+    REFRESHABLE_STATUSES,
     assisted_sale_enabled,
     refresh_auto_description_safely,
 )
+from flash_sales.services.headlines import headlines_enabled, replace_false_headline_safely
 from products.models import FlashSaleProduct, Product
 
 logger = logging.getLogger(__name__)
@@ -55,3 +61,56 @@ def product_changed(sender, instance, created, update_fields=None, **kwargs):
         return
     product_id = instance.pk
     transaction.on_commit(lambda: _refresh_sales_of_product(product_id), robust=True)
+
+
+# -- accroches (spec lot F) ----------------------------------------------------
+
+# Champs d'une vente et d'un produit qui peuvent rendre une accroche fausse.
+SALE_HEADLINE_FIELDS = {"start_time", "end_time", "category"}
+PRODUCT_HEADLINE_FIELDS = {"price", "is_active", "characteristics"}
+
+
+def _check_headline_later(sale_id: int) -> None:
+    transaction.on_commit(lambda: replace_false_headline_safely(sale_id), robust=True)
+
+
+def _check_headlines_of_product(product_id: int) -> None:
+    try:
+        sale_ids = list(
+            FlashSaleProduct.objects.filter(
+                product_id=product_id,
+                flash_sale__status__in=REFRESHABLE_STATUSES,
+                flash_sale__end_time__gt=timezone.now(),
+            ).values_list("flash_sale_id", flat=True)
+        )
+    except Exception:
+        logger.exception("Ventes du produit %s introuvables pour l'accroche", product_id)
+        return
+    for sale_id in sale_ids:
+        replace_false_headline_safely(sale_id)
+
+
+@receiver(post_save, sender=FlashSale, dispatch_uid="flash_sales_headline_sale_saved")
+def sale_changed_headline(sender, instance, created, update_fields=None, **kwargs):
+    if created or not headlines_enabled():
+        return  # a la creation, l'ecran ne propose que des accroches vraies
+    if update_fields is not None and not SALE_HEADLINE_FIELDS & set(update_fields):
+        return
+    _check_headline_later(instance.pk)
+
+
+@receiver(post_save, sender=FlashSaleProduct, dispatch_uid="flash_sales_headline_link_saved")
+@receiver(post_delete, sender=FlashSaleProduct, dispatch_uid="flash_sales_headline_link_deleted")
+def link_changed_headline(sender, instance, **kwargs):
+    if headlines_enabled():
+        _check_headline_later(instance.flash_sale_id)
+
+
+@receiver(post_save, sender=Product, dispatch_uid="flash_sales_headline_product_saved")
+def product_changed_headline(sender, instance, created, update_fields=None, **kwargs):
+    if created or not headlines_enabled():
+        return
+    if update_fields is not None and not PRODUCT_HEADLINE_FIELDS & set(update_fields):
+        return
+    product_id = instance.pk
+    transaction.on_commit(lambda: _check_headlines_of_product(product_id), robust=True)
