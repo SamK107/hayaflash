@@ -387,7 +387,7 @@ class SaleInterest(models.Model):
 
 class HeadlineCondition(models.TextChoices):
     ALWAYS = "always", "Toujours"
-    TONIGHT = "tonight", "Ce soir"
+    TONIGHT = "tonight", "Soir"
     MORNING = "morning", "Matin"
     WEEKEND = "weekend", "Week-end"
     STRUCK_PRICE = "struck_price", "Prix barré"

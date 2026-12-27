@@ -6,10 +6,11 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
-from flash_sales.models import FlashSale, FlashSaleStatus, SaleHeadline
+from flash_sales.models import FlashSaleStatus, SaleHeadline
 from flash_sales.services.crud import update_flash_sale
 from flash_sales.services.headlines import replace_false_headline, replacement_notice
 from flash_sales.tests_admin_rules import AdminBase
@@ -189,6 +190,25 @@ class ReplaceOffTests(ReplaceBase):
                 self._move(sale, self.tuesday + timedelta(hours=len(flags) * 2))
                 self.assertEqual(self._title(sale), "Spécial week-end")
                 sale.delete()
+
+
+@ON
+class ReplaceQuickPublishTests(ReplaceBase):
+    """La publication rapide peut retirer un prix barre : l'accroche suit."""
+
+    def test_struck_price_removed_by_quick_publish(self):
+        sale = self._headline_sale("Prix en baisse")
+        with self.captureOnCommitCallbacks(execute=True):
+            product, _ = self._product(sale, price=8000, promo=6000)
+        self.client.force_login(self.seller.user)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("flashsaleproduct-bulk-update", args=[sale.pk]),
+                data={"mutations": [{"product_id": product.pk, "promo_price": None}]},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotEqual(self._title(sale), "Prix en baisse")
 
 
 @ON

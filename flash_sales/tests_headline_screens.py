@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
+from django.db import DatabaseError
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -74,6 +76,33 @@ class HeadlineFormTests(FormBase):
         self.assertEqual(form.initial["title"], "Choisis pour toi")
         self.assertIn("Prix en baisse", form.proposals_for("autre"))
         self.assertNotIn("Prix en baisse", AssistedSaleForm(seller=self.seller).proposals_for("autre"))
+
+
+def _unreadable():
+    return patch.object(SaleHeadline.objects, "all", side_effect=DatabaseError("illisible"))
+
+
+@ON
+class UnreadableListTests(FormBase):
+    """Liste illisible : titres du lot B, jamais d'erreur a la publication."""
+
+    def test_publishing_still_works(self):
+        with _unreadable(), self.assertLogs("flash_sales.services.headlines", level="ERROR"):
+            self.assertEqual(self._form().initial["title"], "La mode en vente")
+            self.assertEqual(self.client.get(reverse("flash_sales:create")).status_code, 200)
+            response = self.client.post(reverse("flash_sales:create"), self._data())
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(FlashSale.objects.get().title.startswith("La mode"))
+
+    def test_sale_page_and_arrows(self):
+        sale = self._sale(start=_future_day(3).replace(hour=14), title="Mes sacs")
+        with _unreadable(), self.assertLogs("flash_sales.services.headlines", level="ERROR"):
+            self.client.post(reverse("flash_sales:headline", args=[sale.pk]), {"direction": "next"})
+            self.assertEqual(
+                self.client.get(reverse("flash_sales:detail", args=[sale.pk])).status_code, 200
+            )
+        sale.refresh_from_db()
+        self.assertEqual(sale.title, "Mes sacs")
 
 
 class HeadlineCreateScreenTests(FormBase):

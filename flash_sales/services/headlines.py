@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from django.conf import settings
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from core.models import AuditLog, audit
@@ -41,11 +41,13 @@ def headlines_enabled() -> bool:
 
 @dataclass(frozen=True)
 class HeadlineContext:
-    """Ce qu'on sait de la vente. ``start`` None : date pas encore choisie."""
+    """Ce qu'on sait de la vente. ``start`` None : date pas encore choisie.
+
+    Jamais le moment de la creation : les conditions portent sur la vente.
+    """
 
     category: str
     start: datetime | None
-    now: datetime
     struck_price: bool = False
     for_man: bool = False
 
@@ -62,10 +64,7 @@ def _condition_holds(condition: str, ctx: HeadlineContext) -> bool:
     if condition == HeadlineCondition.MORNING:
         return moment_for(ctx.start) == "matin"
     if condition == HeadlineCondition.TONIGHT:
-        # Le soir de la vente, dit le jour meme ; une vente commencee est « ce soir ».
-        return moment_for(ctx.start) == "soir" and (
-            ctx.start <= ctx.now or is_today(ctx.start, ctx.now)
-        )
+        return moment_for(ctx.start) == "soir"  # 17 h et apres, nuit comprise
     return False
 
 
@@ -79,7 +78,13 @@ def is_true(headline: SaleHeadline, ctx: HeadlineContext) -> bool:
 
 
 def all_headlines() -> list[SaleHeadline]:
-    return list(SaleHeadline.objects.all())
+    """Liste illisible : vide (titres du lot B), jamais d'erreur a la publication."""
+    try:
+        with transaction.atomic():
+            return list(SaleHeadline.objects.all())
+    except DatabaseError:
+        logger.exception("Liste des accroches illisible")
+        return []
 
 
 def _true_entries(entries, ctx) -> list[SaleHeadline]:
@@ -136,11 +141,10 @@ def product_facts(sale) -> dict[str, bool]:
     return {"struck_price": struck, "for_man": for_man}
 
 
-def context_for_sale(sale, now: datetime | None = None) -> HeadlineContext:
+def context_for_sale(sale) -> HeadlineContext:
     return HeadlineContext(
         category=sale.effective_category,
         start=sale.start_time,
-        now=now or timezone.now(),
         **product_facts(sale),
     )
 
@@ -187,7 +191,7 @@ def replace_false_headline(sale_id: int) -> bool:
         current = next((h for h in entries if h.text == sale.title), None)
         if current is None:
             return False
-        ctx = context_for_sale(sale, now)
+        ctx = context_for_sale(sale)
         if is_true(current, ctx):
             return False
         old = sale.title
@@ -241,7 +245,7 @@ def turn_headline(sale_id: int, direction: int) -> bool:
         )
         if sale is None:
             return False
-        title = step_headline(all_headlines(), context_for_sale(sale, now), sale.title, direction)
+        title = step_headline(all_headlines(), context_for_sale(sale), sale.title, direction)
         if title is None or title == sale.title:
             return False
         sale.title = title

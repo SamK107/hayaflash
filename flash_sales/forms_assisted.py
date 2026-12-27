@@ -135,7 +135,7 @@ class AssistedSaleForm(FlashSaleForm):
         start = start or (None if when == OTHER_SLOT else _parse_slot(when))
         if self.headlines:
             context = HeadlineContext(
-                category=category or "", start=start, now=self.now, **self.sale_facts
+                category=category or "", start=start, **self.sale_facts
             )
             texts = headline_choices(self.headline_list, context, last=self.last_headline)
             if texts:

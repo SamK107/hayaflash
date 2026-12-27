@@ -33,7 +33,7 @@ class Migration(migrations.Migration):
                     models.CharField(
                         choices=[
                             ("always", "Toujours"),
-                            ("tonight", "Ce soir"),
+                            ("tonight", "Soir"),
                             ("morning", "Matin"),
                             ("weekend", "Week-end"),
                             ("struck_price", "Prix barré"),

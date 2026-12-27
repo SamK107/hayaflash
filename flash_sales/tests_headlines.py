@@ -30,8 +30,8 @@ def _at(hour, *, day=0, minute=0):
     return timezone.make_aware(MONDAY + timedelta(days=day, hours=hour, minutes=minute))
 
 
-def _ctx(category="mode", start=None, now=None, **facts):
-    return HeadlineContext(category=category, start=start, now=now or _at(8), **facts)
+def _ctx(category="mode", start=None, **facts):
+    return HeadlineContext(category=category, start=start, **facts)
 
 
 def _h(text):
@@ -57,7 +57,7 @@ class SeedTests(TestCase):
     def test_starting_list(self):
         self.assertEqual(SaleHeadline.objects.count(), 22)
         self.assertTrue(all(len(h.text) <= 32 for h in SaleHeadline.objects.all()))
-        self.assertEqual(_h("La vente de ce soir").condition, HeadlineCondition.TONIGHT)
+        self.assertEqual(_h("La vente du soir").condition, HeadlineCondition.TONIGHT)
         self.assertEqual(_h("Les bonnes affaires du matin").condition, HeadlineCondition.MORNING)
         self.assertEqual(_h("Spécial week-end").condition, HeadlineCondition.WEEKEND)
         self.assertEqual(_h("Prix en baisse").condition, HeadlineCondition.STRUCK_PRICE)
@@ -84,18 +84,19 @@ class ConditionTests(TestCase):
     def assertTruth(self, text, expected, **kwargs):
         self.assertEqual(is_true(_h(text), _ctx(**kwargs)), expected, kwargs)
 
-    def test_tonight_uses_the_sale_date_and_hour(self):
-        text = "La vente de ce soir"
+    def test_tonight_uses_the_sale_hour_whatever_the_day(self):
+        text = "La vente du soir"
         self.assertTruth(text, True, start=_at(17))
         self.assertTruth(text, True, start=_at(20))
         self.assertTruth(text, False, start=_at(16, minute=59))
-        self.assertTruth(text, False, start=_at(20, day=1))  # demain soir
+        self.assertTruth(text, True, start=_at(20, day=1))  # demain soir
+        self.assertTruth(text, True, start=_at(18, day=4))  # vendredi
         # De 0 h a 4 h 59 : le soir de la veille.
         self.assertTruth(text, True, start=_at(1, day=1))
-        self.assertTruth(text, True, start=_at(1, day=1), now=_at(0, day=1, minute=30))
-        # Deja commencee hier a 23 h, toujours en cours a 0 h 30.
-        self.assertTruth(text, True, start=_at(23), now=_at(0, day=1, minute=30))
+        self.assertTruth(text, True, start=_at(4, day=1, minute=59))
+        self.assertTruth(text, False, start=_at(5, day=1))
         self.assertTruth(text, False, start=None)
+        self.assertEqual(HeadlineCondition.TONIGHT.label, "Soir")
 
     def test_morning(self):
         text = "Les bonnes affaires du matin"
@@ -144,7 +145,7 @@ class ChoiceTests(TestCase):
         self.assertIn("Trouve ta paire", texts)
         self.assertIn("Déstockage", texts)
         self.assertNotIn("Habille-toi comme une reine", texts)
-        self.assertNotIn("La vente de ce soir", texts)
+        self.assertNotIn("La vente du soir", texts)
 
     def test_next_after_the_last_used(self):
         entries = all_headlines()
@@ -159,7 +160,7 @@ class ChoiceTests(TestCase):
 
     def test_after_a_headline_that_is_no_longer_true(self):
         self.assertEqual(
-            default_headline(all_headlines(), _ctx(), after="La vente de ce soir"),
+            default_headline(all_headlines(), _ctx(), after="La vente du soir"),
             "Habille-toi comme une reine",
         )
 

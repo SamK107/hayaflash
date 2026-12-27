@@ -12,7 +12,7 @@ HEADLINES = [
     ("À ne pas rater", "always", (), False),
     ("Choisis pour toi", "always", (), False),
     ("Fais-toi plaisir", "always", (), False),
-    ("La vente de ce soir", "tonight", (), False),
+    ("La vente du soir", "tonight", (), False),
     ("Les bonnes affaires du matin", "morning", (), False),
     ("Spécial week-end", "weekend", (), False),
     ("Prix en baisse", "struck_price", (), False),
