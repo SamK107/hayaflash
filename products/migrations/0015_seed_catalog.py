@@ -1,4 +1,10 @@
-"""Familles et types de depart. Reversible : retire les seules lignes de depart."""
+"""Familles et types de depart.
+
+Aller : cree les familles de depart absentes (reperees par leur code), avec leurs
+types ; une famille deja presente n'est pas touchee. Retour : supprime les
+familles portant un code de depart, **avec leurs reglages et les types ajoutes
+par l'admin dans ces familles** ; les familles creees par l'admin restent.
+"""
 
 from django.db import migrations
 
@@ -8,10 +14,11 @@ from products import catalog_defaults
 def seed(apps, schema_editor):
     Family = apps.get_model("products", "ProductFamily")
     Type = apps.get_model("products", "ProductType")
-    if Family.objects.exists():
-        return
+    existing = set(Family.objects.values_list("code", flat=True))
     for position, row in enumerate(catalog_defaults.FAMILIES, start=1):
         code, name, icon, for_whom, colors, types = row
+        if code in existing:
+            continue
         family = Family.objects.create(
             code=code, name=name, icon=icon, for_whom=for_whom, colors=colors,
             position=position * 10,
