@@ -93,3 +93,4 @@ Les trois corrections de « Plus d'options » ne dépendent pas de ce réglage :
 - `ruff check . --select E,F,W --ignore E501` : propre.
 - Interrupteur coupé : HTML de « Nouveau produit » et de la Publication rapide identique à celui d'avant le lot (lignes non vides).
 - Aucun build (pas de reconstruction Tailwind).
+- Après les corrections de relecture : suite complète 3363 réussis, 10 ignorés, 1160 sous-tests, 12 min 27 (12 min 32 au total) ; ruff propre ; interrupteur coupé, HTML inchangé.
