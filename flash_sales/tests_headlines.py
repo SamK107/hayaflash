@@ -55,7 +55,7 @@ class FlagTests(TestCase):
 
 class SeedTests(TestCase):
     def test_starting_list(self):
-        self.assertEqual(SaleHeadline.objects.count(), 22)
+        self.assertEqual(SaleHeadline.objects.count(), 85)
         self.assertTrue(all(len(h.text) <= 32 for h in SaleHeadline.objects.all()))
         self.assertEqual(_h("La vente du soir").condition, HeadlineCondition.TONIGHT)
         self.assertEqual(_h("Les bonnes affaires du matin").condition, HeadlineCondition.MORNING)
@@ -72,8 +72,28 @@ class SeedTests(TestCase):
             {
                 "Habille-toi comme une reine": ["mode"],
                 "Prête pour la fête": ["mode", "chaussures", "beaute"],
+                "Sois la plus élégante": ["mode"],
+                "Brille jusqu'aux pieds": ["chaussures"],
+                "Reine de la soirée": ["beaute"],
+                "Belle au naturel": ["beaute"],
             },
         )
+
+    def test_every_type_has_at_least_ten_of_its_own(self):
+        for category in ("mode", "chaussures", "beaute", "electronique", "alimentation", "maison"):
+            own = [h for h in SaleHeadline.objects.all() if category in h.categories]
+            self.assertGreaterEqual(len(own), 10, category)
+
+    def test_feasts_wait_for_their_dates(self):
+        dated = set(
+            SaleHeadline.objects.filter(condition=HeadlineCondition.DATES).values_list("text", flat=True)
+        )
+        self.assertEqual(
+            dated,
+            {"Jour de fête", "Spécial Tabaski", "Spécial Ramadan", "Spécial Korité",
+             "Spécial Maouloud", "Spécial fin d'année", "C'est la rentrée"},
+        )
+        self.assertFalse(SaleHeadline.objects.filter(date_from__isnull=False).exists())
 
     def test_longer_than_32_is_refused(self):
         with self.assertRaises(ValidationError):
@@ -218,3 +238,35 @@ class AdminTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertTrue(SaleHeadline.objects.filter(text="Rentrée des classes").exists())
+
+
+class FridayAndDatesTests(TestCase):
+    def assertTruth(self, headline, expected, start):
+        self.assertEqual(is_true(headline, _ctx(start=start)), expected, start)
+
+    def test_friday_follows_the_day_of_the_sale(self):
+        headline = _h("Ta tenue du vendredi")
+        self.assertEqual(headline.condition, HeadlineCondition.FRIDAY)
+        self.assertTruth(headline, True, _at(10, day=4))     # vendredi
+        self.assertTruth(headline, True, _at(1, day=5))      # nuit de vendredi a samedi
+        self.assertTruth(headline, False, _at(10, day=3))    # jeudi
+        self.assertTruth(headline, False, None)
+
+    def test_without_both_dates_a_feast_is_never_proposed(self):
+        headline = _h("Spécial Tabaski")
+        self.assertTruth(headline, False, _at(10))
+        headline.date_from = _at(0).date()
+        self.assertTruth(headline, False, _at(10))
+
+    def test_a_feast_is_proposed_between_its_dates_included(self):
+        headline = _h("Spécial Tabaski")
+        headline.date_from, headline.date_to = _at(0, day=1).date(), _at(0, day=3).date()
+        for day, expected in ((0, False), (1, True), (3, True), (4, False)):
+            self.assertTruth(headline, expected, _at(10, day=day))
+        self.assertTruth(headline, False, None)
+
+    def test_dates_in_the_wrong_order_are_refused(self):
+        headline = _h("Spécial Tabaski")
+        headline.date_from, headline.date_to = _at(0, day=3).date(), _at(0).date()
+        with self.assertRaises(ValidationError):
+            headline.full_clean()

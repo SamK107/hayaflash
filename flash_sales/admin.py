@@ -167,6 +167,8 @@ class SaleHeadlineAdmin(admin.ModelAdmin):
         "text",
         "condition",
         "for_women",
+        "date_from",
+        "date_to",
         *SaleHeadline.TYPE_FIELDS,
         "position",
         "is_active",

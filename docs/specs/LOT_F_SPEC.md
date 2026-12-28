@@ -120,3 +120,17 @@ En marge : le message du marché fermé dirait « jusqu'à minuit » au lieu de 
    WhatsApp se contrôle sur le téléphone, après déploiement.
 5. Branche à part, interrupteur coupé, sans bloquer les essais en cours. Aucun déploiement ni
    fusion sans l'accord d'Alex.
+
+## 9. Liste enrichie (28/12, validée par le mainteneur)
+
+63 accroches ajoutées aux 22 (migration `flash_sales.0023`), soit 85, au moins 10 par type.
+Deux conditions de plus (migration `flash_sales.0022`) :
+
+- **Vendredi** : jour de la vente un vendredi (la nuit compte pour la veille).
+- **Entre deux dates** (fêtes) : jour de la vente entre « Du » et « Au », saisis dans l'admin,
+  bornes comprises. Sans les deux dates, jamais proposée.
+
+Comme pour le matin, le soir et le week-end, rien de tout cela n'est proposé avant qu'une date
+de vente soit connue (« Autre heure » à la création) ; les flèches de la page de vente, elles,
+utilisent la vraie date. Les titres qui nomment un produit sont écartés : ils répéteraient la
+ligne de produits.
