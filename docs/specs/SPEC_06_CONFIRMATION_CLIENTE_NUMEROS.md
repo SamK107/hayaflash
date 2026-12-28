@@ -116,6 +116,11 @@ Permettre à l'équipe de créer des boutiques réelles (vrais produits, vraies 
 
 ---
 
+**Décisions du 28/12/2026.** Trois boutiques maison, une par rayon, pouvant chacune vendre les articles de
+plusieurs grossistes (décomptes séparés). Badge public « Haya Boutique » à développer (F-257). Plan Pro sans
+échéance, confirmation des commandes par l'équipe sous 48 h, reversement hors application :
+`docs/RUNBOOK_BOUTIQUES_MAISON.md`.
+
 ## F3. Numéro de paiement distinct et changement de numéro
 
 ### F3.1 Objectif

@@ -64,6 +64,14 @@ minimum 100 F sous 3 000 F sinon 250 F, maximum 1 500 F ; vendeur indépendant a
 défaut (dates promises respectées). Marché à heures fixes : 9 h – 12 h et 17 h – 00 h au départ, réglables
 dans l'admin, avec une case « Marché libre 24 h/24 ». Interrupteurs coupés jusqu'à ordre du mainteneur.
 
+**28/12/2026. Boutiques maison.** Trois au total, une par rayon : « Haya Sélection [Rayon] », badge « Haya
+Boutique » (à développer). Chacune est un revendeur du grossiste (marge = prix de vente − prix de gros, aucune
+commission), avec un plan Pro sans échéance attribué par l'admin, sans paiement. L'équipe confirme chaque commande
+sous 48 h (aucun développement ; la confirmation par le grossiste est une évolution possible). La marge est
+reversée chaque semaine sur un numéro Orange Money de HayaFlash convenu par écrit (aucun code). HayaFlash
+n'encaisse rien de la cliente. Affichage du numéro du grossiste : inchangé, décision en attente.
+Exploitation : `docs/RUNBOOK_BOUTIQUES_MAISON.md`.
+
 ## 4. Documents de référence
 
 Le « Brief de gouvernance v2.1 » devient une archive. Après la tâche de gouvernance, la référence est `docs/specs/SPEC_05_PLANS_ET_BUSINESS.md` et `docs/ROADMAP_V2_V3.md`.

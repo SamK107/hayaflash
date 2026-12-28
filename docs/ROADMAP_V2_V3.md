@@ -106,6 +106,9 @@ des ventes flash, pas les lives TikTok eux-mêmes.
   WhatsApp/SMS, sous-domaine distrib.hayaflash.com, stock commun, prépaiement.
 - **Hors code** : CGU (transmission de l'adresse de livraison au grossiste), contrat grossiste.
 
+- **Évolution possible (28/12/2026, non décidée)** : confirmation par le grossiste des commandes des boutiques
+  maison (aujourd'hui confirmées par l'équipe, `RUNBOOK_BOUTIQUES_MAISON.md`).
+
 ## Tarification et paiement par vente (décidé le 04/11/2026)
 
 Rien n'est implémenté. Aucun changement de prix ni de quota en production pour l'instant.
