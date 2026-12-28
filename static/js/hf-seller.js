@@ -273,11 +273,21 @@ function quickPublishApp() {
       return this.rows.filter(r => !r.selected && r.inSale && r.linkActive);
     },
 
+    // Mode simple : une ligne n'est a publier que si la publication changerait
+    // quelque chose (apres « Publier » puis retour, rien n'est a renvoyer).
+    editState(row) {
+      return JSON.stringify([row.price, row.promo_price, row.stock, row.display_order, row.sp, row.op]
+        .map(v => String(v ?? '')));
+    },
+
     get publishCount() {
-      return this.selectedCount + this.removedRows.length;
+      const pending = !this.simple ? this.selectedCount : this.rows.filter(r => r.selected
+        && (r.isNew || !r.inSale || !r.linkActive || this.editState(r) !== r.loadedState)).length;
+      return pending + this.removedRows.length;
     },
 
     get publishLabel() {
+      if (this.simple && !this.publishCount) return this.selectedCount ? 'Tout est publié' : 'Publier 0 produit(s)';
       return !this.selectedCount && this.removedRows.length
         ? 'Publier' : `Publier ${this.selectedCount} produit(s)`;
     },
@@ -342,7 +352,7 @@ function quickPublishApp() {
             inSale: !!link,
           };
         });
-        this.rows.forEach(r => this.prepareSimple(r));
+        this.rows.forEach(r => { this.prepareSimple(r); r.loadedState = this.editState(r); });
         this.refreshIcons();
       } catch (e) {
         this.setMessage(e.message || 'Erreur de chargement.', 'error');
@@ -877,6 +887,7 @@ function quickPublishApp() {
       const simpleView = this.simple && !this.advanced;
       const removed = this.removedRows;
       if (selected.length === 0 && removed.length === 0) return;
+      if (this.simple && this.publishCount === 0) return;
       if (simpleView && !this.checkSimple(selected)) return;
       // Lignes envoyees, dans l'ordre des mutations (retraits a la fin).
       const sent = selected.concat(removed);
