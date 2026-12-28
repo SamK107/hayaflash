@@ -83,3 +83,12 @@ réseau et ta vente avant de réessayer. » · « Supprimer définitivement « X
 en arrière. »
 
 Suite complète après ces corrections : 3478 réussis, 10 ignorés, 1171 sous-tests, 8 min 33 s ; `ruff` propre.
+
+## Essai sur staging du 28/12
+
+- Retour arrière après « Publier » : la page rechargée proposait de republier. Aucun doublon
+  (vérifié en local : deux produits avant et après). Mode simple : bouton « Tout est publié »,
+  désactivé tant que rien n'a changé (`editState` / `publishCount`, `static/js/hf-seller.js`).
+  Essai `node` hors dépôt (échec avant, réussite après).
+- Titre « Famille » renommé « Famille de produits » (demande d'Alex).
+- Suite complète : 3478 réussis, 10 ignorés ; ruff propre.
