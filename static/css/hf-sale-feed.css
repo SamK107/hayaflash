@@ -1,54 +1,78 @@
-/* Bulles d'evenements (templates/analytics/partials/_sale_feed.html).
-   Feuille dediee, independante du build Tailwind fige. */
+/* Bulles flottantes (templates/analytics/partials/_sale_feed.html).
+   Feuille dediee, independante du build Tailwind fige. Seuls transform et opacity
+   bougent en continu (fluide sur un petit telephone) ; le flou n'arrive qu'a la fin. */
 
-/* Haut de page colle : en-tete, temps restant, place de la bulle. */
-.hf-top { position: sticky; top: 0; z-index: 30; }
+.hf-feed-spacer { height: calc(232px + env(safe-area-inset-bottom, 0px)); }
 
-/* Hauteur constante, vide ou non : la page ne bouge pas, rien n'est recouvert. */
 .hf-feed {
+  position: fixed;
+  left: 10px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
+  width: 54vw;
+  max-width: 240px;
+  height: 232px;
+  /* Sous les tiroirs, la visionneuse et l'ecran de fin (z-index >= 9997). */
+  z-index: 40;
+  overflow: hidden;
+}
+/* Les bulles ne captent jamais un toucher : les boutons dessous restent utilisables. */
+.hf-feed, .hf-feed * { pointer-events: none; }
+.hf-feed--off { visibility: hidden; }
+
+.hf-feed-msg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px 12px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 24, 39, .08);
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 2px 10px rgba(17, 24, 39, .12);
+  color: #111827;
+  line-height: 1.25;
+  /* 14,5 s = LIFE_MS. Vitesse constante : deux bulles ecartees de 5 s ne se chevauchent pas. */
+  animation: hf-float 14.5s linear both;
+  will-change: transform, opacity;
+}
+@keyframes hf-float {
+  0%   { transform: translate3d(0, 14px, 0); opacity: 0; filter: blur(0); }
+  4%   { opacity: 1; }
+  62%  { opacity: .95; filter: blur(0); }
+  100% { transform: translate3d(0, -178px, 0); opacity: 0; filter: blur(3px); }
+}
+
+.hf-feed-ring {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
-  padding: 0 10px;
+  width: 36px;
+  height: 36px;
   box-sizing: border-box;
-  overflow: hidden;
-  background: #FFFFFF;
-  border-bottom: 1px solid #F3F4F6;
-}
-/* Sous les ancres (#p-<id>, lien du Marche) : laisser la place du haut colle. */
-.hf-top ~ div .product-card { scroll-margin-top: 160px; }
-
-.hf-feed-msg {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  height: 32px;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0 12px 0 4px;
-  border-radius: 999px;
-  border: 1px solid var(--hf-feed-accent, #1A1A2E);
+  border-radius: 50%;
+  border: 2px solid var(--hf-feed-accent, #1A1A2E);
   background: #F9FAFB;
-  color: #111827;
-  white-space: nowrap;
-  animation: hf-feed-in .3s ease-out both;
 }
-.hf-feed-photo { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; }
-.hf-feed-title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 700; padding-left: 6px; }
-.hf-feed-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: #4B5563; }
+.hf-feed-photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.hf-feed-bolt { width: 18px; height: 18px; fill: var(--hf-feed-accent, #1A1A2E); }
+.hf-feed-text { min-width: 0; display: block; }
+.hf-feed-title,
+.hf-feed-detail { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hf-feed-title { font-size: 12px; font-weight: 700; }
+.hf-feed-detail { font-size: 11px; font-weight: 500; color: #4B5563; }
 
 .hf-feed-msg--stock { --hf-feed-accent: var(--hf-rouge); }
 .hf-feed-msg--promo, .hf-feed-msg--welcome { --hf-feed-accent: #FFB800; }
-.hf-feed-msg--orders { --hf-feed-accent: #22C55E; }
+.hf-feed-msg--order { --hf-feed-accent: #22C55E; }
 
-@keyframes hf-feed-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
+/* Animations reduites : une bulle fixe, sans mouvement ni flou. */
+.hf-feed--reduced .hf-feed-msg { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hf-feed-msg { animation: none; } }
 
-@media print {
-  .hf-feed { display: none; }
-}
+@media print { .hf-feed, .hf-feed-spacer { display: none; } }

@@ -6,7 +6,9 @@ import json
 import re
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
+from django.conf import settings
 from django.core.cache import cache
 from django.test import override_settings
 from django.urls import reverse
@@ -301,21 +303,60 @@ class SaleFeedPageTests(SaleFeedFixture):
         self._assert_no_feed(self._shop_page())
 
 
-class SaleBubblePlacementTests(SaleFeedFixture):
-    """Les bulles ont une place reservee sous le temps restant : rien n'est recouvert."""
+class SaleEventTests(SaleFeedFixture):
+    """Evenements reels de la vente : les commandes recentes, sans rien sur l'acheteuse."""
 
-    def _html(self, name, slug):
+    def _order(self, key="evt-1"):
+        return create_order({
+            "flash_sale_id": self.sale.pk,
+            "customer_name": "Fatoumata Diallo",
+            "customer_phone": "+22370000123",
+            "client_request_id": key,
+            "items": [{"product_id": self.product.pk, "quantity": 1}],
+            "delivery": {"address_text": "Quartier fictif, rue 1, Bamako", "geo_method": "manual"},
+        })
+
+    def test_no_order_no_event(self) -> None:
+        self.assertEqual(self._feed()["events"], [])
+
+    def test_recent_order_is_an_event_without_buyer_data(self) -> None:
+        order = self._order()
+        events = self._feed()["events"]
+        self.assertEqual(len(events), 1)
+        event = events[0]
+        self.assertEqual(event["kind"], "order")
+        self.assertEqual(event["title"], "Commande à l'instant")
+        self.assertEqual(event["detail"], "Sac wax")
+        self.assertNotIn(str(order.pk), [event["id"], event["text"]])
+        raw = json.dumps(events)
+        for secret in ("Fatoumata", "Diallo", "70000123", "Quartier"):
+            self.assertNotIn(secret, raw)
+
+    def test_old_or_cancelled_orders_are_not_events(self) -> None:
+        old = self._order("evt-old")
+        Order.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(minutes=11))
+        cancelled = self._order("evt-cancel")
+        Order.objects.filter(pk=cancelled.pk).update(status=OrderStatus.CANCELLED)
+        self.assertEqual(self._feed()["events"], [])
+
+
+class SaleBubblePageTests(SaleFeedFixture):
+    def _html(self):
         cache.clear()
-        return self.client.get(reverse(name, kwargs={"slug": slug})).content.decode()
+        return self.client.get(
+            reverse("public_flash_sale", kwargs={"slug": self.sale.public_slug})
+        ).content.decode()
 
-    def test_slot_sits_in_the_sticky_top_before_the_products(self) -> None:
-        html = self._html("public_flash_sale", self.sale.public_slug)
-        top = html.index('class="hf-top"')
+    def test_countdown_stays_at_the_top(self) -> None:
+        html = self._html()
+        top = html.index('class="hf-top sticky top-0')
         self.assertLess(top, html.index("Ferme dans"))
-        self.assertLess(html.index("Ferme dans"), html.index("data-feed-url"))
-        self.assertLess(html.index("data-feed-url"), html.index('class="product-card'))
 
-    def test_shop_page_slot_is_under_its_header(self) -> None:
-        html = self._html("public_seller", self.seller.public_slug)
-        self.assertLess(html.index('class="hf-top"'), html.index("data-feed-url"))
-        self.assertLess(html.index("data-feed-url"), html.index("Ventes en cours"))
+    def test_order_drawer_tells_the_bubbles_to_hide(self) -> None:
+        self.assertIn("hf-order-entry", self._html())
+
+    def test_bubbles_never_take_the_touch(self) -> None:
+        # Garde-fou ; le clic reel est verifie par scripts/captures_fil_vente.py.
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        self.assertIn(".hf-feed, .hf-feed * { pointer-events: none; }", css)
+        self.assertNotIn("pointer-events: auto", css)

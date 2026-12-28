@@ -1,14 +1,10 @@
-/* hf-sale-feed.js — bulles d'evenements (/f/<slug>/ et /s/<slug>/ en vente).
+/* hf-sale-feed.js — bulles flottantes (/f/<slug>/ et /s/<slug>/ en vente).
  *
- * Interroge GET /f/<slug>/feed/ toutes les 20 s. Une bulle ne signale qu'un
- * CHANGEMENT depuis le releve precedent (commande, stock bas, prix,
- * nouvel article) : une seule a la fois, 3,5 s, au moins 10 s entre deux, a
- * sa place reservee dans le haut de page. Textes construits par
- * analytics.services.sale_feed : rien n'est invente ici.
- *
- * Bienvenue : une fois par session et par boutique. Le numero connu de CET
- * appareil (window.hfBuyer, hf-live-pulse.js) est masque ici, dans le
- * navigateur : il n'est envoye a aucun serveur.
+ * Interroge GET /f/<slug>/feed/ toutes les 20 s. Seuls de vrais evenements
+ * montent a l'ecran : commandes recentes, puis ce qui change pendant la visite
+ * (stock bas, prix promo, nouvel article). Une bulle toutes les 5 s au plus, trois
+ * a l'ecran, masquees pendant la saisie d'une commande. Rien a signaler : rien.
+ * Le mouvement est en CSS (hf-sale-feed.css). Aucune donnee de la visiteuse.
  *
  * Script classique (non differe) : hfSaleFeed doit exister avant Alpine.
  */
@@ -17,72 +13,106 @@
 
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
-  var SHOW_MS = 3500;        // duree d'une bulle
-  var GAP_MS = 10000;        // silence minimal entre deux bulles
-  var QUEUE_MAX = 3;         // au-dela, les evenements les moins utiles sont abandonnes
-  var PRIORITY = { stock: 0, orders: 1, promo: 2, product: 3 };
-
-  /* "+223 76 12 34 87" -> "76******87" ; "" si le numero national est douteux. */
-  window.hfSaleFeedMask = function (phone, countries) {
-    var digits = String(phone || '').replace(/[\s().\-\/_]/g, '');
-    var international = /^(\+|00)/.test(digits);
-    digits = digits.replace(/^(\+|00)/, '');
-    if (!/^\d+$/.test(digits)) return '';
-    var country = (countries || []).filter(function (c) {
-      return digits.indexOf(c.code) === 0
-        && (international || digits.length === c.code.length + c.length);
-    })[0];
-    if (international && (!country || digits.length !== country.code.length + country.length)) return '';
-    if (country) digits = digits.slice(country.code.length);
-    if (digits.length < 8 || digits.length > 10) return '';
-    return digits.slice(0, 2) + '******' + digits.slice(-2);
-  };
-
-  /* window.hfBuyer vient d'un script differe : il peut arriver apres Alpine. */
-  function whenReady(fn) {
-    if (window.hfBuyer || document.readyState === 'complete') fn();
-    else document.addEventListener('DOMContentLoaded', fn, { once: true });
-  }
+  var SPAWN_MS = 5000;        // une nouvelle bulle toutes les 5 s au plus
+  var LIFE_MS = 14500;        // duree de la montee (meme valeur dans le CSS)
+  var REDUCED_LIFE_MS = 4500; // sans mouvement : une seule bulle, puis rien
+  var MAX_ITEMS = 3;
+  var QUEUE_MAX = 6;
 
   window.hfSaleFeed = function () {
     var url = '';
     var data = null;
-    var known = [];            // textes du releve precedent
+    var known = [];       // textes des messages du releve precedent
+    var seen = {};        // commandes deja montrees
     var queue = [];
-    var quietUntil = 0;
+    var lastSpawn = -SPAWN_MS;
     var pollDelay = POLL_MS;
     var pollTimer = null;
-    var hideTimer = null;
-    var nextTimer = null;
+    var spawnTimer = null;
+    var orderEntry = false;
+    var typing = false;
     var inflight = false;
     var stopped = false;
     var seq = 0;
 
     return {
-      bubble: null,
+      on: false,
+      off: false,         // masque pendant une saisie
+      items: [],
+      reduced: false,
+      lift: 0,
 
       init: function () {
         var self = this;
         url = this.$el.dataset.feedUrl;
+
+        var motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+        if (motion) {
+          this.reduced = motion.matches;
+          if (motion.addEventListener) {
+            motion.addEventListener('change', function (e) { self.reduced = e.matches; });
+          }
+        }
+
         document.addEventListener('visibilitychange', function () {
           self.halt();
           if (!document.hidden) self.poll();
         });
-        whenReady(function () { self.poll(); });
+        window.addEventListener('hf-order-entry', function (e) {
+          orderEntry = !!e.detail;
+          self.hideWhileTyping();
+        });
+        var field = function (el) {
+          return !!el && /^(input|textarea|select)$/i.test(el.tagName || '')
+            && !/^(button|submit|checkbox|radio)$/i.test(el.type || '');
+        };
+        document.addEventListener('focusin', function (e) {
+          typing = field(e.target);
+          self.hideWhileTyping();
+        });
+        document.addEventListener('focusout', function () {
+          typing = false;
+          self.hideWhileTyping();
+        });
+
+        // Barre fixe du bas (invitation a installer) : les bulles passent au-dessus.
+        var measure = function () {
+          var bar = document.getElementById('hf-install-banner');
+          self.lift = bar ? bar.offsetHeight + 12 : 0;
+        };
+        if (window.MutationObserver) {
+          new MutationObserver(measure).observe(document.body, { childList: true });
+        }
+        window.addEventListener('resize', measure);
+
+        this.poll();
+      },
+
+      hideWhileTyping: function () {
+        var off = orderEntry || typing;
+        if (off === this.off) return;
+        this.off = off;
+        if (off) {
+          clearTimeout(spawnTimer);
+          spawnTimer = null;
+          this.items = [];
+        } else {
+          this.next();
+        }
       },
 
       halt: function () {
         clearTimeout(pollTimer);
-        clearTimeout(hideTimer);
-        clearTimeout(nextTimer);
-        nextTimer = null;
-        queue = [];
-        this.bubble = null;
+        clearTimeout(spawnTimer);
+        spawnTimer = null;
+        this.items = [];
       },
 
       stop: function () {
         stopped = true;
         this.halt();
+        queue = [];
+        this.on = false;
       },
 
       poll: function () {
@@ -115,64 +145,66 @@
         if (d.state !== 'live') { this.stop(); return; }
         var first = data === null;
         data = d;
+        this.on = true;
         var current = d.messages.map(function (m) { return m.text; });
-        var still = function (m) { return current.indexOf(m.text) !== -1; };
+        // Un message devenu faux (stock, prix) n'est plus montre.
+        var still = function (m) {
+          return m.kind === 'order' || m.kind === 'welcome' || current.indexOf(m.text) !== -1;
+        };
+        var fresh = (d.events || []).filter(function (e) { return !seen[e.id]; });
+        fresh.forEach(function (e) { seen[e.id] = true; });
         if (first) {
-          known = current;
-          if (!document.hidden) this.greet();
-          return;
+          var welcome = this.welcome();
+          if (welcome) fresh.unshift(welcome);
+        } else {
+          fresh = fresh.concat(d.messages.filter(function (m) {
+            // « N commandes » ferait double emploi avec les commandes recentes.
+            return m.kind !== 'orders' && known.indexOf(m.text) === -1;
+          }));
         }
-        var fresh = d.messages.filter(function (m) { return known.indexOf(m.text) === -1; });
         known = current;
-        // Un evenement devenu faux (stock, prix) n'est plus montre.
-        queue = queue.filter(still).concat(fresh)
-          .sort(function (a, b) { return PRIORITY[a.kind] - PRIORITY[b.kind]; })
-          .slice(0, QUEUE_MAX);
-        if (this.bubble && this.bubble.kind !== 'welcome' && !still(this.bubble)) this.hide();
+        queue = queue.filter(still).concat(fresh).slice(-QUEUE_MAX);
+        this.items = this.items.filter(still);
         this.next();
       },
 
-      greet: function () {
+      welcome: function () {
         var key = 'hf_welcome_' + data.shop_key;
         try {
-          if (window.sessionStorage.getItem(key)) return;
+          if (window.sessionStorage.getItem(key)) return null;
           window.sessionStorage.setItem(key, '1');
         } catch (_) { /* stockage indisponible : une fois par chargement */ }
-        var buyer = window.hfBuyer && window.hfBuyer.load();
-        var masked = buyer ? window.hfSaleFeedMask(buyer.phone, data.countries) : '';
-        this.show({
-          kind: 'welcome',
-          title: masked ? 'Bienvenue ' + masked + '…' : 'Bienvenue chez ' + data.shop_name,
-          detail: '', image: '', text: ''
-        });
-      },
-
-      show: function (message) {
-        var self = this;
-        seq += 1;
-        this.bubble = {
-          key: seq, kind: message.kind, title: message.title,
-          detail: message.detail, image: message.image, text: message.text
+        return {
+          kind: 'welcome', title: 'Bienvenue', detail: 'chez ' + data.shop_name,
+          image: '', text: ''
         };
-        hideTimer = setTimeout(function () { self.hide(); }, SHOW_MS);
-      },
-
-      hide: function () {
-        clearTimeout(hideTimer);
-        this.bubble = null;
-        quietUntil = Date.now() + GAP_MS;
-        this.next();
       },
 
       next: function () {
         var self = this;
-        if (stopped || this.bubble || nextTimer || document.hidden || !queue.length) return;
-        var wait = quietUntil - Date.now();
+        if (stopped || this.off || document.hidden || spawnTimer || !queue.length) return;
+        var wait = lastSpawn + SPAWN_MS - Date.now();
         if (wait > 0) {
-          nextTimer = setTimeout(function () { nextTimer = null; self.next(); }, wait);
+          spawnTimer = setTimeout(function () { spawnTimer = null; self.next(); }, wait);
           return;
         }
-        this.show(queue.shift());
+        this.spawn(queue.shift());
+        this.next();
+      },
+
+      spawn: function (message) {
+        var self = this;
+        seq += 1;
+        var key = seq;
+        lastSpawn = Date.now();
+        var item = {
+          key: key, kind: message.kind, title: message.title,
+          detail: message.detail, image: message.image, text: message.text
+        };
+        this.items = (this.reduced ? [] : this.items.slice(1 - MAX_ITEMS)).concat(item);
+        setTimeout(function () {
+          self.items = self.items.filter(function (m) { return m.key !== key; });
+        }, this.reduced ? REDUCED_LIFE_MS : LIFE_MS);
       }
     };
   };
