@@ -406,7 +406,9 @@
               <i data-lucide="shopping-bag" class="w-4 h-4"></i>
               Commander · {{ p.price|thousands }} FCFA
             </button>
-            {% if row.orange_money_number %}
+            {% if house_payment_text %}
+            <p class="mt-2 text-center text-xs text-gray-500" data-testid="house-pay-line">{{ house_payment_text }}</p>
+            {% elif row.orange_money_number %}
             <p class="mt-2 text-center text-xs text-gray-500" data-testid="om-pay-line">Paiement par Orange Money sur {{ row.orange_money_number }}</p>
             {% elif row.payment_phone %}
             <p class="mt-2 text-center text-xs text-gray-500" data-testid="payment-phone-line">Paiement sur le numéro {{ row.payment_phone }}</p>

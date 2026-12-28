@@ -29,19 +29,24 @@ def international_digits(phone: str | None) -> str:
     return digits
 
 
-def build_confirmation_request_message(order, *, shop_name: str, url: str, payment_phone: str = "") -> str:
+def build_confirmation_request_message(
+    order, *, shop_name: str, url: str, payment_phone: str = "", payment_text: str = ""
+) -> str:
     """Demande de confirmation envoyee a la main par la personne qui gere la commande (SPEC_06 F1.3)."""
-    payment = (
-        f"Numéro qui recevra le paiement (Orange Money) : {payment_phone}\n"
-        if payment_phone
-        else "La boutique te contactera pour le paiement.\n"
-    )
+    if payment_text:  # regle 9 : boutique maison, aucun numero
+        payment = f"{payment_text}\n"
+    else:
+        detail = (
+            f"Numéro qui recevra le paiement (Orange Money) : {payment_phone}\n"
+            if payment_phone
+            else "La boutique te contactera pour le paiement.\n"
+        )
+        payment = f"Paiement à la livraison.\n{detail}"
     return (
         f"Bonjour {order.customer_name},\n\n"
         f"Merci pour ta commande chez {shop_name} :\n"
         f"{_items_text(order)}\n\n"
         f"Total : {format_fcfa(order.total_amount)} FCFA\n"
-        f"Paiement à la livraison.\n"
         f"{payment}\n"
         f"Confirme ta commande ici : {url}\n\n"
         f"Commande via HayaFlash"

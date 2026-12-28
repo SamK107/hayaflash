@@ -19,6 +19,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.services.house_shops import HOUSE_PAYMENT_TEXT
 from accounts.services.payment_number import payment_number_for
 from core.models import audit
 from distrib.services.phones import display_phone
@@ -258,11 +259,12 @@ def send_request_url(order: Order, absolute_url: Callable[[str], str]) -> str:
     if not recipient or not order.client_confirmation_token:
         return ""
     seller = order.flash_sale.owner
-    number = order.payment_phone_snapshot
+    number = "" if seller.is_house_shop else order.payment_phone_snapshot
     message = build_confirmation_request_message(
         order,
         shop_name=seller.business_name or seller.user.display_name,
         url=absolute_url(reverse("order_confirmation", args=[order.client_confirmation_token])),
         payment_phone=display_phone(number) if number else "",
+        payment_text=HOUSE_PAYMENT_TEXT if seller.is_house_shop else "",
     )
     return build_whatsapp_share_url(recipient, message)

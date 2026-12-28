@@ -28,7 +28,7 @@
     {% if error %}
     <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
       <p class="font-semibold">{{ error }}</p>
-      <p class="mt-1">{% if payment_phone %}Contacte ce numéro : <span class="font-bold">{{ payment_phone }}</span>.{% else %}La boutique te contactera pour le paiement.{% endif %}</p>
+      <p class="mt-1">{% if house_payment_text %}{{ house_payment_text }}{% elif payment_phone %}Contacte ce numéro : <span class="font-bold">{{ payment_phone }}</span>.{% else %}La boutique te contactera pour le paiement.{% endif %}</p>
     </div>
     {% endif %}
 
@@ -62,7 +62,9 @@
 
     {% if not cancelled and not paid %}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-      {% if payment_phone %}
+      {% if house_payment_text %}
+      <p class="text-sm text-gray-600" data-testid="house-payment">{{ house_payment_text }}</p>
+      {% elif payment_phone %}
       <p class="text-sm text-gray-600">Numéro qui recevra le paiement (Orange Money)</p>
       <p class="text-xl font-bold text-gray-900">{{ payment_phone }}</p>
       {% else %}

@@ -7,6 +7,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from accounts.models import SellerProfile
+from accounts.services.house_shops import HOUSE_PAYMENT_TEXT
 from analytics.aggregators.seller_stats import (
     PUBLIC_COUNT_MIN_ORDERS,
     get_seller_public_stats,
@@ -268,6 +269,9 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         ).values_list("product_id", "wholesale_product__distributor__orange_money_number")
     }
 
+    # Regle 9 : une boutique maison n'affiche aucun numero, mais un texte (donnees inchangees).
+    house_shop = flash_sale.owner.is_house_shop
+
     product_links: list[dict[str, Any]] = []
     for product in products:
         urls = build_order_share_urls(request, flash_sale=flash_sale, product=product)
@@ -275,12 +279,12 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         product_links.append(
             {
                 "product": product,
-                "orange_money_number": om_numbers.get(product.pk) or "",
+                "orange_money_number": "" if house_shop else om_numbers.get(product.pk) or "",
                 # SPEC_06 F3.2 (decision du 06/12) : boutique independante, seulement si la
                 # vendeuse a saisi un numero de paiement ; jamais le numero de connexion.
                 "payment_phone": (
                     ""
-                    if product.pk in om_numbers
+                    if house_shop or product.pk in om_numbers
                     else (flash_sale.owner.payment_phone or "")
                 ),
                 "order_url": urls["order_url"],
@@ -322,6 +326,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         + (f":{ended['ended_stats']['items_sold']}" if ended else "")
         # F-237 : un numero de paiement change doit toujours changer l'ETag.
         + ":" + "|".join(r["orange_money_number"] or r["payment_phone"] for r in product_links)
+        + (":maison" if house_shop else "")
         + (f":{flash_sale.title}/{line}" if headlines_enabled() else ""),
     )
 
@@ -335,6 +340,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         "shop_orders": public_order_count(flash_sale.owner_id),
         "is_live": is_live,
         "client_confirmation_enabled": confirmation_enabled(),
+        "house_payment_text": HOUSE_PAYMENT_TEXT if house_shop else "",
         "page_state": page_state,
         "social_proof": social_proof,
         "open_ts_ms": open_ts_ms,
