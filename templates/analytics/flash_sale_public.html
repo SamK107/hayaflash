@@ -245,7 +245,8 @@
      x-data="orderDrawer({{ flash_sale.pk }}, {{ product_count }})"
      @hf-stock.window="onStock($event.detail)">
 
-  <header class="bg-white border-b border-gray-100 sticky top-0 z-30 px-4 py-3
+  <div class="hf-top">
+  <header class="bg-white border-b border-gray-100 px-4 py-3
                  flex items-center justify-between gap-3 shadow-sm">
     <a href="{% url 'flash_sale_calendar' %}"
        class="flex items-center gap-2 font-extrabold text-gray-900 shrink-0">
@@ -283,6 +284,8 @@
     <span x-text="remaining" class="font-mono text-xl font-black tracking-tight">--:--:--</span>
   </div>
   {% endif %}
+  {% if page_state == 'live' %}{% include "analytics/partials/_sale_feed.html" with feed_sale=flash_sale %}{% endif %}
+  </div>
   {% if is_live %}
   {# Preuve sociale live (Phase 10.1) : vraies commandes uniquement, masquee a 0, #}
   {# mise a jour toutes les 15 s par hf-live-pulse.js (GET /f/<slug>/pulse/). #}
@@ -742,5 +745,5 @@
 <script src="{% static 'js/hf-live-pulse.js' %}" defer></script>
 <script src="{% static 'js/hf-public.js' %}"></script>
 {% if page_state == 'live' %}<div id="hf-sale-end" data-end="{{ flash_sale.end_time.isoformat }}" hidden></div>
-{% include "analytics/partials/_sale_feed.html" with feed_sale=flash_sale %}{% endif %}
+{% include "analytics/partials/_sale_feed_scripts.html" %}{% endif %}
 {% endblock %}

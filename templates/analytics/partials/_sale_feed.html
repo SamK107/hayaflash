@@ -1,34 +1,18 @@
 {% load static %}{% comment %}
-Fil de vente anime (bas gauche) d'une vente EN COURS. Attend :
-  feed_sale  : la vente en cours ;
-  load_buyer : vrai si la page ne charge pas deja hf-live-pulse.js (window.hfBuyer).
-A inclure dans {% block extra_js %}. Messages poses avec x-text uniquement (noms saisis par les vendeurs).
+Place reservee de la bulle d'evenement d'une vente EN COURS (haut de page, sous le
+temps restant) : hauteur constante, elle ne recouvre rien. Attend :
+  feed_sale : la vente en cours.
+Le script est charge par _sale_feed_scripts.html (bloc extra_js).
+Messages poses avec x-text uniquement (noms saisis par les vendeurs).
 Aucune donnee par visiteur dans ce HTML : compatible avec le cache public de la page.
 {% endcomment %}<link rel="stylesheet" href="{% static 'css/hf-sale-feed.css' %}">
-<div x-data="hfSaleFeed()" data-feed-url="{% url 'flash_sale_feed' slug=feed_sale.public_slug %}">
-  {# Reserve de defilement : le bas de la page peut toujours passer au-dessus du fil. #}
-  <div class="hf-feed-spacer" x-show="on" x-cloak aria-hidden="true"></div>
-  <div class="hf-feed" x-show="on" x-cloak
-       :class="{ 'hf-feed--paused': paused, 'hf-feed--reduced': reduced }"
-       :style="{ '--hf-feed-lift': lift + 'px' }">
-    <div aria-hidden="true">
-      <template x-for="m in items" :key="m.key">
-        <div class="hf-feed-slot" :class="'hf-feed-slot--' + m.age">
-          <p class="hf-feed-msg" :class="'hf-feed-msg--' + m.kind">
-            <span class="hf-feed-ring">
-              <template x-if="m.image"><img class="hf-feed-photo" :src="m.image" alt=""></template>
-              <template x-if="!m.image"><svg class="hf-feed-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></template>
-            </span>
-            <span class="hf-feed-text"><span class="hf-feed-title" x-text="m.title"></span><span class="hf-feed-detail" x-text="m.detail"></span></span>
-          </p>
-        </div>
-      </template>
-    </div>
-    <p class="hf-feed-welcome" role="status" x-show="welcome" x-cloak>
-      <span class="hf-feed-ring"><svg class="hf-feed-bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span>
-      <span class="hf-feed-text"><span class="hf-feed-title" x-text="welcome"></span></span>
+<div class="hf-feed" x-data="hfSaleFeed()" role="status" aria-live="polite"
+     data-feed-url="{% url 'flash_sale_feed' slug=feed_sale.public_slug %}">
+  <template x-for="m in (bubble ? [bubble] : [])" :key="m.key">
+    <p class="hf-feed-msg" :class="'hf-feed-msg--' + m.kind">
+      <img class="hf-feed-photo" x-show="m.image" :src="m.image || null" alt="">
+      <span class="hf-feed-title" x-text="m.title"></span>
+      <span class="hf-feed-detail" x-text="m.detail"></span>
     </p>
-  </div>
+  </template>
 </div>
-{% if load_buyer %}<script src="{% static 'js/hf-live-pulse.js' %}" defer></script>
-{% endif %}<script src="{% static 'js/hf-sale-feed.js' %}"></script>

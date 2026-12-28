@@ -299,3 +299,23 @@ class SaleFeedPageTests(SaleFeedFixture):
         )
         self._assert_no_feed(self._page())
         self._assert_no_feed(self._shop_page())
+
+
+class SaleBubblePlacementTests(SaleFeedFixture):
+    """Les bulles ont une place reservee sous le temps restant : rien n'est recouvert."""
+
+    def _html(self, name, slug):
+        cache.clear()
+        return self.client.get(reverse(name, kwargs={"slug": slug})).content.decode()
+
+    def test_slot_sits_in_the_sticky_top_before_the_products(self) -> None:
+        html = self._html("public_flash_sale", self.sale.public_slug)
+        top = html.index('class="hf-top"')
+        self.assertLess(top, html.index("Ferme dans"))
+        self.assertLess(html.index("Ferme dans"), html.index("data-feed-url"))
+        self.assertLess(html.index("data-feed-url"), html.index('class="product-card'))
+
+    def test_shop_page_slot_is_under_its_header(self) -> None:
+        html = self._html("public_seller", self.seller.public_slug)
+        self.assertLess(html.index('class="hf-top"'), html.index("data-feed-url"))
+        self.assertLess(html.index("data-feed-url"), html.index("Ventes en cours"))
