@@ -1,104 +1,72 @@
-/* Fil de vente anime (templates/analytics/partials/_sale_feed.html).
-   Feuille dediee, independante du build Tailwind fige. */
-.hf-feed-spacer { height: calc(232px + env(safe-area-inset-bottom, 0px)); }  /* zone + marge du bas */
+/* Messages flottants (templates/analytics/partials/_sale_feed.html).
+   Feuille dediee, independante du build Tailwind fige. Sans fond : gris-bleu cerne
+   de blanc, lisible sur la page blanche, un bouton rouge ou une photo. Seuls
+   transform et opacity bougent (fluide sur un petit telephone). */
+
+.hf-feed-spacer { height: calc(200px + env(safe-area-inset-bottom, 0px)); }
 
 .hf-feed {
   position: fixed;
   left: 10px;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
-  width: min(70vw, 250px);
-  height: 220px;
-  /* Sous les tiroirs, la visionneuse et l'ecran de fin (z-index >= 9997), au-dessus du contenu. */
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
+  width: 84vw;
+  max-width: 320px;
+  height: 200px;
+  /* Sous les tiroirs, la visionneuse et l'ecran de fin (z-index >= 9997). */
   z-index: 40;
   overflow: hidden;
-  transition: bottom .3s ease;
+  opacity: 1;
 }
-/* Le fil ne capte jamais un toucher : les boutons dessous restent utilisables. */
+/* Les messages ne captent jamais un toucher : les boutons dessous restent utilisables. */
 .hf-feed, .hf-feed * { pointer-events: none; }
-
-/* Pastille claire : photo cerclee de la couleur du message, deux lignes courtes. */
-.hf-feed-msg,
-.hf-feed-welcome {
-  display: flex;
-  width: max-content;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 3px 14px 3px 3px;
-  border-radius: 999px;
-  border: 1px solid #E5E7EB;
-  background: #FFFFFF;
-  color: #111827;
-  line-height: 1.25;
+.hf-feed--off { visibility: hidden; }
+/* Sortie : la salve monte d'un bloc et s'efface (.8s = FADE_MS). */
+.hf-feed--leaving {
+  opacity: 0;
+  transform: translate3d(0, -56px, 0);
+  transition: transform .8s ease-in, opacity .8s ease-in;
 }
 
-.hf-feed-ring {
-  position: relative;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 2px solid var(--hf-feed-accent, #1A1A2E);
-  background: #F9FAFB;
-}
-.hf-feed-photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.hf-feed-bolt { width: 20px; height: 20px; fill: var(--hf-feed-accent, #1A1A2E); }
-.hf-feed-text { min-width: 0; display: block; }
-.hf-feed-title,
-.hf-feed-detail { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.hf-feed-title { font-size: 13px; font-weight: 700; }
-.hf-feed-detail { font-size: 11px; font-weight: 500; color: #4B5563; }
-
-/* Chaque pastille occupe un cran (--0 en bas), donne par son age dans
-   static/js/hf-sale-feed.js. A chaque nouveau message toute la pile glisse d'un
-   cran ; les plus anciennes palissent puis se floutent. La position depend de
-   l'etat, pas d'une minuterie CSS : jamais de chevauchement. */
-.hf-feed-slot,
-.hf-feed-welcome { position: absolute; left: 0; bottom: 0; }
 .hf-feed-slot {
-  width: 100%;
-  transition: transform 1s cubic-bezier(.45, .05, .25, 1), opacity 1s ease, filter 1s ease;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 100%;
+  transition: transform .28s cubic-bezier(.2, .8, .3, 1);
 }
-.hf-feed-slot--1 { transform: translateY(-53px); }
-.hf-feed-slot--2 { transform: translateY(-106px); opacity: .85; }
-.hf-feed-slot--3 { transform: translateY(-159px); opacity: .55; filter: blur(.6px); }
-.hf-feed-slot--4 { transform: translateY(-205px); opacity: 0; filter: blur(5px); }
-/* La nouvelle pousse la pile par le bas : meme duree et meme courbe, pour monter ensemble. */
-.hf-feed-msg { animation: hf-feed-push 1s cubic-bezier(.45, .05, .25, 1) both; }
-@keyframes hf-feed-push {
-  from { opacity: 0; transform: translateY(53px); }
-  to   { opacity: 1; transform: translateY(0); }
+/* Les plus anciennes palissent en montant. */
+.hf-feed-slot:nth-last-of-type(3) { opacity: .8; }
+
+.hf-feed-msg {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  margin: 0;
+  white-space: nowrap;
+  /* Halo epais : il efface juste ce qui passe derriere les lettres, sans pastille. */
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff, 0 0 6px #fff,
+               0 0 9px #fff, 0 0 9px #fff, 0 0 12px #fff, 0 0 12px #fff;
+  animation: hf-pop .18s .12s cubic-bezier(.2, .9, .3, 1.25) both;  /* laisse monter la precedente */
 }
-
-.hf-feed-msg--stock, .hf-feed-msg--time { --hf-feed-accent: var(--hf-rouge); }
-.hf-feed-msg--promo { --hf-feed-accent: #FFB800; }
-.hf-feed-msg--orders { --hf-feed-accent: #22C55E; }
-.hf-feed-msg--product { --hf-feed-accent: #1A1A2E; }
-
-.hf-feed-welcome { --hf-feed-accent: #FFB800; animation: hf-feed-in .4s ease-out both; }
-@keyframes hf-feed-in {
-  from { opacity: 0; transform: translateX(-28px) scale(.94); }
-  to   { opacity: 1; transform: translateX(0) scale(1); }
+@keyframes hf-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.92); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
 }
+.hf-feed-bolt { flex: none; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff); }
+.hf-feed-text { min-width: 0; display: block; line-height: 17px; }
+.hf-feed-title,
+.hf-feed-detail { display: block; overflow: hidden; text-overflow: ellipsis; }
+.hf-feed-title { font-size: 13px; font-weight: 600; color: #475569; }
+.hf-feed-detail { font-size: 13px; font-weight: 500; color: #64748B; }
 
-.hf-feed--paused .hf-feed-msg,
-.hf-feed--paused .hf-feed-welcome { animation-play-state: paused; }
-
-.hf-feed--reduced { transition: none; }
-.hf-feed--reduced .hf-feed-slot,
-.hf-feed--reduced .hf-feed-msg,
-.hf-feed--reduced .hf-feed-welcome { animation: none; transition: none; opacity: 1; }
+/* Animations reduites : les lignes apparaissent sans mouvement. */
+.hf-feed--reduced .hf-feed-slot, .hf-feed--reduced { transition: none; transform: none; }
+.hf-feed--reduced .hf-feed-msg { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .hf-feed { transition: none; }
-  .hf-feed-slot, .hf-feed-msg, .hf-feed-welcome { animation: none; transition: none; opacity: 1; }
+  .hf-feed, .hf-feed-slot { transition: none; }
+  .hf-feed--leaving { transform: none; }
+  .hf-feed-msg { animation: none; }
 }
 
-@media print {
-  .hf-feed, .hf-feed-spacer { display: none; }
-}
+@media print { .hf-feed, .hf-feed-spacer { display: none; } }

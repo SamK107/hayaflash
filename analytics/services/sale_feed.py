@@ -4,7 +4,8 @@ Interroge par ``static/js/hf-sale-feed.js`` (GET /f/<slug>/feed/) toutes les
 20 s. Regles :
 - rien d'invente : chaque message vient du catalogue, du stock, du prix de la
   vente ou du total des commandes non annulees ;
-- aucune donnee d'acheteuse (seul un total agrege, a partir de ``MIN_ORDERS``) ;
+- aucune donnee d'acheteuse (un total agrege a partir de ``MIN_ORDERS``, et pour
+  les commandes recentes le seul nom du produit et l'anciennete) ;
 - aucun numero de telephone, y compris saisi par la vendeuse dans un nom.
 
 Seuls les messages sont mis en cache (``FEED_CACHE_SECONDS``) ; l'etat de la
@@ -14,12 +15,14 @@ vente et le temps restant sont recalcules a chaque requete.
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 from itertools import zip_longest
 from typing import Any
 
 from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from core.countries import COUNTRIES
 from core.templatetags.hf_filters import thousands
@@ -30,6 +33,8 @@ LOW_STOCK_MAX = 3
 MIN_ORDERS = 3
 MAX_COLORS = 4
 MAX_MESSAGES = 30
+RECENT_ORDERS_MINUTES = 10
+RECENT_ORDERS_MAX = 5
 NAME_MAX_LENGTH = 60
 COLOR_TYPES = ("couleur", "couleurs", "coloris", "color")
 # Le texte du temps restant est complet des le serveur : un ancien script garde en
@@ -160,6 +165,48 @@ def _build_messages(flash_sale) -> tuple[list[dict[str, str]], bool]:
     return mixed[:MAX_MESSAGES], bool(available)
 
 
+def _recent_orders(flash_sale) -> list[dict[str, Any]]:
+    """Commandes non annulees des dernieres minutes, la plus ancienne d'abord."""
+    from orders.models import Order, OrderStatus
+
+    since = timezone.now() - timedelta(minutes=RECENT_ORDERS_MINUTES)
+    orders = (
+        Order.objects.filter(flash_sale=flash_sale, created_at__gte=since)
+        .exclude(status=OrderStatus.CANCELLED)
+        .order_by("-created_at")
+        .prefetch_related("items__product")[:RECENT_ORDERS_MAX]
+    )
+    recent = []
+    for order in reversed(list(orders)):
+        items = list(order.items.all())
+        if items:
+            product = items[0].product
+            recent.append(
+                {
+                    # Jamais le numero de commande : il trahirait le volume des ventes.
+                    "id": salted_hmac("hf.sale_feed.order", str(order.pk)).hexdigest()[:12],
+                    "at": order.created_at,
+                    "detail": _clean_name(product.name, "un article"),
+                    "image": _photo_url(product),
+                }
+            )
+    return recent
+
+
+def _order_event(order: dict[str, Any]) -> dict[str, str]:
+    minutes = int((timezone.now() - order["at"]).total_seconds() // 60)
+    title = f"Commande il y a {minutes} min" if minutes >= 1 else "Commande à l'instant"
+    key = f"order-{order['id']}"
+    return {
+        "id": key,
+        "kind": "order",
+        "text": key,
+        "title": title,
+        "detail": order["detail"],
+        "image": order["image"],
+    }
+
+
 def _cached_content(flash_sale) -> dict[str, Any]:
     key = f"hf:salefeed:{flash_sale.pk}"
     content = cache.get(key)
@@ -168,6 +215,7 @@ def _cached_content(flash_sale) -> dict[str, Any]:
         owner = flash_sale.owner
         content = {
             "messages": messages,
+            "recent": _recent_orders(flash_sale),
             "has_stock": has_stock,
             "shop_name": _clean_name(
                 owner.business_name or owner.user.display_name, "cette boutique"
@@ -189,7 +237,7 @@ def get_sale_feed(flash_sale) -> dict[str, Any]:
     """``flash_sale`` : instance FlashSale avec ``owner__user`` deja charge."""
     # Meme regle que la prise de commande : statut commandable ET fenetre horaire.
     if not is_orderable_now(flash_sale):
-        return {"state": "closed", "seconds_left": 0, "messages": []}
+        return {"state": "closed", "seconds_left": 0, "messages": [], "events": []}
     content = _cached_content(flash_sale)
     seconds_left = max(0, int((flash_sale.end_time - timezone.now()).total_seconds()))
     minutes = seconds_left // 60
@@ -202,6 +250,7 @@ def get_sale_feed(flash_sale) -> dict[str, Any]:
         "time_title": title.format(time=time),
         "time_detail": TIME_DETAIL,
         "messages": content["messages"],
+        "events": [_order_event(order) for order in content["recent"]],
         "shop_name": content["shop_name"],
         "shop_key": flash_sale.owner.public_slug,
         # Pour masquer cote navigateur un numero saisi avec indicatif (+223...).

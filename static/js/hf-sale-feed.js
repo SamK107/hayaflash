@@ -1,12 +1,11 @@
-/* hf-sale-feed.js — fil de vente anime (/f/<slug>/ et /s/<slug>/ en vente).
+/* hf-sale-feed.js — messages flottants (/f/<slug>/ et /s/<slug>/ en vente).
  *
- * Interroge GET /f/<slug>/feed/ toutes les 20 s et fait defiler ses messages
- * (textes construits par analytics.services.sale_feed). Pause quand l'onglet
- * est cache, un seul message sans mouvement si prefers-reduced-motion.
- *
- * Toast de bienvenue : une fois par session et par boutique. Le numero connu de
- * CET appareil (window.hfBuyer, hf-live-pulse.js) est masque ici, dans le
- * navigateur : il n'est envoye a aucun serveur.
+ * Interroge GET /f/<slug>/feed/ toutes les 20 s. Seuls de vrais evenements
+ * s'affichent. Par salves : trois messages surgissent coup sur coup, restent,
+ * montent ensemble et disparaissent, puis 7,5 s d'ecran libre. Les nouveautes
+ * (commandes, changements) passent d'abord, chacune revue une fois au plus ; la
+ * salve est completee par des faits en cours de la vente (disponible, promo,
+ * stock). Masque pendant la saisie d'une commande. Aucune donnee de la visiteuse.
  *
  * Script classique (non differe) : hfSaleFeed doit exister avant Alpine.
  */
@@ -15,61 +14,75 @@
 
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
-  var STALE_MS = 90000;      // au-dela, des messages non rafraichis ne sont plus montres
-  var SPAWN_MS = 3000;       // un nouveau message ; une pastille reste VISIBLE x SPAWN_MS = 12 s
-  var VISIBLE = 4;           // quatre pastilles au plus ; la cinquieme s'efface en sortant
-  var REDUCED_MS = 6000;
-  var WELCOME_MS = 4500;
-
-  /* "+223 76 12 34 87" -> "76******87" ; "" si le numero national est douteux. */
-  window.hfSaleFeedMask = function (phone, countries) {
-    var digits = String(phone || '').replace(/[\s().\-\/_]/g, '');
-    var international = /^(\+|00)/.test(digits);
-    digits = digits.replace(/^(\+|00)/, '');
-    if (!/^\d+$/.test(digits)) return '';
-    var country = (countries || []).filter(function (c) {
-      return digits.indexOf(c.code) === 0
-        && (international || digits.length === c.code.length + c.length);
-    })[0];
-    if (international && (!country || digits.length !== country.code.length + country.length)) return '';
-    if (country) digits = digits.slice(country.code.length);
-    if (digits.length < 8 || digits.length > 10) return '';
-    return digits.slice(0, 2) + '******' + digits.slice(-2);
-  };
-
-  /* window.hfBuyer vient d'un script differe : il peut arriver apres Alpine. */
-  function whenReady(fn) {
-    if (window.hfBuyer || document.readyState === 'complete') fn();
-    else document.addEventListener('DOMContentLoaded', fn, { once: true });
-  }
+  var PUSH_MS = 600;          // entre deux lignes d'une salve
+  var BURST_MS = 5000;        // duree d'une salve, avant la sortie
+  var FADE_MS = 800;          // sortie vers le haut, meme valeur dans le CSS
+  var QUIET_MS = 7500;        // ecran libre entre deux salves
+  var MAX_ITEMS = 3;
+  var QUEUE_MAX = 6;
 
   window.hfSaleFeed = function () {
     var url = '';
     var data = null;
-    var deadline = 0;
-    var lastOk = 0;
+    var known = [];       // textes des messages du releve precedent
+    var seen = {};        // commandes deja prises en compte
+    var queue = [];       // evenements a montrer (neufs devant, retours derriere)
+    var cursor = 0;       // tour des faits qui completent une salve
+    var quietUntil = 0;
+    var bursting = false;
+    var timers = [];      // minuteries de la salve en cours
+    var waitTimer = null;
     var pollDelay = POLL_MS;
     var pollTimer = null;
-    var spawnTimer = null;
-    var welcomeTimer = null;
-    var rotating = false;
+    var orderEntry = false;
+    var typing = false;
     var inflight = false;
     var stopped = false;
-    var cursor = 0;
     var seq = 0;
+
+    /* La ligne telle qu'elle est vraie MAINTENANT, ou null si elle ne l'est plus. */
+    function line(entry) {
+      if (entry.kind === 'welcome') return { title: entry.title, detail: entry.detail };
+      if (entry.kind === 'order') {
+        var live = (data.events || []).filter(function (e) { return entry.ids.indexOf(e.id) !== -1; });
+        if (!live.length) return null;
+        return {
+          title: live.length > 1 ? live.length + ' commandes' : live[0].title,
+          detail: entry.detail
+        };
+      }
+      var current = data.messages.some(function (m) { return m.text === entry.text; });
+      return current ? { title: entry.title, detail: entry.detail } : null;
+    }
+
+    /* Complete la salve avec des faits en cours, un article different de preference. */
+    function fill(batch) {
+      var facts = data.messages;
+      var hasOrder = batch.some(function (e) { return e.kind === 'order'; });
+      [true, false].forEach(function (distinct) {
+        for (var i = 0; i < facts.length && batch.length < MAX_ITEMS; i++) {
+          var m = facts[cursor % facts.length];
+          cursor += 1;
+          if (hasOrder && m.kind === 'orders') continue;
+          if (batch.some(function (e) {
+            return e.text === m.text || (distinct && e.detail === m.detail);
+          })) continue;
+          batch.push({ kind: m.kind, title: m.title, detail: m.detail, text: m.text, fact: true });
+        }
+      });
+    }
 
     return {
       on: false,
+      off: false,         // masque pendant une saisie
+      leaving: false,     // fondu de fin de salve
       items: [],
-      welcome: '',
-      paused: false,
       reduced: false,
       lift: 0,
 
       init: function () {
         var self = this;
         url = this.$el.dataset.feedUrl;
-        this.paused = document.hidden;
 
         var motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
         if (motion) {
@@ -80,16 +93,27 @@
         }
 
         document.addEventListener('visibilitychange', function () {
-          self.paused = document.hidden;
           self.halt();
-          if (!document.hidden) {
-            self.items = [];
-            self.welcome = '';
-            self.poll();
-          }
+          if (!document.hidden) self.poll();
+        });
+        window.addEventListener('hf-order-entry', function (e) {
+          orderEntry = !!e.detail;
+          self.hideWhileTyping();
+        });
+        var field = function (el) {
+          return !!el && /^(input|textarea|select)$/i.test(el.tagName || '')
+            && !/^(button|submit|checkbox|radio)$/i.test(el.type || '');
+        };
+        document.addEventListener('focusin', function (e) {
+          typing = field(e.target);
+          self.hideWhileTyping();
+        });
+        document.addEventListener('focusout', function () {
+          typing = false;
+          self.hideWhileTyping();
         });
 
-        // Barre fixe du bas (invitation a installer) : le fil se place au-dessus.
+        // Barre fixe du bas (invitation a installer) : les messages passent au-dessus.
         var measure = function () {
           var bar = document.getElementById('hf-install-banner');
           self.lift = bar ? bar.offsetHeight + 12 : 0;
@@ -99,22 +123,37 @@
         }
         window.addEventListener('resize', measure);
 
-        whenReady(function () { self.poll(); });
+        this.poll();
+      },
+
+      hideWhileTyping: function () {
+        var off = orderEntry || typing;
+        if (off === this.off) return;
+        this.off = off;
+        if (off) this.cancel();
+        else this.next();
+      },
+
+      cancel: function () {
+        timers.forEach(clearTimeout);
+        timers = [];
+        clearTimeout(waitTimer);
+        waitTimer = null;
+        bursting = false;
+        this.leaving = false;
+        this.items = [];
       },
 
       halt: function () {
         clearTimeout(pollTimer);
-        clearTimeout(spawnTimer);
-        clearTimeout(welcomeTimer);
-        rotating = false;
+        this.cancel();
       },
 
       stop: function () {
         stopped = true;
         this.halt();
+        queue = [];
         this.on = false;
-        this.items = [];
-        this.welcome = '';
       },
 
       poll: function () {
@@ -147,80 +186,99 @@
         if (d.state !== 'live') { this.stop(); return; }
         var first = data === null;
         data = d;
-        lastOk = Date.now();
-        deadline = lastOk + d.seconds_left * 1000;
-        // Un message devenu faux (stock, prix) quitte l'ecran sans attendre.
-        var current = d.messages.map(function (m) { return m.text; });
-        this.items = this.items.filter(function (m) {
-          return m.kind === 'time' || current.indexOf(m.text) !== -1;
-        });
         this.on = true;
-        if (document.hidden) return;
-        if (first) this.greet();
-        else if (!rotating && !this.welcome) this.rotate();
+        var fresh = [];
+        if (first) {
+          var welcome = this.welcome();
+          if (welcome) fresh.push(welcome);
+        }
+        (d.events || []).forEach(function (e) {
+          if (seen[e.id]) return;
+          seen[e.id] = true;
+          // Plusieurs commandes du meme article : une seule ligne, comptee.
+          var same = fresh.concat(queue).filter(function (q) {
+            return q.kind === 'order' && !q.shown && q.detail === e.detail;
+          })[0];
+          if (same) same.ids.push(e.id);
+          else fresh.push({ kind: 'order', ids: [e.id], detail: e.detail });
+        });
+        if (!first) {
+          d.messages.forEach(function (m) {
+            // « N commandes » ferait double emploi avec les commandes recentes.
+            if (m.kind === 'orders' || known.indexOf(m.text) !== -1) return;
+            fresh.push({ kind: m.kind, title: m.title, detail: m.detail, text: m.text });
+          });
+        }
+        known = d.messages.map(function (m) { return m.text; });
+        var unseen = queue.filter(function (q) { return !q.shown; }).concat(fresh);
+        var replays = queue.filter(function (q) { return q.shown; });
+        queue = unseen.concat(replays).slice(0, QUEUE_MAX);
+        this.next();
       },
 
-      greet: function () {
-        var self = this;
+      welcome: function () {
         var key = 'hf_welcome_' + data.shop_key;
         try {
-          if (window.sessionStorage.getItem(key)) { this.rotate(); return; }
+          if (window.sessionStorage.getItem(key)) return null;
           window.sessionStorage.setItem(key, '1');
         } catch (_) { /* stockage indisponible : une fois par chargement */ }
-        var buyer = window.hfBuyer && window.hfBuyer.load();
-        var masked = buyer ? window.hfSaleFeedMask(buyer.phone, data.countries) : '';
-        this.welcome = masked ? 'Bienvenue ' + masked + '…' : 'Bienvenue chez ' + data.shop_name;
-        welcomeTimer = setTimeout(function () {
-          self.welcome = '';
-          self.rotate();
-        }, WELCOME_MS);
+        return { kind: 'welcome', title: 'Bienvenue', detail: 'chez ' + data.shop_name };
       },
 
-      rotate: function () {
+      next: function () {
         var self = this;
-        clearTimeout(spawnTimer);
-        rotating = true;
-        var left = (deadline - Date.now()) / 1000;
-        if (left <= 0) { this.stop(); return; }
-        if (Date.now() - lastOk > STALE_MS) this.items = [];
-        else this.spawn(Math.floor(left / 60));
-        spawnTimer = setTimeout(function () { self.rotate(); }, this.reduced ? REDUCED_MS : SPAWN_MS);
+        if (stopped || this.off || document.hidden || bursting || waitTimer || !data) return;
+        if (!queue.length && !data.messages.length) return;
+        var wait = quietUntil - Date.now();
+        if (wait > 0) {
+          waitTimer = setTimeout(function () { waitTimer = null; self.next(); }, wait);
+          return;
+        }
+        this.burst();
       },
 
-      spawn: function (minutes) {
-        var list = data.messages.slice();
-        if (data.time_template && minutes >= 1) {
-          list.splice(1, 0, {
-            id: 'time',
-            kind: 'time',
-            text: data.time_template,
-            title: data.time_title,
-            detail: data.time_detail,
-            image: ''
-          });
+      burst: function () {
+        var self = this;
+        var batch = [];
+        while (queue.length && batch.length < MAX_ITEMS) {
+          var entry = queue.shift();
+          if (line(entry)) batch.push(entry);   // perime : abandonne
         }
-        var kept = this.reduced ? [] : this.items.filter(function (m) {
-          m.age += 1;
-          return m.age <= VISIBLE;
+        fill(batch);
+        if (!batch.length) return;
+        bursting = true;
+        this.push(batch[0]);
+        batch.slice(1).forEach(function (entry, i) {
+          timers.push(setTimeout(function () { self.push(entry); }, (i + 1) * PUSH_MS));
         });
-        var previous = this.items.length ? this.items[this.items.length - 1].id : null;
-        for (var i = 0; i < list.length; i++) {
-          var next = list[cursor % list.length];
-          cursor += 1;
-          // Jamais deux fois le meme message, ni deux fois la meme photo, a l'ecran.
-          if (kept.some(function (m) {
-            if (m.age >= VISIBLE) return false;  // en train de disparaitre
-            return m.id === next.id || (next.image && m.image === next.image);
-          })) continue;
-          if (this.reduced && list.length > 1 && next.id === previous) continue;
-          seq += 1;
-          kept.push({
-            key: seq, id: next.id, kind: next.kind, text: next.text,
-            title: next.title, detail: next.detail, image: next.image, age: 0
-          });
-          break;
-        }
-        this.items = kept;
+        timers.push(setTimeout(function () {
+          self.leaving = true;
+          timers.push(setTimeout(function () { self.end(batch); }, FADE_MS));
+        }, BURST_MS));
+      },
+
+      push: function (entry) {
+        var text = line(entry);
+        if (!text) return;
+        seq += 1;
+        var item = { key: seq, kind: entry.kind, title: text.title, detail: text.detail };
+        this.items = this.items.slice(1 - MAX_ITEMS).concat(item);
+      },
+
+      end: function (batch) {
+        timers = [];
+        bursting = false;
+        this.leaving = false;
+        this.items = [];
+        quietUntil = Date.now() + QUIET_MS;
+        // Un retour et un seul, apres les evenements jamais montres.
+        batch.forEach(function (entry) {
+          if (entry.kind !== 'welcome' && !entry.fact && !entry.shown) {
+            entry.shown = true;
+            queue.push(entry);
+          }
+        });
+        this.next();
       }
     };
   };
