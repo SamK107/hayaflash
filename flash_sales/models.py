@@ -392,6 +392,8 @@ class HeadlineCondition(models.TextChoices):
     WEEKEND = "weekend", "Week-end"
     STRUCK_PRICE = "struck_price", "Prix barré"
     MANUAL = "manual", "Au choix seulement"
+    FRIDAY = "friday", "Vendredi"
+    DATES = "dates", "Entre deux dates"
 
 
 HEADLINE_MAX_LENGTH = 32
@@ -423,6 +425,9 @@ class SaleHeadline(models.Model):
     for_alimentation = _type_field("Alimentation")
     for_maison = _type_field("Maison")
     for_autre = _type_field("Autre")
+    # Condition « Entre deux dates » (fetes) : sans les deux, jamais proposee.
+    date_from = models.DateField(null=True, blank=True, verbose_name="Du")
+    date_to = models.DateField(null=True, blank=True, verbose_name="Au")
     position = models.PositiveIntegerField(default=0, verbose_name="Ordre")
     is_active = models.BooleanField(default=True, verbose_name="Active")
 
@@ -443,6 +448,11 @@ class SaleHeadline(models.Model):
     def clean_fields(self, exclude=None):
         self._normalize_text()
         super().clean_fields(exclude=exclude)
+
+    def clean(self):
+        super().clean()
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValidationError("La date « Du » doit précéder la date « Au ».")
 
     def save(self, *args, **kwargs):
         self._normalize_text()

@@ -67,7 +67,15 @@ def _condition_holds(condition: str, ctx: HeadlineContext) -> bool:
         return moment_for(ctx.start) == "matin"
     if condition == HeadlineCondition.TONIGHT:
         return moment_for(ctx.start) == "soir"  # 17 h et apres, nuit comprise
+    if condition == HeadlineCondition.FRIDAY:
+        return sale_day(ctx.start).weekday() == 4
     return False
+
+
+def _in_dates(headline: SaleHeadline, ctx: HeadlineContext) -> bool:
+    if ctx.start is None or not (headline.date_from and headline.date_to):
+        return False
+    return headline.date_from <= sale_day(ctx.start) <= headline.date_to
 
 
 def is_true(headline: SaleHeadline, ctx: HeadlineContext) -> bool:
@@ -76,6 +84,8 @@ def is_true(headline: SaleHeadline, ctx: HeadlineContext) -> bool:
         return False
     if headline.for_women and (ctx.for_man or ctx.category in UNKNOWN_CATEGORIES):
         return False
+    if headline.condition == HeadlineCondition.DATES:
+        return _in_dates(headline, ctx)
     return _condition_holds(headline.condition, ctx)
 
 
