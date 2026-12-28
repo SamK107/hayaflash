@@ -125,6 +125,7 @@ class Run:
         self.checks = 0
         self.texts: list[str] = []
         self.most = 0
+        self.empty = 0      # releves (1/4 s) avec l'ecran libre
 
     def check(self, condition, label):
         if not condition:
@@ -137,12 +138,13 @@ class Run:
         for _ in range(int(seconds * 4)):
             bubbles = page.evaluate(STATE)
             self.most = max(self.most, len(bubbles))
+            self.empty += not bubbles
             ordered = sorted(bubbles, key=lambda b: b["top"])
             for high, low in zip(ordered, ordered[1:]):
                 assert high["bottom"] <= low["top"] + 1, f"chevauchement {high} / {low}"
             for bubble in bubbles:
                 assert not bubble["blocks"], f"la bulle capte le toucher : {bubble}"
-                assert bubble["width"] <= 200, f"trop large : {bubble}"
+                assert bubble["width"] <= 310, f"trop large : {bubble}"
                 if bubble["text"] not in self.texts:
                     self.texts.append(bubble["text"])
             page.wait_for_timeout(250)
@@ -152,20 +154,27 @@ def scenario(run: Run, page, base, sale) -> None:
     from orders.services.create_order import create_order
     from products.models import Product
 
+    def order(name, phone):
+        create_order({
+            "flash_sale_id": sale.pk, "customer_name": "Cliente fictive",
+            "customer_phone": phone, "client_request_id": f"video-{phone}",
+            "items": [{"product_id": Product.objects.get(name=name).pk, "quantity": 1}],
+            "delivery": {"address_text": "Quartier fictif, rue 1, Bamako", "geo_method": "manual"},
+        })
+
     page.goto(f"{base}/f/{sale.public_slug}/")
-    run.watch(page, 12)
-    sandals = Product.objects.get(name="Sandales en cuir")
-    create_order({
-        "flash_sale_id": sale.pk, "customer_name": "Cliente fictive",
-        "customer_phone": "+22370000199", "client_request_id": "video-live",
-        "items": [{"product_id": sandals.pk, "quantity": 1}],
-        "delivery": {"address_text": "Quartier fictif, rue 1, Bamako", "geo_method": "manual"},
-    })
+    run.watch(page, 18)
+    order("Sandales en cuir", "+22370000199")
     run.watch(page, 22)
+    run.check(run.empty >= 80, f"ecran libre entre les salves ({run.empty / 4:.0f} s)")
+    order("Bracelet perles", "+22370000198")
 
     # Toucher reel sur « Commander » a l'endroit ou se trouve une bulle.
-    page.wait_for_function("() => document.querySelector('.hf-feed-msg')", timeout=15000)
-    page.wait_for_timeout(1500)
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('.hf-feed-msg')].some(e => e.innerText.includes('Bracelet'))",
+        timeout=45000,
+    )
+    page.wait_for_timeout(500)
     spot = page.evaluate("""() => { const m = [...document.querySelectorAll('.hf-feed-msg')]
         .map(e => e.getBoundingClientRect()).pop();
         const b = [...document.querySelectorAll('[id^=order-cta-] button')].pop();
@@ -180,7 +189,7 @@ def scenario(run: Run, page, base, sale) -> None:
         return {x, y, inBubble: x < m.right && y > m.top && y < m.bottom,
                 onButton: !!(under && under.closest('[id^=order-cta-] button'))}; }""")
     run.check(point["inBubble"] and point["onButton"], f"une bulle est au-dessus de « Commander » {point}")
-    page.wait_for_timeout(1200)
+    page.wait_for_timeout(400)
     page.touchscreen.tap(point["x"], point["y"])
     page.wait_for_function("() => document.querySelector('.hf-feed').classList.contains('hf-feed--off')", timeout=5000)
     run.check(True, "le toucher a traverse la bulle : le tiroir de commande est ouvert")

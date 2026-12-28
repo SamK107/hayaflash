@@ -1,10 +1,11 @@
-/* hf-sale-feed.js — bulles flottantes (/f/<slug>/ et /s/<slug>/ en vente).
+/* hf-sale-feed.js — messages flottants (/f/<slug>/ et /s/<slug>/ en vente).
  *
  * Interroge GET /f/<slug>/feed/ toutes les 20 s. Seuls de vrais evenements
- * montent a l'ecran : commandes recentes, puis ce qui change pendant la visite
- * (stock bas, prix promo, nouvel article). Une bulle toutes les 5 s au plus, trois
- * a l'ecran, masquees pendant la saisie d'une commande. Rien a signaler : rien.
- * Le mouvement est en CSS (hf-sale-feed.css). Aucune donnee de la visiteuse.
+ * s'affichent : commandes recentes, puis ce qui change pendant la visite (stock
+ * bas, prix promo, nouvel article). Par salves : une ligne surgit et pousse les
+ * autres (3 au plus), tout disparait au bout de 5 s, puis 10 s d'ecran libre.
+ * Chaque evenement revient une fois au plus, s'il est toujours vrai. Masque
+ * pendant la saisie d'une commande. Aucune donnee de la visiteuse.
  *
  * Script classique (non differe) : hfSaleFeed doit exister avant Alpine.
  */
@@ -13,9 +14,10 @@
 
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
-  var SPAWN_MS = 5000;        // une nouvelle bulle toutes les 5 s au plus
-  var LIFE_MS = 14500;        // duree de la montee (meme valeur dans le CSS)
-  var REDUCED_LIFE_MS = 4500; // sans mouvement : une seule bulle, puis rien
+  var PUSH_MS = 1200;         // entre deux lignes d'une salve
+  var BURST_MS = 5000;        // duree d'une salve
+  var FADE_MS = 400;          // meme valeur dans le CSS
+  var QUIET_MS = 10000;       // ecran libre entre deux salves
   var MAX_ITEMS = 3;
   var QUEUE_MAX = 6;
 
@@ -23,21 +25,39 @@
     var url = '';
     var data = null;
     var known = [];       // textes des messages du releve precedent
-    var seen = {};        // commandes deja montrees
-    var queue = [];
-    var lastSpawn = -SPAWN_MS;
+    var seen = {};        // commandes deja prises en compte
+    var queue = [];       // evenements a montrer (neufs devant, retours derriere)
+    var quietUntil = 0;
+    var bursting = false;
+    var timers = [];      // minuteries de la salve en cours
+    var waitTimer = null;
     var pollDelay = POLL_MS;
     var pollTimer = null;
-    var spawnTimer = null;
     var orderEntry = false;
     var typing = false;
     var inflight = false;
     var stopped = false;
     var seq = 0;
 
+    /* La ligne telle qu'elle est vraie MAINTENANT, ou null si elle ne l'est plus. */
+    function line(entry) {
+      if (entry.kind === 'welcome') return { title: entry.title, detail: '' };
+      if (entry.kind === 'order') {
+        var live = (data.events || []).filter(function (e) { return entry.ids.indexOf(e.id) !== -1; });
+        if (!live.length) return null;
+        return {
+          title: live.length > 1 ? live.length + ' commandes' : live[0].title,
+          detail: entry.detail
+        };
+      }
+      var current = data.messages.some(function (m) { return m.text === entry.text; });
+      return current ? { title: entry.title, detail: entry.detail } : null;
+    }
+
     return {
       on: false,
       off: false,         // masque pendant une saisie
+      leaving: false,     // fondu de fin de salve
       items: [],
       reduced: false,
       lift: 0,
@@ -75,7 +95,7 @@
           self.hideWhileTyping();
         });
 
-        // Barre fixe du bas (invitation a installer) : les bulles passent au-dessus.
+        // Barre fixe du bas (invitation a installer) : les messages passent au-dessus.
         var measure = function () {
           var bar = document.getElementById('hf-install-banner');
           self.lift = bar ? bar.offsetHeight + 12 : 0;
@@ -92,20 +112,23 @@
         var off = orderEntry || typing;
         if (off === this.off) return;
         this.off = off;
-        if (off) {
-          clearTimeout(spawnTimer);
-          spawnTimer = null;
-          this.items = [];
-        } else {
-          this.next();
-        }
+        if (off) this.cancel();
+        else this.next();
+      },
+
+      cancel: function () {
+        timers.forEach(clearTimeout);
+        timers = [];
+        clearTimeout(waitTimer);
+        waitTimer = null;
+        bursting = false;
+        this.leaving = false;
+        this.items = [];
       },
 
       halt: function () {
         clearTimeout(pollTimer);
-        clearTimeout(spawnTimer);
-        spawnTimer = null;
-        this.items = [];
+        this.cancel();
       },
 
       stop: function () {
@@ -146,25 +169,32 @@
         var first = data === null;
         data = d;
         this.on = true;
-        var current = d.messages.map(function (m) { return m.text; });
-        // Un message devenu faux (stock, prix) n'est plus montre.
-        var still = function (m) {
-          return m.kind === 'order' || m.kind === 'welcome' || current.indexOf(m.text) !== -1;
-        };
-        var fresh = (d.events || []).filter(function (e) { return !seen[e.id]; });
-        fresh.forEach(function (e) { seen[e.id] = true; });
+        var fresh = [];
         if (first) {
           var welcome = this.welcome();
-          if (welcome) fresh.unshift(welcome);
-        } else {
-          fresh = fresh.concat(d.messages.filter(function (m) {
-            // « N commandes » ferait double emploi avec les commandes recentes.
-            return m.kind !== 'orders' && known.indexOf(m.text) === -1;
-          }));
+          if (welcome) fresh.push(welcome);
         }
-        known = current;
-        queue = queue.filter(still).concat(fresh).slice(-QUEUE_MAX);
-        this.items = this.items.filter(still);
+        (d.events || []).forEach(function (e) {
+          if (seen[e.id]) return;
+          seen[e.id] = true;
+          // Plusieurs commandes du meme article : une seule ligne, comptee.
+          var same = fresh.concat(queue).filter(function (q) {
+            return q.kind === 'order' && !q.shown && q.detail === e.detail;
+          })[0];
+          if (same) same.ids.push(e.id);
+          else fresh.push({ kind: 'order', ids: [e.id], detail: e.detail });
+        });
+        if (!first) {
+          d.messages.forEach(function (m) {
+            // « N commandes » ferait double emploi avec les commandes recentes.
+            if (m.kind === 'orders' || known.indexOf(m.text) !== -1) return;
+            fresh.push({ kind: m.kind, title: m.title, detail: m.detail, text: m.text });
+          });
+        }
+        known = d.messages.map(function (m) { return m.text; });
+        var unseen = queue.filter(function (q) { return !q.shown; }).concat(fresh);
+        var replays = queue.filter(function (q) { return q.shown; });
+        queue = unseen.concat(replays).slice(0, QUEUE_MAX);
         this.next();
       },
 
@@ -174,37 +204,61 @@
           if (window.sessionStorage.getItem(key)) return null;
           window.sessionStorage.setItem(key, '1');
         } catch (_) { /* stockage indisponible : une fois par chargement */ }
-        return {
-          kind: 'welcome', title: 'Bienvenue', detail: 'chez ' + data.shop_name,
-          image: '', text: ''
-        };
+        return { kind: 'welcome', title: 'Bienvenue chez ' + data.shop_name, detail: '' };
       },
 
       next: function () {
         var self = this;
-        if (stopped || this.off || document.hidden || spawnTimer || !queue.length) return;
-        var wait = lastSpawn + SPAWN_MS - Date.now();
+        if (stopped || this.off || document.hidden || bursting || waitTimer || !queue.length) return;
+        var wait = quietUntil - Date.now();
         if (wait > 0) {
-          spawnTimer = setTimeout(function () { spawnTimer = null; self.next(); }, wait);
+          waitTimer = setTimeout(function () { waitTimer = null; self.next(); }, wait);
           return;
         }
-        this.spawn(queue.shift());
-        this.next();
+        this.burst();
       },
 
-      spawn: function (message) {
+      burst: function () {
         var self = this;
+        var batch = [];
+        while (queue.length && batch.length < MAX_ITEMS) {
+          var entry = queue.shift();
+          if (line(entry)) batch.push(entry);   // perime : abandonne
+        }
+        if (!batch.length) return;
+        bursting = true;
+        this.push(batch[0]);
+        batch.slice(1).forEach(function (entry, i) {
+          timers.push(setTimeout(function () { self.push(entry); }, (i + 1) * PUSH_MS));
+        });
+        timers.push(setTimeout(function () {
+          self.leaving = true;
+          timers.push(setTimeout(function () { self.end(batch); }, FADE_MS));
+        }, BURST_MS));
+      },
+
+      push: function (entry) {
+        var text = line(entry);
+        if (!text) return;
         seq += 1;
-        var key = seq;
-        lastSpawn = Date.now();
-        var item = {
-          key: key, kind: message.kind, title: message.title,
-          detail: message.detail, image: message.image, text: message.text
-        };
-        this.items = (this.reduced ? [] : this.items.slice(1 - MAX_ITEMS)).concat(item);
-        setTimeout(function () {
-          self.items = self.items.filter(function (m) { return m.key !== key; });
-        }, this.reduced ? REDUCED_LIFE_MS : LIFE_MS);
+        var item = { key: seq, kind: entry.kind, title: text.title, detail: text.detail };
+        this.items = this.items.slice(1 - MAX_ITEMS).concat(item);
+      },
+
+      end: function (batch) {
+        timers = [];
+        bursting = false;
+        this.leaving = false;
+        this.items = [];
+        quietUntil = Date.now() + QUIET_MS;
+        // Un retour et un seul, apres les evenements jamais montres.
+        batch.forEach(function (entry) {
+          if (entry.kind !== 'welcome' && !entry.shown) {
+            entry.shown = true;
+            queue.push(entry);
+          }
+        });
+        this.next();
       }
     };
   };

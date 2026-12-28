@@ -1,6 +1,6 @@
-"""Bulles flottantes de la page de vente (static/js/hf-sale-feed.js) : de vrais
-evenements seulement, une toutes les 4 a 6 s, 3 a l'ecran au plus, masquees pendant
-la saisie. Le vrai script tourne sous node avec une horloge factice."""
+"""Messages flottants de la page de vente (static/js/hf-sale-feed.js) : salves de 5 s
+(3 lignes au plus) puis au moins 10 s d'ecran libre, de vrais evenements seulement,
+chacun revu une fois au plus. Le vrai script tourne sous node avec une horloge factice."""
 
 from __future__ import annotations
 
@@ -43,14 +43,16 @@ HARNESS = textwrap.dedent(
     vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);
     const app = ctx.window.hfSaleFeed();
     app.$el = { dataset: { feedUrl: '/feed/' } };
-    const shown = [];
+    const shown = [], bursts = [];
     const seen = new Set();
-    let most = 0;
+    let most = 0, open = null;
     const look = () => {
       most = Math.max(most, app.items.length);
+      if (app.items.length && !open) { open = { start: now }; bursts.push(open); }
+      if (!app.items.length && open) { open.end = now; open = null; }
       for (const m of app.items) if (!seen.has(m.key)) {
         seen.add(m.key);
-        shown.push({ title: m.title, kind: m.kind, start: now, hidden: app.off });
+        shown.push({ title: m.title, detail: m.detail, kind: m.kind, start: now });
       }
     };
     const flush = () => new Promise(r => setImmediate(r));
@@ -65,7 +67,7 @@ HARNESS = textwrap.dedent(
         if (!next || next.at > 200000) break;
         now = next.at; next.fn(); look();
       }
-      process.stdout.write(JSON.stringify({ shown, most, left: app.items.length }));
+      process.stdout.write(JSON.stringify({ shown, bursts, most, left: app.items.length }));
     })();
     """
 )
@@ -76,9 +78,9 @@ def _msg(kind: str, title: str) -> dict:
             "detail": "d", "image": ""}
 
 
-def _order(n: int) -> dict:
-    return {"id": f"e{n}", "kind": "order", "title": f"Commande {n}", "detail": "Sac",
-            "image": "", "text": f"e{n}"}
+def _order(n: int, product: str = "") -> dict:
+    return {"id": f"e{n}", "kind": "order", "title": f"Commande {n}",
+            "detail": product or f"Article {n}", "image": "", "text": f"e{n}"}
 
 
 def _poll(messages=(), events=()) -> dict:
@@ -94,30 +96,47 @@ def _run(polls: list[dict], entry: tuple[int, int] | None = None) -> dict:
     return json.loads(result.stdout)
 
 
+def _events(out: dict) -> list[str]:
+    return [b["title"] for b in out["shown"] if b["kind"] != "welcome"]
+
+
 @unittest.skipUnless(shutil.which("node"), "node absent")
 class SaleBubbleTests(SimpleTestCase):
-    def test_nothing_happens_only_one_welcome(self) -> None:
+    def test_nothing_happens_only_one_welcome_then_a_clear_screen(self) -> None:
         state = [_msg("product", "Disponible"), _msg("stock", "Plus que 2")]
         out = _run([_poll(state), _poll(state)])
         self.assertEqual([b["kind"] for b in out["shown"]], ["welcome"])
         self.assertEqual(out["left"], 0)
 
-    def test_one_every_four_to_six_seconds_three_at_most(self) -> None:
+    def test_short_bursts_then_at_least_ten_seconds_clear(self) -> None:
         out = _run([_poll(events=[_order(n) for n in range(5)])])
-        starts = [b["start"] for b in out["shown"]]
-        self.assertEqual(len(starts), 6)  # bienvenue + 5 commandes
-        for before, after in zip(starts, starts[1:]):
-            self.assertTrue(4000 <= after - before <= 6000, starts)
         self.assertEqual(out["most"], 3)
-        self.assertEqual(out["left"], 0)
+        self.assertGreaterEqual(len(out["bursts"]), 2)
+        for burst in out["bursts"]:
+            self.assertTrue(4500 <= burst["end"] - burst["start"] <= 6000, out["bursts"])
+        for before, after in zip(out["bursts"], out["bursts"][1:]):
+            self.assertGreaterEqual(after["start"] - before["end"], 10000)
+        first = [b["start"] for b in out["shown"][:3]]
+        self.assertTrue(all(800 <= y - x <= 1500 for x, y in zip(first, first[1:])), first)
 
-    def test_each_event_is_shown_once_and_changes_are_events(self) -> None:
-        first = _poll([_msg("product", "Disponible")], [_order(1)])
+    def test_an_event_comes_back_once_only(self) -> None:
+        out = _run([_poll(events=[_order(1)])])
+        self.assertEqual(_events(out), ["Commande 1", "Commande 1"])
+
+    def test_a_change_during_the_visit_is_an_event(self) -> None:
+        first = _poll([_msg("product", "Disponible")])
         second = _poll([_msg("product", "Disponible"), _msg("stock", "Plus que 2"),
-                        _msg("orders", "4 commandes")], [_order(1), _order(2)])
-        out = _run([first, second, second, second])
-        titles = [b["title"] for b in out["shown"] if b["kind"] != "welcome"]
-        self.assertEqual(sorted(titles), ["Commande 1", "Commande 2", "Plus que 2"])
+                        _msg("orders", "4 commandes")])
+        out = _run([first, second])
+        self.assertEqual(_events(out), ["Plus que 2", "Plus que 2"])
+
+    def test_orders_of_one_product_are_grouped(self) -> None:
+        out = _run([_poll(events=[_order(n, "Sac") for n in range(3)])])
+        self.assertEqual(_events(out), ["3 commandes", "3 commandes"])
+
+    def test_a_cancelled_order_does_not_come_back(self) -> None:
+        out = _run([_poll(events=[_order(1)]), _poll()], entry=(6000, 25000))
+        self.assertEqual(_events(out), ["Commande 1"])
 
     def test_nothing_appears_while_an_order_is_typed(self) -> None:
         out = _run([_poll(events=[_order(n) for n in range(4)])], entry=(1000, 60000))

@@ -1,21 +1,19 @@
-# Bulles de la page de vente (28/12)
+# Messages flottants de la page de vente (28/12)
 
 Demandes d'Alex, qui remplacent la pile animée du fil de vente (chantier B de SPEC_06).
-Première version (une bulle dans une ligne réservée) refusée : garder l'effet flottant
-façon live, amélioré.
+Refusés : une bulle dans une ligne réservée, puis des pastilles blanches à montée lente.
+Version retenue pour essai, inspirée du direct TikTok :
 
-- Bulles en bas à gauche (54 % de la largeur, 240 px au plus), montée lente en CSS, fondu
-  et léger flou en fin de course, 3 au plus, une toutes les 5 s au plus.
-- `pointer-events: none` sur tout le bloc ; toucher réel vérifié par
-  `scripts/captures_fil_vente.py` (hors pytest, il demande Chromium).
-- Masquées pendant la commande (`hf-order-entry`, émis par le tiroir) et dès qu'un champ
-  a le focus.
-- Vrais événements seulement : commandes non annulées des 10 dernières minutes (nom du
-  produit et ancienneté, identifiant haché, rien sur l'acheteuse), puis stock bas, prix
-  promo et nouvel article apparus pendant la visite. « Bienvenue » une fois par session et
-  par boutique, sans numéro (le numéro masqué est retiré).
-- Animations réduites : une seule bulle fixe.
-- « Ferme dans » reste collé en haut avec l'en-tête ; le stock des cartes reste tenu à
-  jour par `hf-live-pulse.js`.
-- Connu : les bulles passent par moments devant un nom ou un prix (effet demandé) ;
-  plusieurs commandes du même produit donnent des bulles identiques.
+- une petite ligne sans fond (éclair HayaFlash, texte foncé, halo blanc) ;
+- une nouvelle ligne surgit et pousse les autres (0,28 s), 3 au plus ;
+- salve de 5 s, puis au moins 10 s d'écran libre ; rien à signaler, rien ;
+- chaque événement revient une fois au plus, seulement s'il est toujours vrai ;
+- commandes d'un même article regroupées (« 4 commandes · Sac wax ») ;
+- `pointer-events: none`, masqué pendant la commande, sans mouvement si animations réduites ;
+- commandes des 10 dernières minutes (produit et ancienneté, identifiant haché, rien sur
+  l'acheteuse), stock bas, prix promo, nouvel article ; « Bienvenue » une fois, sans numéro ;
+- « Ferme dans » collé en haut ; stock des cartes tenu à jour par `hf-live-pulse.js`.
+
+Vérification dans un navigateur : `python scripts/captures_fil_vente.py` (Chromium requis).
+Connu : pendant les 5 s, un message peut passer devant un nom ou un prix ; non essayé sur un
+téléphone modeste réel.
