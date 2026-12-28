@@ -69,7 +69,7 @@ Boutique » (à développer). Chacune est un revendeur du grossiste (marge = pri
 commission), avec un plan Pro sans échéance attribué par l'admin, sans paiement. L'équipe confirme chaque commande
 sous 48 h (aucun développement ; la confirmation par le grossiste est une évolution possible). La marge est
 reversée chaque semaine sur un numéro Orange Money de HayaFlash convenu par écrit (aucun code). HayaFlash
-n'encaisse rien de la cliente. Affichage du numéro du grossiste : inchangé, décision en attente.
+n'encaisse rien de la cliente. Règle 9 décidée : aucun numéro de paiement montré aux clientes d'une boutique maison (branche `task/regle9-numero-maison`).
 Exploitation : `docs/RUNBOOK_BOUTIQUES_MAISON.md`.
 
 ## 4. Documents de référence

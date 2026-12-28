@@ -158,6 +158,6 @@ Tests qui lisent ces affichages : `analytics/tests_paiement_boutique.py`, `tests
 - Commandes des boutiques maison confirmées par l'équipe sous 48 h, sans développement.
 - Trois boutiques au total, une par rayon ; badge « Haya Boutique » (F-257).
 - Reversement sur un numéro Orange Money de HayaFlash convenu par écrit, sans code.
-- Numéro du grossiste affiché à la cliente : inchangé, décision en attente.
+- Règle 9 décidée : développée sur `task/regle9-numero-maison`, non fusionnée.
 - Le § 5 « Avant de recruter » est donc réglé sauf la relecture juridique. Procédure : `RUNBOOK_BOUTIQUES_MAISON.md`.
 - L'intégration a avancé à `0210023` (titres de vente) après la lecture ; rien de ce qui est audité n'a changé.
