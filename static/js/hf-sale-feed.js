@@ -1,11 +1,11 @@
 /* hf-sale-feed.js — messages flottants (/f/<slug>/ et /s/<slug>/ en vente).
  *
  * Interroge GET /f/<slug>/feed/ toutes les 20 s. Seuls de vrais evenements
- * s'affichent : commandes recentes, puis ce qui change pendant la visite (stock
- * bas, prix promo, nouvel article). Par salves : une ligne surgit et pousse les
- * autres (3 au plus), tout disparait au bout de 5 s, puis 10 s d'ecran libre.
- * Chaque evenement revient une fois au plus, s'il est toujours vrai. Masque
- * pendant la saisie d'une commande. Aucune donnee de la visiteuse.
+ * s'affichent. Par salves : trois messages surgissent coup sur coup, restent,
+ * montent ensemble et disparaissent, puis 7,5 s d'ecran libre. Les nouveautes
+ * (commandes, changements) passent d'abord, chacune revue une fois au plus ; la
+ * salve est completee par des faits en cours de la vente (disponible, promo,
+ * stock). Masque pendant la saisie d'une commande. Aucune donnee de la visiteuse.
  *
  * Script classique (non differe) : hfSaleFeed doit exister avant Alpine.
  */
@@ -14,10 +14,10 @@
 
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
-  var PUSH_MS = 1200;         // entre deux lignes d'une salve
-  var BURST_MS = 5000;        // duree d'une salve
-  var FADE_MS = 400;          // meme valeur dans le CSS
-  var QUIET_MS = 10000;       // ecran libre entre deux salves
+  var PUSH_MS = 600;          // entre deux lignes d'une salve
+  var BURST_MS = 5000;        // duree d'une salve, avant la sortie
+  var FADE_MS = 800;          // sortie vers le haut, meme valeur dans le CSS
+  var QUIET_MS = 7500;        // ecran libre entre deux salves
   var MAX_ITEMS = 3;
   var QUEUE_MAX = 6;
 
@@ -27,6 +27,7 @@
     var known = [];       // textes des messages du releve precedent
     var seen = {};        // commandes deja prises en compte
     var queue = [];       // evenements a montrer (neufs devant, retours derriere)
+    var cursor = 0;       // tour des faits qui completent une salve
     var quietUntil = 0;
     var bursting = false;
     var timers = [];      // minuteries de la salve en cours
@@ -41,7 +42,7 @@
 
     /* La ligne telle qu'elle est vraie MAINTENANT, ou null si elle ne l'est plus. */
     function line(entry) {
-      if (entry.kind === 'welcome') return { title: entry.title, detail: '' };
+      if (entry.kind === 'welcome') return { title: entry.title, detail: entry.detail };
       if (entry.kind === 'order') {
         var live = (data.events || []).filter(function (e) { return entry.ids.indexOf(e.id) !== -1; });
         if (!live.length) return null;
@@ -52,6 +53,23 @@
       }
       var current = data.messages.some(function (m) { return m.text === entry.text; });
       return current ? { title: entry.title, detail: entry.detail } : null;
+    }
+
+    /* Complete la salve avec des faits en cours, un article different de preference. */
+    function fill(batch) {
+      var facts = data.messages;
+      var hasOrder = batch.some(function (e) { return e.kind === 'order'; });
+      [true, false].forEach(function (distinct) {
+        for (var i = 0; i < facts.length && batch.length < MAX_ITEMS; i++) {
+          var m = facts[cursor % facts.length];
+          cursor += 1;
+          if (hasOrder && m.kind === 'orders') continue;
+          if (batch.some(function (e) {
+            return e.text === m.text || (distinct && e.detail === m.detail);
+          })) continue;
+          batch.push({ kind: m.kind, title: m.title, detail: m.detail, text: m.text, fact: true });
+        }
+      });
     }
 
     return {
@@ -204,12 +222,13 @@
           if (window.sessionStorage.getItem(key)) return null;
           window.sessionStorage.setItem(key, '1');
         } catch (_) { /* stockage indisponible : une fois par chargement */ }
-        return { kind: 'welcome', title: 'Bienvenue chez ' + data.shop_name, detail: '' };
+        return { kind: 'welcome', title: 'Bienvenue', detail: 'chez ' + data.shop_name };
       },
 
       next: function () {
         var self = this;
-        if (stopped || this.off || document.hidden || bursting || waitTimer || !queue.length) return;
+        if (stopped || this.off || document.hidden || bursting || waitTimer || !data) return;
+        if (!queue.length && !data.messages.length) return;
         var wait = quietUntil - Date.now();
         if (wait > 0) {
           waitTimer = setTimeout(function () { waitTimer = null; self.next(); }, wait);
@@ -225,6 +244,7 @@
           var entry = queue.shift();
           if (line(entry)) batch.push(entry);   // perime : abandonne
         }
+        fill(batch);
         if (!batch.length) return;
         bursting = true;
         this.push(batch[0]);
@@ -253,7 +273,7 @@
         quietUntil = Date.now() + QUIET_MS;
         // Un retour et un seul, apres les evenements jamais montres.
         batch.forEach(function (entry) {
-          if (entry.kind !== 'welcome' && !entry.shown) {
+          if (entry.kind !== 'welcome' && !entry.fact && !entry.shown) {
             entry.shown = true;
             queue.push(entry);
           }

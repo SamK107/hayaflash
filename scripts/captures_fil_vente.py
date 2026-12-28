@@ -119,6 +119,11 @@ STATE = """() => [...document.querySelectorAll('.hf-feed-msg')]
             blocks: !!(hit && hit.closest('.hf-feed'))}; })"""
 
 
+def overlapping(bubbles) -> bool:
+    ordered = sorted(bubbles, key=lambda b: b["top"])
+    return any(high["bottom"] > low["top"] + 1 for high, low in zip(ordered, ordered[1:]))
+
+
 class Run:
     def __init__(self):
         self.errors: list[str] = []
@@ -137,11 +142,12 @@ class Run:
         """Observe les bulles : au plus 3, sans chevauchement, jamais cliquables."""
         for _ in range(int(seconds * 4)):
             bubbles = page.evaluate(STATE)
+            if overlapping(bubbles):
+                page.wait_for_timeout(350)  # poussee en cours : seul le repos compte
+                bubbles = page.evaluate(STATE)
             self.most = max(self.most, len(bubbles))
             self.empty += not bubbles
-            ordered = sorted(bubbles, key=lambda b: b["top"])
-            for high, low in zip(ordered, ordered[1:]):
-                assert high["bottom"] <= low["top"] + 1, f"chevauchement {high} / {low}"
+            assert not overlapping(bubbles), f"chevauchement : {bubbles}"
             for bubble in bubbles:
                 assert not bubble["blocks"], f"la bulle capte le toucher : {bubble}"
                 assert bubble["width"] <= 310, f"trop large : {bubble}"
@@ -166,7 +172,7 @@ def scenario(run: Run, page, base, sale) -> None:
     run.watch(page, 18)
     order("Sandales en cuir", "+22370000199")
     run.watch(page, 22)
-    run.check(run.empty >= 80, f"ecran libre entre les salves ({run.empty / 4:.0f} s)")
+    run.check(run.empty >= 60, f"ecran libre entre les salves ({run.empty / 4:.0f} s)")
     order("Bracelet perles", "+22370000198")
 
     # Toucher reel sur « Commander » a l'endroit ou se trouve une bulle.
@@ -195,7 +201,7 @@ def scenario(run: Run, page, base, sale) -> None:
     run.check(True, "le toucher a traverse la bulle : le tiroir de commande est ouvert")
     page.wait_for_timeout(2500)
     run.check(not page.is_visible(".hf-feed"), "bulles masquees pendant la commande")
-    run.check(run.most <= 3, f"jamais plus de 3 bulles (vu : {run.most})")
+    run.check(run.most == 3, f"trois messages a la fois, jamais plus (vu : {run.most})")
     run.check(sum("Bienvenue" in t for t in run.texts) == 1, "bienvenue une seule fois")
     run.check(not any(re.search(r"\d{6,}|Cliente", t) for t in run.texts), "ni nom ni numero")
     print("  bulles vues : " + " | ".join(run.texts))

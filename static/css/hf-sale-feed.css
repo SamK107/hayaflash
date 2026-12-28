@@ -1,27 +1,31 @@
 /* Messages flottants (templates/analytics/partials/_sale_feed.html).
-   Feuille dediee, independante du build Tailwind fige. Sans fond : texte fonce cerne
+   Feuille dediee, independante du build Tailwind fige. Sans fond : gris-bleu cerne
    de blanc, lisible sur la page blanche, un bouton rouge ou une photo. Seuls
    transform et opacity bougent (fluide sur un petit telephone). */
 
-.hf-feed-spacer { height: calc(84px + env(safe-area-inset-bottom, 0px)); }
+.hf-feed-spacer { height: calc(200px + env(safe-area-inset-bottom, 0px)); }
 
 .hf-feed {
   position: fixed;
   left: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
   width: 84vw;
   max-width: 320px;
-  height: 80px;
+  height: 200px;
   /* Sous les tiroirs, la visionneuse et l'ecran de fin (z-index >= 9997). */
   z-index: 40;
   overflow: hidden;
   opacity: 1;
-  transition: opacity .4s ease;
 }
 /* Les messages ne captent jamais un toucher : les boutons dessous restent utilisables. */
 .hf-feed, .hf-feed * { pointer-events: none; }
 .hf-feed--off { visibility: hidden; }
-.hf-feed--leaving { opacity: 0; }
+/* Sortie : la salve monte d'un bloc et s'efface (.8s = FADE_MS). */
+.hf-feed--leaving {
+  opacity: 0;
+  transform: translate3d(0, -56px, 0);
+  transition: transform .8s ease-in, opacity .8s ease-in;
+}
 
 .hf-feed-slot {
   position: absolute;
@@ -31,36 +35,37 @@
   transition: transform .28s cubic-bezier(.2, .8, .3, 1);
 }
 /* Les plus anciennes palissent en montant. */
-.hf-feed-slot:nth-last-of-type(2) { opacity: .8; }
-.hf-feed-slot:nth-last-of-type(3) { opacity: .55; }
+.hf-feed-slot:nth-last-of-type(3) { opacity: .8; }
 
 .hf-feed-msg {
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 22px;
+  gap: 9px;
+  height: 36px;
   margin: 0;
-  color: #111827;
   white-space: nowrap;
   /* Halo epais : il efface juste ce qui passe derriere les lettres, sans pastille. */
   text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff, 0 0 6px #fff,
                0 0 9px #fff, 0 0 9px #fff, 0 0 12px #fff, 0 0 12px #fff;
-  animation: hf-pop .22s ease-out both;
+  animation: hf-pop .18s .12s cubic-bezier(.2, .9, .3, 1.25) both;  /* laisse monter la precedente */
 }
 @keyframes hf-pop {
   from { opacity: 0; transform: translateY(10px) scale(.92); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 .hf-feed-bolt { flex: none; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff); }
-.hf-feed-title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
-.hf-feed-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: #374151; }
-.hf-feed-msg--stock .hf-feed-title { color: #B91C1C; }
+.hf-feed-text { min-width: 0; display: block; line-height: 17px; }
+.hf-feed-title,
+.hf-feed-detail { display: block; overflow: hidden; text-overflow: ellipsis; }
+.hf-feed-title { font-size: 13px; font-weight: 600; color: #475569; }
+.hf-feed-detail { font-size: 13px; font-weight: 500; color: #64748B; }
 
 /* Animations reduites : les lignes apparaissent sans mouvement. */
-.hf-feed--reduced .hf-feed-slot, .hf-feed--reduced { transition: none; }
+.hf-feed--reduced .hf-feed-slot, .hf-feed--reduced { transition: none; transform: none; }
 .hf-feed--reduced .hf-feed-msg { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .hf-feed, .hf-feed-slot { transition: none; }
+  .hf-feed--leaving { transform: none; }
   .hf-feed-msg { animation: none; }
 }
 

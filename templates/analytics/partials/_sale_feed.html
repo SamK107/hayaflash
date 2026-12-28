@@ -13,11 +13,10 @@ Aucune donnee par visiteur dans ce HTML : compatible avec le cache public de la 
        :style="{ '--hf-feed-lift': lift + 'px' }">
     <template x-for="(m, i) in items" :key="m.key">
       {# La ligne garde sa place par le bas : une nouvelle pousse les precedentes. #}
-      <div class="hf-feed-slot" :style="{ transform: 'translateY(-' + ((items.length - 1 - i) * 24) + 'px)' }">
+      <div class="hf-feed-slot" :style="{ transform: 'translateY(-' + ((items.length - 1 - i) * 46) + 'px)' }">
         <p class="hf-feed-msg" :class="'hf-feed-msg--' + m.kind">
-          <img class="hf-feed-bolt" src="{% static 'img/brand/bolt.svg' %}" alt="" width="14" height="14">
-          <span class="hf-feed-title" x-text="m.title"></span>
-          <span class="hf-feed-detail" x-text="m.detail"></span>
+          <img class="hf-feed-bolt" src="{% static 'img/brand/bolt.svg' %}" alt="" width="24" height="24">
+          <span class="hf-feed-text"><span class="hf-feed-title" x-text="m.title"></span><span class="hf-feed-detail" x-text="m.detail"></span></span>
         </p>
       </div>
     </template>
