@@ -187,6 +187,7 @@ docker-compose up
 | `docs/AUDIT_PERFORMANCE_SEO.md` | Audit performance/SEO/CDN (13/09) + suivi des actions |
 | `docs/FRONTEND_VENDORING.md` | Comment reconstruire `static/vendor/tailwind/tailwind-hayaflash.css` après un changement de classes Tailwind dans les templates |
 | `docs/RUNBOOK_JOUR_J.md` | Déploiement VPS pas à pas (audit, secrets, staging, observabilité, sauvegardes, prod) |
+| `docs/RUNBOOK_BOUTIQUES_MAISON.md` | Boutiques maison : réglages, confirmation sous 48 h, rattrapage, reversement |
 | `docs/SAUVEGARDES.md` | Sauvegardes, restauration, copie vers le disque D: du PC |
 | `docs/RUNBOOK_TEST_PAIEMENT.md` | Test de paiement réel à 100 FCFA (tarif spécial) + changer un tarif officiel |
 | `docs/EXECUTION_V2.md` | Règles d'exécution et décisions retenues V2 (source de vérité) |
