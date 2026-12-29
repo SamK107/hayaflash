@@ -1,7 +1,7 @@
 # Boutiques maison : réglages et exploitation quotidienne
 
-28/12/2026. Trois boutiques maison, une par rayon : nom « Haya Sélection [Rayon] », badge « Haya Boutique »
-(le badge reste à développer, F-257). Gestes écrits d'après la lecture du code, **pas encore rejoués** :
+28/12/2026, complété le 29/12. Trois boutiques maison, une par rayon : nom « Haya Sélection [Rayon] », étiquette
+« Livré par un partenaire » (branche `task/badge-haya-boutique`, non fusionnée). Gestes écrits d'après la lecture du code, **pas encore rejoués** :
 les vérifier sur staging avec une commande d'essai avant la première vraie vente.
 
 ## 1. Avant la première commande (une fois par boutique)
@@ -17,6 +17,10 @@ les vérifier sur staging avec une commande d'essai avant la première vraie ven
 3. Chaque grossiste invite le numéro de la boutique ; l'équipe accepte depuis la boutique.
 4. Laisser `CLIENT_CONFIRMATION_AUTO_CANCEL` coupé : activé, il annule aussi une commande déjà confirmée par
    l'équipe si la cliente ne confirme pas à temps.
+
+5. Renseigner `HAYAFLASH_TEAM_WHATSAPP` dans le `.env` du serveur (chiffres avec l'indicatif), puis recréer le
+   conteneur `web`. C'est un numéro **HayaFlash** : ni celui d'un grossiste, ni un numéro personnel. Vide, la page
+   de vente et la confirmation n'affichent pas « Un problème ? Écris-nous sur WhatsApp. ».
 
 ## 2. Confirmer les commandes (moins de 48 h)
 
@@ -68,7 +72,30 @@ Money, puis accepter ou contester. **Sans réponse, le versement est accepté d'
 
 Au-delà de 10 000 FCFA dus pour une boutique, ses nouveaux imports et allocations sont bloqués (pas ses ventes).
 
-## 5. Évolution possible (non décidée)
+## 5. Livraison
+
+La cliente lit « Vendu par HayaFlash, livré par notre partenaire. ». À convenir par écrit avec chaque grossiste,
+avant sa première livraison :
+
+- le livreur se présente **« pour HayaFlash »** ;
+- aucune carte, aucun prospectus, aucun emballage publicitaire du grossiste dans le colis ;
+- il ne propose pas à la cliente de commander chez lui en direct.
+
+## 6. Plaintes et livraisons non conformes
+
+**Chaque** plainte (WhatsApp, appel, livreur) et chaque livraison non conforme est notée le jour même, avec la
+commande **et** le grossiste, dans le tableau de suivi de l'équipe (hors du dépôt : il contient des données de
+clientes).
+
+| Date | Boutique | N° de commande | Grossiste | Motif | Suite donnée | Close le |
+|---|---|---|---|---|---|---|
+| | | | | non conforme / abîmé / non livré / retard / comportement du livreur / autre | | |
+
+Le grossiste d'une commande se lit dans l'admin « Suivis de vente » (à partir du numéro de commande). Relire le
+tableau chaque semaine avec les relevés, pour voir quel grossiste revient souvent. L'indice de fiabilité du
+pilotage ne remplace pas ce tableau : rien ne garantit qu'il compte les plaintes.
+
+## 7. Évolution possible (non décidée)
 
 Confirmation de la commande par le grossiste, pour les seules boutiques maison. Elle demande du code et une
 révision de SPEC_03, qui interdit aujourd'hui à Distrib d'écrire dans les commandes.
