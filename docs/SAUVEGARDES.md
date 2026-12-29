@@ -34,6 +34,11 @@ la configuration Nginx / HestiaCP.
 Une sauvegarde est aussi prise **avant chaque déploiement** (`deploy_vps.sh`) et avant chaque
 restauration (`restore.sh`).
 
+Celles d'**avant déploiement** (ligne `avant_deploiement=1` dans `backup.info`) sont **toutes**
+conservées pendant 14 jours sur le VPS (`BACKUP_KEEP_PREDEPLOY_DAYS`), même après un second
+déploiement le même jour. La règle ne vaut pas pour la copie du PC, ni pour le premier
+déploiement qui l'installe (il s'exécute avec l'ancien script).
+
 ## 3. Lancer, planifier
 
 ```bash

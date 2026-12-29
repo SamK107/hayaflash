@@ -77,7 +77,7 @@ main() {
     if [ "$DRY_RUN" -eq 1 ]; then
       bash "$SCRIPTS_DIR/backup.sh" "$STACK_DIR" --dry-run
     else
-      bash "$SCRIPTS_DIR/backup.sh" "$STACK_DIR" || hf_die "sauvegarde echouee : deploiement annule (rien n'a ete modifie)"
+      bash "$SCRIPTS_DIR/backup.sh" "$STACK_DIR" --avant-deploiement || hf_die "sauvegarde echouee : deploiement annule (rien n'a ete modifie)"
     fi
   else
     echo "  Aucune base en service dans $PROJECT (premier deploiement ?) : sauvegarde sautee."
