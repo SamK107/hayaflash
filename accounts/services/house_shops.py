@@ -19,6 +19,11 @@ import re
 
 logger = logging.getLogger(__name__)
 
+# Regle 9 (28/12/2026) : affiche aux clientes a la place de tout numero de paiement.
+HOUSE_PAYMENT_TEXT = (
+    "Paiement à la livraison : espèces ou mobile money, après avoir vu l'article."
+)
+
 HOUSE_PHONE_PREFIX = "+2230100"
 HOUSE_PHONE_LENGTH = len(HOUSE_PHONE_PREFIX) + 4
 

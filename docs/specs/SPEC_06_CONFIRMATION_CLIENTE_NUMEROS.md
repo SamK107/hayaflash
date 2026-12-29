@@ -129,6 +129,10 @@ Dissocier le **numéro de connexion** (identité du compte) du **numéro qui re�
   3. sinon le numéro de connexion de la vendeuse.
 - Le numéro affiché est figé sur la commande au moment de la création (`Order.payment_phone_snapshot`), pour qu'un changement ultérieur ne modifie pas les commandes en cours. (À valider : D3.)
 
+**Exception « boutique maison » (règle 9, 28/12/2026).** Aucun numéro n'est montré à la cliente (page de vente,
+page de confirmation, message WhatsApp) ; le texte « Paiement à la livraison : espèces ou mobile money, après
+avoir vu l'article. » le remplace. Aucune donnée supprimée : le numéro reste figé sur la commande.
+
 ### F3.3 Interface vendeuse
 - À l'inscription : case facultative « Mes clientes paient sur un autre numéro Orange Money ».
 - Dans la boutique : bouton **« Numéro qui reçoit les paiements de mes clientes »**.
