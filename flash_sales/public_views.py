@@ -30,7 +30,7 @@ def _calendar_groups(now):
     """
     base = FlashSale.objects.select_related("owner").only(
         "title", "public_slug", "start_time", "end_time", "category", "status",
-        "owner__business_name", "owner__category", "owner__avatar",
+        "owner__business_name", "owner__category", "owner__avatar", "owner__is_house_shop",
     )
     live = list(base.filter(live_now_q(now), marche_shop_q(), listable_sales_q()).order_by("end_time"))
     upcoming = list(base.filter(upcoming_q(now), marche_shop_q(), listable_sales_q()).order_by("start_time")[:UPCOMING_LIMIT])

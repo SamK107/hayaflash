@@ -58,7 +58,7 @@ def compute_market_snapshot(now=None) -> dict[str, Any]:
         .select_related("owner")
         .only(
             "title", "public_slug", "end_time", "category",
-            "owner__business_name", "owner__category",
+            "owner__business_name", "owner__category", "owner__is_house_shop",
         )
         .order_by("end_time")
     )
@@ -69,6 +69,7 @@ def compute_market_snapshot(now=None) -> dict[str, Any]:
         .only(
             "title", "public_slug", "end_time", "category",
             "owner__business_name", "owner__public_slug", "owner__category", "owner__avatar",
+            "owner__is_house_shop",
         )
         .order_by("-end_time")[:ENDED_LIMIT]
     )
@@ -122,6 +123,7 @@ def compute_market_snapshot(now=None) -> dict[str, Any]:
                 "category": s.effective_category,
                 "category_label": s.effective_category_label,
                 "shop_name": owner.business_name,
+                "house_shop": owner.is_house_shop,
                 "shop_slug": owner.public_slug,
                 "shop_avatar_url": owner.avatar.url if owner.avatar else "",
                 # Pas de compteur de commandes sur une vente terminee.

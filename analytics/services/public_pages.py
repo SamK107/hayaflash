@@ -194,6 +194,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
             + ",".join(f"{s.pk}@{s.start_time:%Y%m%d%H%M}" for s in upcoming_sales)
             + lines_tag
             + thumbs_tag
+            + (":maison" if seller.is_house_shop else "")
         ),
     )
 
@@ -202,6 +203,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "seller_name": _seller_display_name(seller),
         "seller_slug": seller.public_slug,
         "seller_id": seller.pk,
+        "house_shop": seller.is_house_shop,
         "shop_avatar_url": seller.avatar.url if seller.avatar else "",
         "shop_initials": _initials(_seller_display_name(seller)),
         "headlines_css": headlines_enabled(),

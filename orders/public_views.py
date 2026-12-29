@@ -94,6 +94,7 @@ def _page(request, order: Order, *, error: str = "", status: int = 200) -> HttpR
             "order": order,
             "items": items,
             "shop_name": seller.business_name or seller.user.display_name,
+            "house_shop": seller.is_house_shop,
             "delivery_zones": seller.delivery_zones,
             "payment_phone": display_phone(number) if number else "",
             "house_payment_text": HOUSE_PAYMENT_TEXT if seller.is_house_shop else "",

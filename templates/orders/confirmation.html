@@ -18,7 +18,7 @@
   <div class="max-w-lg mx-auto px-4 py-5 space-y-4">
     <div>
       <h1 class="text-xl font-bold text-gray-900">Ta commande n° {{ order.pk }}</h1>
-      <p class="text-sm text-gray-500">Boutique : {{ shop_name }}</p>
+      <p class="text-sm text-gray-500">Boutique : {{ shop_name }}{% if house_shop %} {% include "partials/_house_badge.html" %}{% endif %}</p>
     </div>
 
     {% if progress %}

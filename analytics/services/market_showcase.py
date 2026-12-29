@@ -146,6 +146,7 @@ def build_showcase(live_sales, other_ids, now=None) -> tuple[dict[int, dict], li
         item.update(
             sale_id=sale.pk, slug=sale.public_slug, end_time=sale.end_time,
             shop_name=sale.owner.business_name, category=sale.effective_category,
+            house_shop=sale.owner.is_house_shop,
         )
         moment.append(item)
         seen_products.add(link.product_id)
