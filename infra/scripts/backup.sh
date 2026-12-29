@@ -2,7 +2,7 @@
 # infra/scripts/backup.sh — sauvegarde d'UNE pile HayaFlash (base + medias).
 #
 # Usage :
-#   bash infra/scripts/backup.sh <dossier_pile> [--dry-run]
+#   bash infra/scripts/backup.sh <dossier_pile> [--dry-run] [--avant-deploiement]
 #   ex. : bash infra/scripts/backup.sh /srv/hayaflash-prod
 #
 # Produit /srv/backups/<projet>/AAAA-MM-JJ_HHMM/ (heure UTC) contenant :
@@ -21,6 +21,9 @@
 # Retention (par defaut, configurable) :
 #   BACKUP_KEEP_DAILY=14   la derniere sauvegarde de chacun des 14 derniers jours
 #   BACKUP_KEEP_WEEKLY=8   la derniere sauvegarde de chacun des 8 derniers dimanches
+#   BACKUP_KEEP_PREDEPLOY_DAYS=14  TOUTE sauvegarde --avant-deploiement (pose par
+#                            deploy_vps.sh) pendant 14 jours : la retention par jour
+#                            supprimait celle du premier deploiement (incident du 28/12).
 # Seuls les dossiers au nom AAAA-MM-JJ_HHMM contenant SHA256SUMS sont candidats a
 # la suppression, et jamais la sauvegarde la plus recente. Echec de la sauvegarde
 # => aucune purge.
@@ -32,7 +35,7 @@
 #
 # Variables optionnelles (environnement ou .env de la pile) :
 #   BACKUP_ROOT (defaut /srv/backups/<projet>), BACKUP_KEEP_DAILY, BACKUP_KEEP_WEEKLY,
-#   BACKUP_REMOTE.
+#   BACKUP_KEEP_PREDEPLOY_DAYS, BACKUP_REMOTE.
 #
 # Prerequis : le dossier parent doit exister et appartenir a l'utilisateur qui
 # lance le script (une fois : sudo install -d -o sam -m 700 /srv/backups).
@@ -46,11 +49,13 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPTS_DIR/lib_stack.sh"
 
 DRY_RUN=0
+PREDEPLOY=0
 STACK_ARG=""
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
-    -h|--help) sed -n '2,38p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    --avant-deploiement) PREDEPLOY=1 ;;
+    -h|--help) sed -n '2,41p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) [ -z "$STACK_ARG" ] && STACK_ARG="$arg" || hf_die "argument inattendu : $arg" ;;
   esac
 done
@@ -63,8 +68,9 @@ PROJECT="$(hf_project_name)"
 BACKUP_ROOT="$(hf_cfg BACKUP_ROOT "/srv/backups/$PROJECT")"
 KEEP_DAILY="$(hf_cfg BACKUP_KEEP_DAILY 14)"
 KEEP_WEEKLY="$(hf_cfg BACKUP_KEEP_WEEKLY 8)"
+KEEP_PREDEPLOY_DAYS="$(hf_cfg BACKUP_KEEP_PREDEPLOY_DAYS 14)"
 REMOTE="$(hf_cfg BACKUP_REMOTE "")"
-case "$KEEP_DAILY$KEEP_WEEKLY" in *[!0-9]*|"") hf_die "BACKUP_KEEP_DAILY / BACKUP_KEEP_WEEKLY doivent etre des entiers" ;; esac
+case "$KEEP_DAILY$KEEP_WEEKLY$KEEP_PREDEPLOY_DAYS" in *[!0-9]*|"") hf_die "BACKUP_KEEP_DAILY / BACKUP_KEEP_WEEKLY / BACKUP_KEEP_PREDEPLOY_DAYS doivent etre des entiers" ;; esac
 
 STAMP="$(date -u +%Y-%m-%d_%H%M)"
 FINAL_DIR="$BACKUP_ROOT/$STAMP"
@@ -118,6 +124,7 @@ if [ "$DRY_RUN" -eq 0 ]; then
     echo "git_commit=$(git -C "$STACK_DIR" rev-parse --short HEAD 2>/dev/null || echo inconnu)"
     echo "db_dump_bytes=$(stat -c %s "$TMP_DIR/db.dump")"
     echo "media_bytes=$(stat -c %s "$TMP_DIR/media.tar.gz")"
+    if [ "$PREDEPLOY" -eq 1 ]; then echo "avant_deploiement=1"; fi
   } > "$TMP_DIR/backup.info"
 
   (cd "$TMP_DIR" && sha256sum db.dump media.tar.gz backup.info > SHA256SUMS && sha256sum -c --quiet SHA256SUMS)
@@ -157,6 +164,13 @@ purge_old() {
         seen_sundays="$seen_sundays $day"; n_weekly=$((n_weekly + 1)) ;;
       esac
     fi
+  done
+  # Sauvegardes prises avant un deploiement : toutes conservees pendant le delai.
+  local limit
+  limit="$(date -u -d "$KEEP_PREDEPLOY_DAYS days ago" +%F)"
+  for name in "${all[@]}"; do
+    [[ "${name%%_*}" < "$limit" ]] && continue
+    if grep -qx 'avant_deploiement=1' "$BACKUP_ROOT/$name/backup.info" 2>/dev/null; then kept["$name"]=1; fi
   done
   local removed=0
   for name in "${all[@]}"; do
