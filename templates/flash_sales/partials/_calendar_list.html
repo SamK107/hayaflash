@@ -40,7 +40,7 @@
           </span>
           <span class="hfc-mi-name">{{ m.name }}</span>
           <span class="hfc-mi-price">{{ m.price|thousands }} FCFA{% if m.old_price %} <s>{{ m.old_price|thousands }}</s>{% endif %}</span>
-          <span class="hfc-mi-shop">{{ m.shop_name|default:"Boutique" }}</span>{% if m.house_shop %}{% include "partials/_house_badge.html" %}{% endif %}
+          <span class="hfc-mi-shop">{{ m.shop_name|default:"Boutique" }}</span>{% if m.house_shop %}{% include "partials/_partner_label.html" %}{% endif %}
           <span class="hfc-mi-timer">Finit dans <span data-tk-end="{{ m.end_time.isoformat }}">{{ m.end_time|time:"H:i" }}</span></span>
         </a>
       </li>
@@ -71,7 +71,7 @@
     <span class="hfc-av" aria-hidden="true">{{ hero.owner.business_name|default:"?"|slice:":1"|upper }}</span>
     {% endif %}
     <span class="hfc-main">
-      <span class="hfc-shop">{{ hero.owner.business_name|default:"Boutique" }}</span>{% if hero.owner.is_house_shop %}{% include "partials/_house_badge.html" %}{% endif %}
+      <span class="hfc-shop">{{ hero.owner.business_name|default:"Boutique" }}</span>{% if hero.owner.is_house_shop %}{% include "partials/_partner_label.html" %}{% endif %}
       <span class="hfc-meta{% if headlines %} hf-wrap{% endif %}"><b>{{ hero.effective_category_label }}</b> · {{ hero.title }}</span>{% if hero.product_line %}<span class="hf-products">{{ hero.product_line }}</span>{% endif %}
     </span>
   </div>
@@ -115,7 +115,7 @@
             <span class="hfc-av" aria-hidden="true">{{ sale.owner.business_name|default:"?"|slice:":1"|upper }}</span>
             {% endif %}
             <span class="hfc-main">
-              <span class="hfc-shop">{{ sale.owner.business_name|default:"Boutique" }}</span>{% if sale.owner.is_house_shop %}{% include "partials/_house_badge.html" %}{% endif %}
+              <span class="hfc-shop">{{ sale.owner.business_name|default:"Boutique" }}</span>{% if sale.owner.is_house_shop %}{% include "partials/_partner_label.html" %}{% endif %}
               <span class="hfc-meta"><b>{{ sale.effective_category_label }}</b></span>
             </span>
           </span>
@@ -142,7 +142,7 @@
           <span class="hfc-av" aria-hidden="true">{{ sale.owner.business_name|default:"?"|slice:":1"|upper }}</span>
           {% endif %}
           <span class="hfc-main">
-            <span class="hfc-shop">{{ sale.owner.business_name|default:"Boutique" }}</span>{% if sale.owner.is_house_shop %}{% include "partials/_house_badge.html" %}{% endif %}
+            <span class="hfc-shop">{{ sale.owner.business_name|default:"Boutique" }}</span>{% if sale.owner.is_house_shop %}{% include "partials/_partner_label.html" %}{% endif %}
             <span class="hfc-meta{% if headlines %} hf-wrap{% endif %}"><b>{{ sale.effective_category_label }}</b> · {{ sale.title }}</span>{% if sale.product_line %}<span class="hf-products">{{ sale.product_line }}</span>{% endif %}
             <span class="hfc-time">
               {{ sale.start_time|time:"H:i" }} – {{ sale.end_time|time:"H:i" }}{% if group.key == 'soon' %} · <span data-until-min></span>{% endif %}
@@ -178,7 +178,7 @@
           <span class="hfc-av" aria-hidden="true">{{ item.shop_name|default:"?"|slice:":1"|upper }}</span>
           {% endif %}
           <span class="hfc-main">
-            <span class="hfc-shop">{{ item.shop_name|default:"Boutique" }}</span>{% if item.house_shop %}{% include "partials/_house_badge.html" %}{% endif %}
+            <span class="hfc-shop">{{ item.shop_name|default:"Boutique" }}</span>{% if item.house_shop %}{% include "partials/_partner_label.html" %}{% endif %}
             <span class="hfc-meta{% if headlines %} hf-wrap{% endif %}"><b>{{ item.category_label }}</b> · {{ item.title }}</span>{% if item.product_line %}<span class="hf-products">{{ item.product_line }}</span>{% endif %}
           </span>
         </span>

@@ -14,7 +14,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
-from accounts.services.house_shops import HOUSE_PAYMENT_TEXT
+from accounts.services.house_shops import HOUSE_PAYMENT_TEXT, HOUSE_SELLER_TEXT, team_whatsapp_url
 from core.services import rate_limit
 from distrib.services.phones import display_phone
 from flash_sales.services.ordering import is_orderable_now
@@ -95,6 +95,8 @@ def _page(request, order: Order, *, error: str = "", status: int = 200) -> HttpR
             "items": items,
             "shop_name": seller.business_name or seller.user.display_name,
             "house_shop": seller.is_house_shop,
+            "house_seller_text": HOUSE_SELLER_TEXT if seller.is_house_shop else "",
+            "team_whatsapp_url": team_whatsapp_url() if seller.is_house_shop else "",
             "delivery_zones": seller.delivery_zones,
             "payment_phone": display_phone(number) if number else "",
             "house_payment_text": HOUSE_PAYMENT_TEXT if seller.is_house_shop else "",
