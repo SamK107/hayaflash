@@ -507,6 +507,10 @@ PARTNER_REGISTRATIONS_OPEN = _env_bool("PARTNER_REGISTRATIONS_OPEN", default="fa
 # ── Identite de l'editeur (documents du programme partenaires) ───────────────
 # Jamais de valeur inventee : tout est lu dans l'environnement. Un document dont une
 # valeur utilisee est vide est « incomplet » : acceptation refusee hors dev.
+# Boutiques maison : numero WhatsApp HayaFlash (chiffres avec indicatif) pour les clientes.
+# Vide = la phrase de contact n'est pas affichee. Jamais de numero ecrit dans le code.
+HAYAFLASH_TEAM_WHATSAPP = os.environ.get("HAYAFLASH_TEAM_WHATSAPP", "").strip()
+
 LEGAL_ENTITY_NAME = (os.environ.get("LEGAL_ENTITY_NAME") or "ABEXPERTISES").strip()
 LEGAL_ENTITY_FORM = os.environ.get("LEGAL_ENTITY_FORM", "").strip()
 LEGAL_ENTITY_CAPITAL = os.environ.get("LEGAL_ENTITY_CAPITAL", "").strip()

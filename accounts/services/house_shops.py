@@ -17,12 +17,27 @@ from __future__ import annotations
 import logging
 import re
 
+from django.conf import settings
+
 logger = logging.getLogger(__name__)
 
 # Regle 9 (28/12/2026) : affiche aux clientes a la place de tout numero de paiement.
 HOUSE_PAYMENT_TEXT = (
     "Paiement à la livraison : espèces ou mobile money, après avoir vu l'article."
 )
+
+# 29/12/2026 : qui vend, qui livre (page de vente et confirmation).
+HOUSE_SELLER_TEXT = "Vendu par HayaFlash, livré par notre partenaire."
+
+
+def team_whatsapp_url() -> str:
+    """Lien WhatsApp de l'equipe (HAYAFLASH_TEAM_WHATSAPP) ; "" si non renseigne.
+
+    8 chiffres sans indicatif = numero malien (``canonical_phone``).
+    """
+    digits = canonical_phone(getattr(settings, "HAYAFLASH_TEAM_WHATSAPP", "")).lstrip("+")
+    return f"https://wa.me/{digits}" if len(digits) >= 8 else ""
+
 
 HOUSE_PHONE_PREFIX = "+2230100"
 HOUSE_PHONE_LENGTH = len(HOUSE_PHONE_PREFIX) + 4

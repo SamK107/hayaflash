@@ -240,6 +240,7 @@ CLIENT_CONFIRMATION_AUTO_CANCEL = False
 
 # HayaFlash
 HAYAFLASH_PUBLIC_BASE_URL = "http://testserver"
+HAYAFLASH_TEAM_WHATSAPP = ""  # les tests du contact le reglent
 TEAM_ALERT_EMAILS: list[str] = []  # les tests d'alerte l'activent (override_settings)
 VIRAL_STATS_CACHE_SECONDS = 0
 VIRAL_PAGE_VERSION_TTL_SECONDS = 0

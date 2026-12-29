@@ -28,6 +28,7 @@
       </div>
       {% endif %}
       <h1 class="text-xl font-bold text-gray-900">{{ seller_name }}</h1>
+      {% if house_shop %}<p class="mt-1">{% include "partials/_partner_label.html" %}</p>{% endif %}
       <p class="text-gray-500 text-sm mt-1">Boutique officielle sur HayaFlash</p>
 
       {% if show_counts %}

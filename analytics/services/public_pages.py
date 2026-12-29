@@ -7,7 +7,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from accounts.models import SellerProfile
-from accounts.services.house_shops import HOUSE_PAYMENT_TEXT
+from accounts.services.house_shops import HOUSE_PAYMENT_TEXT, HOUSE_SELLER_TEXT, team_whatsapp_url
 from analytics.aggregators.seller_stats import (
     PUBLIC_COUNT_MIN_ORDERS,
     get_seller_public_stats,
@@ -194,6 +194,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
             + ",".join(f"{s.pk}@{s.start_time:%Y%m%d%H%M}" for s in upcoming_sales)
             + lines_tag
             + thumbs_tag
+            + (":maison" if seller.is_house_shop else "")
         ),
     )
 
@@ -202,6 +203,7 @@ def resolve_seller_public_page(request: HttpRequest, slug: str) -> dict[str, Any
         "seller_name": _seller_display_name(seller),
         "seller_slug": seller.public_slug,
         "seller_id": seller.pk,
+        "house_shop": seller.is_house_shop,
         "shop_avatar_url": seller.avatar.url if seller.avatar else "",
         "shop_initials": _initials(_seller_display_name(seller)),
         "headlines_css": headlines_enabled(),
@@ -271,6 +273,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
 
     # Regle 9 : une boutique maison n'affiche aucun numero, mais un texte (donnees inchangees).
     house_shop = flash_sale.owner.is_house_shop
+    contact_url = team_whatsapp_url() if house_shop else ""
 
     product_links: list[dict[str, Any]] = []
     for product in products:
@@ -326,7 +329,7 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         + (f":{ended['ended_stats']['items_sold']}" if ended else "")
         # F-237 : un numero de paiement change doit toujours changer l'ETag.
         + ":" + "|".join(r["orange_money_number"] or r["payment_phone"] for r in product_links)
-        + (":maison" if house_shop else "")
+        + (f":maison:{contact_url}" if house_shop else "")
         + (f":{flash_sale.title}/{line}" if headlines_enabled() else ""),
     )
 
@@ -341,6 +344,8 @@ def resolve_flash_sale_public_page(request: HttpRequest, slug: str) -> dict[str,
         "is_live": is_live,
         "client_confirmation_enabled": confirmation_enabled(),
         "house_payment_text": HOUSE_PAYMENT_TEXT if house_shop else "",
+        "house_seller_text": HOUSE_SELLER_TEXT if house_shop else "",
+        "team_whatsapp_url": contact_url,
         "page_state": page_state,
         "social_proof": social_proof,
         "open_ts_ms": open_ts_ms,
