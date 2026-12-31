@@ -129,3 +129,9 @@ class DoubleCommandeTests(LiveFlashSaleProductFixture):
         client.post("/api/v1/orders/", body, format="json")
         replay = client.post("/api/v1/orders/", body, format="json").json()
         self.assertEqual((replay["already_exists"], replay["quantity"]), (True, 2))
+
+    def test_succes_illisible_garde_l_identifiant(self):
+        for form in FORMS:
+            with self.subTest(form=form):
+                first, second = self._envois(form, [{"tap": "truncated"}, {"tap": "ok"}])
+                self.assertEqual(first["client_request_id"], second["client_request_id"])

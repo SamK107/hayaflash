@@ -4,6 +4,7 @@
 //   { tap: 'lost' }       requete partie, reponse jamais recue
 //   { tap: 'unreadable' } reponse illisible (page d'erreur HTML)
 //   { tap: 'ok', data }   reponse 201 (data : corps renvoye par le serveur)
+//   { tap: 'truncated' }  201 recu mais corps illisible
 //   { newTab: true }      meme telephone, nouvel onglet (sessionStorage vide)
 //   { set: {qty: 2} }     modifie le formulaire
 //   { reload: true }      recharge la page (memes donnees de session)
@@ -48,6 +49,9 @@ function load() {
       if (current === 'lost') throw new TypeError('network');
       if (current === 'unreadable') {
         return { ok: false, json: async () => { throw new SyntaxError('html'); } };
+      }
+      if (current === 'truncated') {
+        return { ok: true, status: 201, json: async () => { throw new SyntaxError('cut'); } };
       }
       return { ok: true, json: async () => data };
     },

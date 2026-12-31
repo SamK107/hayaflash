@@ -198,7 +198,8 @@ async function hfPostOrder(key, url, headers, payload) {
     hfOrderDone(key);
     answer = await send();
   }
-  if (answer.res.ok) hfOrderDone(key);
+  // Succes illisible : l'identifiant est garde, le reappui ne doublera pas la commande.
+  if (answer.res.ok && answer.data) hfOrderDone(key);
   return answer;
 }
 
