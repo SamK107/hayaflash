@@ -198,8 +198,34 @@ async function hfPostOrder(key, url, headers, payload) {
     hfOrderDone(key);
     answer = await send();
   }
-  if (answer.res.ok) hfOrderDone(key);
+  // Succes illisible : l'identifiant est garde, le reappui ne doublera pas la commande.
+  if (answer.res.ok && answer.data) hfOrderDone(key);
   return answer;
+}
+
+// Meme plafond que le serveur (MAX_AUDIO_BASE64_LENGTH).
+const HF_AUDIO_MAX_BASE64 = 2000000;
+const HF_VOICE_TOO_LONG = 'Votre message vocal est trop long. Enregistrez-en un plus court ou écrivez votre adresse.';
+
+// Message d'erreur d'une commande. `res` absent : aucune reponse recue. `data` null :
+// reponse illisible. Le reseau n'est mis en cause que sans reponse du serveur.
+function hfOrderErrorMessage(res, data) {
+  if (!res) {
+    return "Votre commande n'est pas confirmée. Vérifiez votre connexion, puis appuyez de nouveau sur Commander.";
+  }
+  if (res.status === 413) return HF_VOICE_TOO_LONG;
+  if (res.status >= 500) {
+    return 'Un problème est survenu de notre côté. Votre commande est peut-être déjà enregistrée. '
+      + 'Réessayez dans un instant. (erreur ' + res.status + ')';
+  }
+  if (res.ok) {
+    return 'Votre commande est peut-être déjà enregistrée. Appuyez de nouveau sur Commander : '
+      + 'elle ne sera pas comptée deux fois. (erreur ' + res.status + ')';
+  }
+  const first = data ? Object.values(data).flat()[0] : '';
+  if (first) return String(first);
+  if (res.status === 429) return 'Trop de tentatives. Patientez une minute, puis réessayez.';
+  return "Votre commande n'a pas pu être envoyée. Rechargez la page, puis réessayez. (erreur " + res.status + ')';
 }
 
 // Message quand la commande deja recue ne correspond pas a ce qui est affiche.
@@ -275,12 +301,9 @@ function clientOrderForm(config) {
           orderKey, cfg.apiUrl, { 'Content-Type': 'application/json' }, payload,
         );
         const res = answer.res;
-        const data = answer.data || {};
-        if (!res.ok) {
-          const firstVal = Object.values(data)[0];
-          this.submitError = Array.isArray(firstVal)
-            ? String(firstVal[0])
-            : String(firstVal || 'Une erreur est survenue, veuillez réessayer.');
+        const data = answer.data;
+        if (!res.ok || !data) {
+          this.submitError = hfOrderErrorMessage(res, data);
           window.dispatchEvent(new CustomEvent('hf-toast', {
             detail: { msg: this.submitError, type: 'error' },
           }));
@@ -295,7 +318,7 @@ function clientOrderForm(config) {
           detail: { msg: 'Commande envoyée !', type: 'success' },
         }));
       } catch (e) {
-        this.submitError = 'Connexion impossible. Vérifiez votre réseau et réessayez.';
+        this.submitError = hfOrderErrorMessage(null, null);
       } finally {
         this.submitting = false;
       }

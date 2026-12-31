@@ -44,8 +44,9 @@ class CleanAudioTests(DeliveryTestFixture):
         for bad in (None, 12, "", "   ", "data:audio/webm;base64,"):
             self.assertIsNone(_clean_audio_base64(bad), bad)
 
-    def test_ignore_une_note_trop_volumineuse(self):
-        self.assertIsNone(_clean_audio_base64("A" * (MAX_AUDIO_BASE64_LENGTH + 1)))
+    def test_refuse_une_note_trop_volumineuse(self):
+        with self.assertRaises(ValidationError):
+            _clean_audio_base64("A" * (MAX_AUDIO_BASE64_LENGTH + 1))
 
 
 class BuildPayloadTests(DeliveryTestFixture):

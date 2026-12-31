@@ -7,6 +7,9 @@
 //   { newTab: true }      meme telephone, nouvel onglet (sessionStorage vide)
 //   { set: {qty: 2} }     modifie le formulaire
 //   { reload: true }      recharge la page (memes donnees de session)
+//   { tap: 'status', status, data }  reponse HTTP (sans data : page d'erreur HTML)
+//   { voice: n }          enregistre un vocal de n caracteres base64 (tiroir)
+// Sortie : { sent, notice, error, audio } (audio : longueur du vocal retenu).
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -26,6 +29,8 @@ const localStorage = storage();
 let sessionStorage = storage();
 let outcome = 'ok';
 let reply = null;
+let status = null;
+let voiceLength = 0;
 let form = null;
 
 function load() {
@@ -38,7 +43,22 @@ function load() {
   const window = { addEventListener: noop, dispatchEvent: noop, location: { search: '' } };
   const context = {
     window, document, sessionStorage, localStorage, console, URLSearchParams, setTimeout, clearTimeout,
-    setInterval: noop, clearInterval: noop, navigator: { onLine: true },
+    setInterval: noop, clearInterval: noop, navigator: {
+      onLine: true,
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    },
+    MediaRecorder: function MediaRecorder() {
+      this.start = noop;
+      this.stop = () => this.onstop();
+    },
+    Blob: function Blob() {},
+    URL: { createObjectURL: () => 'blob:vocal' },
+    FileReader: function FileReader() {
+      this.readAsDataURL = () => {
+        this.result = 'data:audio/webm;base64,' + 'A'.repeat(voiceLength);
+        this.onloadend();
+      };
+    },
     CustomEvent: function CustomEvent() {},
     fetch: async (url, options) => {
       sent.push(JSON.parse(options.body));
@@ -49,7 +69,14 @@ function load() {
       if (current === 'unreadable') {
         return { ok: false, json: async () => { throw new SyntaxError('html'); } };
       }
-      return { ok: true, json: async () => data };
+      if (current === 'status') {
+        const code = status.code;
+        const json = status.data
+          ? async () => status.data
+          : async () => { throw new SyntaxError('html'); };
+        return { ok: code < 300, status: code, json };
+      }
+      return { ok: true, status: 201, json: async () => data };
     },
   };
   window.sessionStorage = sessionStorage;
@@ -86,8 +113,24 @@ function buildForm(context, state) {
     if (step.set) { state = { ...state, ...step.set }; Object.assign(form, step.set); }
     if (step.newTab) { sessionStorage = storage(); }
     if (step.reload || step.newTab) { form = buildForm(load(), state); }
-    if (step.tap) { outcome = step.tap; reply = step.data || null; await form.submitOrder(); }
+    if (step.voice) {
+      voiceLength = step.voice;
+      form.startRecording();
+      await new Promise((done) => setTimeout(done, 0));
+      form.stopRecording();
+    }
+    if (step.tap) {
+      outcome = step.tap;
+      reply = step.tap === 'status' ? null : step.data || null;
+      status = { code: step.status, data: step.data };
+      await form.submitOrder();
+    }
   }
-  const result = { sent, notice: form.orderNotice || '' };
+  const result = {
+    sent,
+    notice: form.orderNotice || '',
+    error: form.orderError || form.submitError || '',
+    audio: form.audioBase64 ? form.audioBase64.length : 0,
+  };
   process.stdout.write(JSON.stringify(result), () => process.exit(0));
 })();

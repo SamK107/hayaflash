@@ -32,6 +32,9 @@ ORDER_SUBMIT_RATE_WINDOW_SECONDS = 60
 # la finesse vient de la limite par numero (settings.RATELIMIT_ORDER_PHONE).
 ORDER_SUBMIT_RATE_MAX_PER_WINDOW = 120
 MAX_AUDIO_BASE64_LENGTH = 2_000_000  # ~1.5 MB decoded, generous for a short voice note
+VOICE_NOTE_TOO_LONG_MESSAGE = (
+    "Votre message vocal est trop long. Enregistrez-en un plus court ou écrivez votre adresse."
+)
 
 
 class OrderRateLimited(ValidationError):
@@ -77,13 +80,16 @@ def _as_positive_int(value: Any, field: str, *, min_value: int = 1) -> int:
 
 
 def _clean_audio_base64(value: Any) -> str | None:
-    """Best-effort extraction: an invalid/oversized voice note is dropped, not rejected."""
+    """Best-effort extraction: an unusable value is ignored; a too long voice note is
+    refused, so the customer is told instead of losing it silently."""
     if not isinstance(value, str):
         return None
     value = value.strip()
     if value.startswith("data:"):
         _, _, value = value.partition(",")
-    if not value or len(value) > MAX_AUDIO_BASE64_LENGTH:
+    if len(value) > MAX_AUDIO_BASE64_LENGTH:
+        raise ValidationError({"delivery": [VOICE_NOTE_TOO_LONG_MESSAGE]})
+    if not value:
         return None
     return value
 
