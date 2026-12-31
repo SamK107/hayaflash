@@ -10,11 +10,13 @@ from rest_framework.decorators import (
     api_view,
     authentication_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.utils.encoders import JSONEncoder
 
+from core.throttling import OrderSubmitRateThrottle
 from delivery.services.delivery import delivery_public_snapshot
 from orders.models import Order
 from orders.services.client_confirmation import confirmation_enabled
@@ -89,6 +91,7 @@ def _order_response_body(*, order: Order, referral: dict, created_new: bool, pri
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([OrderSubmitRateThrottle])
 def api_v1_orders_create(request) -> Response:
     """
     Public order creation: validates input and always calls ``create_order``.
