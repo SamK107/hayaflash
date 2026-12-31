@@ -396,17 +396,20 @@ def build_referral_loop_context(
 
     share = build_order_share_urls(request, flash_sale=flash_sale, product=product)
     now = timezone.now()
-    other_sales = list(
-        FlashSale.objects.filter(
-            listable_sales_q(),
-            owner_id=flash_sale.owner_id,
-            start_time__lte=now,
-            end_time__gte=now,
+    # Des données simples : ce contexte part tel quel dans le JSON de la commande.
+    # `live_now_q` : uniquement les ventes encore commandables (ni fermées ni annulées).
+    other_sales = [
+        {
+            "title": sale.title,
+            "url": absolute_url(request, flash_sale_public_path(sale.public_slug)),
+        }
+        for sale in FlashSale.objects.filter(
+            live_now_q(now), listable_sales_q(), owner_id=flash_sale.owner_id
         )
         .exclude(pk=flash_sale.pk)
-        .only("id", "title", "public_slug")
+        .only("title", "public_slug")
         .order_by("-start_time")[:6]
-    )
+    ]
 
     invite_wa = build_whatsapp_urls(
         message=build_whatsapp_message(

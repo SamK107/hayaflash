@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import logging
+
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from rest_framework import status
@@ -7,16 +10,21 @@ from rest_framework.decorators import (
     api_view,
     authentication_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.utils.encoders import JSONEncoder
 
+from core.throttling import OrderSubmitRateThrottle
 from delivery.services.delivery import delivery_public_snapshot
 from orders.models import Order
 from orders.services.client_confirmation import confirmation_enabled
 from orders.services.client_order import OrderRateLimited, submit_public_order_api
 from orders.services.unhonored import phone_key
 from analytics.services.public_pages import build_referral_loop_context
+
+logger = logging.getLogger(__name__)
 
 
 def _validation_response(exc: ValidationError) -> tuple[dict, int]:
@@ -27,6 +35,25 @@ def _validation_response(exc: ValidationError) -> tuple[dict, int]:
     if isinstance(exc, OrderRateLimited):
         return detail, status.HTTP_429_TOO_MANY_REQUESTS
     return detail, status.HTTP_400_BAD_REQUEST
+
+
+def _referral_block(request, *, order: Order, product_id: int | None) -> dict:
+    """Bloc « après commande ». La commande est déjà enregistrée : son échec, y compris
+    une valeur non convertible en JSON, est journalisé et ne change pas la réponse."""
+    if not order.flash_sale_id or not product_id:
+        return {"available": False}
+    try:
+        referral = build_referral_loop_context(
+            request,
+            flash_sale_id=order.flash_sale_id,
+            product_id=product_id,
+            order_id=order.pk,
+        )
+        json.dumps(referral, cls=JSONEncoder)
+    except Exception:
+        logger.exception("order_referral_block_failed order_id=%s", order.pk)
+        return {"available": False}
+    return referral
 
 
 def _may_see_order(order: Order, body: dict, created_new: bool) -> bool:
@@ -64,6 +91,7 @@ def _order_response_body(*, order: Order, referral: dict, created_new: bool, pri
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([OrderSubmitRateThrottle])
 def api_v1_orders_create(request) -> Response:
     """
     Public order creation: validates input and always calls ``create_order``.
@@ -87,16 +115,7 @@ def api_v1_orders_create(request) -> Response:
     except (TypeError, ValueError):
         product_id_int = None
 
-    referral = (
-        build_referral_loop_context(
-            request,
-            flash_sale_id=order.flash_sale_id,
-            product_id=product_id_int,
-            order_id=order.pk,
-        )
-        if order.flash_sale_id and product_id_int
-        else {"available": False}
-    )
+    referral = _referral_block(request, order=order, product_id=product_id_int)
 
     private = _may_see_order(order, body, created_new)
     response_body = _order_response_body(

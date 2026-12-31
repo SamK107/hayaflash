@@ -153,7 +153,7 @@ class OtherSurfacesTests(ListingBase):
             context = build_referral_loop_context(
                 RequestFactory().get("/"), flash_sale_id=current.pk, product_id=product.pk
             )
-            return [sale.title for sale in context["other_sales"]]
+            return [sale["title"] for sale in context["other_sales"]]
 
         self.assertEqual(others(), ["Vide en direct"])
         with ON:

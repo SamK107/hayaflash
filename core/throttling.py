@@ -19,3 +19,11 @@ class TrustedProxyAnonRateThrottle(AnonRateThrottle):
 class TrustedProxyUserRateThrottle(UserRateThrottle):
     def get_ident(self, request):
         return get_client_ip(request)
+
+
+class OrderSubmitRateThrottle(TrustedProxyAnonRateThrottle):
+    """Commandes publiques : même plafond que Nginx (`api_orders`) et que le service
+    (`ORDER_SUBMIT_RATE_MAX_PER_WINDOW`). La limite par numéro reste la plus fine."""
+
+    scope = "orders"
+    rate = "120/minute"

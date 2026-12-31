@@ -203,7 +203,7 @@ function orderDrawer(saleId) {
             const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
             this.audioUrl = URL.createObjectURL(blob);
             const reader = new FileReader();
-            reader.onloadend = () => { this.audioBase64 = reader.result.split(',')[1]; };
+            reader.onloadend = () => { this.keepAudio(reader.result.split(',')[1]); };
             reader.readAsDataURL(blob);
             stream.getTracks().forEach(t => t.stop());
           };
@@ -215,6 +215,16 @@ function orderDrawer(saleId) {
     stopRecording() {
       this.mediaRecorder?.stop();
       this.isRecording = false;
+    },
+    keepAudio(base64) {
+      // Trop long : le dire tout de suite, pas apres l'envoi.
+      if (base64.length > HF_AUDIO_MAX_BASE64) {
+        this.clearAudio();
+        this.orderError = HF_VOICE_TOO_LONG;
+        return;
+      }
+      this.orderError = '';
+      this.audioBase64 = base64;
     },
     clearAudio() {
       this.audioUrl = null;
@@ -275,8 +285,7 @@ function orderDrawer(saleId) {
             }
           },
         );
-        if (data === null) throw new Error('reponse illisible');
-        if (res.ok) {
+        if (res.ok && data) {
           this.orderNotice = hfOrderNotice(data, this.qty);
           if (this.orderNotice) this.qty = data.quantity;
           this.submittedPhone = this.customerPhone.trim();
@@ -289,9 +298,9 @@ function orderDrawer(saleId) {
           updateProductStockAfterOrder(this.productId, this.maxQty - this.qty, this.stockInitial);
           this.inviteAfterOrder();
         }
-        else { this.orderError = Object.values(data).flat()[0] || 'Une erreur est survenue.'; }
+        else { this.orderError = hfOrderErrorMessage(res, data); }
       } catch(e) {
-        this.orderError = 'Connexion impossible. Vérifiez votre réseau.';
+        this.orderError = hfOrderErrorMessage(null, null);
       } finally { this.submitting = false; }
     }
   };
