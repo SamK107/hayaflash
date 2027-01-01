@@ -99,7 +99,7 @@ class BubblePlacementTests(_FeedScript):
     def test_content_that_shifts_is_followed(self) -> None:
         """Sans defilement : une image qui charge deplace un bouton sous les bulles."""
         states = self._run(
-            [["advance", 2000], ["obstacles", [box(640, 700)]], ["advance", 250], ["read", None]])
+            [["advance", 9000], ["obstacles", [box(640, 700)]], ["advance", 250], ["read", None]])
         self.assertEqual(states[0]["top"] + states[0]["height"], 632)
 
 
@@ -109,3 +109,48 @@ class BubbleStylesheetTests(SimpleTestCase):
         css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
         rule = css.split(".hf-feed--leaving {", 1)[1].split("}", 1)[0]
         self.assertNotIn("transform", rule)
+
+
+class FirstMessageDelayTests(_FeedScript):
+    """F-270 : 7 secondes de page visible avant le premier message, a l'arrivee seulement."""
+
+    def _counts(self, steps: list) -> list[int]:
+        return [state["items"] for state in self._run(steps)]
+
+    def test_nothing_before_seven_seconds(self) -> None:
+        self.assertEqual(
+            self._counts([["advance", 6999], ["read", None], ["advance", 1], ["read", None]]), [0, 1])
+
+    def test_background_tab_does_not_count(self) -> None:
+        self.assertEqual(
+            self._counts([
+                ["advance", 3000], ["hidden", True], ["advance", 60000], ["read", None],
+                ["hidden", False], ["advance", 3999], ["read", None],
+                ["advance", 1], ["read", None],
+            ]), [0, 0, 1])
+
+    def test_page_opened_in_a_background_tab(self) -> None:
+        self.assertEqual(
+            self._counts([
+                ["hidden", True], ["advance", 30000], ["hidden", False],
+                ["advance", 6000], ["read", None], ["advance", 1000], ["read", None],
+            ]), [0, 1])
+
+    def test_rhythm_between_bursts_is_unchanged(self) -> None:
+        # Salve a 7 s : 5 s d'affichage, 0,8 s de sortie, 7,5 s libres -> suivante a 20,3 s.
+        self.assertEqual(
+            self._counts([
+                ["advance", 20299], ["read", None], ["advance", 1], ["read", None],
+            ]), [0, 1])
+
+    def test_coming_back_later_does_not_wait_again(self) -> None:
+        self.assertEqual(
+            self._counts([
+                ["advance", 9000], ["hidden", True], ["advance", 60000], ["hidden", False],
+                ["advance", 100], ["read", None],
+            ]), [1])
+
+    def test_the_duration_is_written_once(self) -> None:
+        js = (Path(settings.BASE_DIR) / "static" / "js" / "hf-sale-feed.js").read_text("utf-8")
+        self.assertEqual(js.count("7000"), 1)
+        self.assertIn("var FIRST_DELAY_MS = 7000;", js)

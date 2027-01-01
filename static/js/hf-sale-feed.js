@@ -23,6 +23,7 @@
   var BURST_MS = 5000;        // duree d'une salve, avant la sortie
   var FADE_MS = 800;          // sortie vers le haut, meme valeur dans le CSS
   var QUIET_MS = 7500;        // ecran libre entre deux salves
+  var FIRST_DELAY_MS = 7000;  // page VISIBLE avant le premier message, a l'arrivee (F-270)
   var MAX_ITEMS = 3;
   var QUEUE_MAX = 6;
 
@@ -89,6 +90,10 @@
     var scrolling = false;
     var settleTimer = null;
     var watchTimer = null;
+    var arrived = false;              // le delai d'arrivee est ecoule
+    var arrivalLeft = FIRST_DELAY_MS; // ce qu'il reste a passer page visible
+    var arrivalSince = null;
+    var arrivalTimer = null;
 
     /* La ligne telle qu'elle est vraie MAINTENANT, ou null si elle ne l'est plus. */
     function line(entry) {
@@ -157,6 +162,7 @@
         }
 
         document.addEventListener('visibilitychange', function () {
+          self.arrival();
           self.halt();
           if (!document.hidden) self.poll();
         });
@@ -187,7 +193,20 @@
         }
         window.addEventListener('resize', measure);
 
+        this.arrival();
         this.poll();
+      },
+
+      /* Le delai d'arrivee ne s'ecoule que page visible. */
+      arrival: function () {
+        var self = this;
+        if (arrived) return;
+        clearTimeout(arrivalTimer);
+        if (arrivalSince !== null) arrivalLeft -= Date.now() - arrivalSince;
+        arrivalSince = null;
+        if (document.hidden) return;
+        arrivalSince = Date.now();
+        arrivalTimer = setTimeout(function () { arrived = true; self.next(); }, Math.max(0, arrivalLeft));
       },
 
       /* Pose le cadre dans une bande libre ; faux (et masque) s'il n'y en a pas. */
@@ -327,7 +346,7 @@
 
       next: function () {
         var self = this;
-        if (stopped || this.off || document.hidden || bursting || waitTimer || !data) return;
+        if (!arrived || stopped || this.off || document.hidden || bursting || waitTimer || !data) return;
         if (!queue.length && !data.messages.length) return;
         var wait = quietUntil - Date.now();
         if (wait > 0) {

@@ -212,6 +212,7 @@ def scenario(run: Run, page, base, sale) -> None:
     page.evaluate(SONDE)
     page.wait_for_function("() => window.__sonde.visibles > 0", timeout=40000)
     premier = page.evaluate("() => window.__sonde.premier")
+    run.check(premier >= 6000, f"pas de message avant 7 s ({premier / 1000:.1f} s apres la sonde)")
     print(f"  --  premier message après {premier / 1000:.1f} s")
     page.wait_for_timeout(9000)
     # Défilement continu, aller et retour, pendant apparitions et sorties.
@@ -250,6 +251,19 @@ def scenario(run: Run, page, base, sale) -> None:
     if partage is not None:
         capture(page, max(0, partage), "4_zone_partage")
     run.check(not page.evaluate(ETAT)["hits"], "toujours aucun chevauchement après les captures")
+
+    # Page boutique : même règle.
+    page.goto(f"{base}/s/{sale.owner.public_slug}/")
+    page.evaluate(SONDE)
+    page.wait_for_function("() => window.__sonde.visibles > 0", timeout=40000)
+    hauteur = page.evaluate("() => document.body.scrollHeight - innerHeight")
+    for y in list(range(0, hauteur + 1, 80)) + list(range(hauteur, 0, -80)):
+        page.mouse.wheel(0, y - page.evaluate("() => scrollY"))
+        page.wait_for_timeout(700)
+    page.wait_for_timeout(14000)
+    etat = page.evaluate(ETAT)
+    run.check(not etat["hits"], f"boutique : aucune bulle sur un élément cliquable "
+                                f"({etat['visibles']} images avec bulle) {etat['hits'][:4]}")
 
 
 def main() -> int:
