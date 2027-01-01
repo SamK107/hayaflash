@@ -7,6 +7,11 @@
  * salve est completee par des faits en cours de la vente (disponible, promo,
  * stock). Masque pendant la saisie d'une commande. Aucune donnee de la visiteuse.
  *
+ * F-269 : les bulles ne recouvrent jamais un element cliquable. Le cadre qui les
+ * rogne est pose dans une bande libre de l'ecran (rien ne se dessine hors de lui,
+ * entree et sortie comprises), masque pendant le defilement, et les messages
+ * attendent quand aucune bande n'est libre.
+ *
  * Script classique (non differe) : hfSaleFeed doit exister avant Alpine.
  */
 (function () {
@@ -20,6 +25,47 @@
   var QUIET_MS = 7500;        // ecran libre entre deux salves
   var MAX_ITEMS = 3;
   var QUEUE_MAX = 6;
+
+  var LINE_PX = 46;           // pas d'une ligne (36 px + 10), meme valeur que dans le gabarit
+  var GAP_PX = 8;             // marge autour d'un element cliquable
+  var COLUMN_LEFT = 10;       // « left » du cadre dans le CSS
+  var MIN_WIDTH = 200;        // en dessous, une ligne n'est plus lisible
+  var BOTTOM_PX = 56;         // « bottom » habituel du cadre
+  var SETTLE_MS = 200;        // fin de defilement
+  var WATCH_MS = 200;         // suivi d'une page qui bouge sans defilement
+  var RETRY_MS = 500;         // aucune place : on reessaie
+  // Tout ce qui se touche, et le bandeau du compte a rebours.
+  var CLICKABLE = 'a[href], button, input, select, textarea, label, summary, audio, video, ' +
+    '[role="button"], [tabindex]:not([tabindex="-1"]), [\\@click], [x-on\\:click], ' +
+    'img[data-hf-gallery], [data-hf-carousel], [data-hf-copy], .hf-top';
+
+  /* La bande libre la plus basse de l'ecran, ou null. */
+  function place(boxes, area) {
+    var width = area.width;
+    var right = COLUMN_LEFT + width;
+    // Un petit bouton sur le cote droit : on retrecit au lieu de le contourner.
+    boxes.forEach(function (o) {
+      var room = o.left - GAP_PX - COLUMN_LEFT;
+      if (room >= MIN_WIDTH && o.left < right) width = Math.min(width, room);
+    });
+    right = COLUMN_LEFT + width;
+    var column = boxes.filter(function (o) { return o.right > COLUMN_LEFT && o.left < right; });
+    var bottoms = [area.bottom].concat(column.map(function (o) { return o.top - GAP_PX; }))
+      .filter(function (b) { return b <= area.bottom; })
+      .sort(function (a, b) { return b - a; });
+    for (var i = 0; i < bottoms.length; i++) {
+      var bottom = bottoms[i];
+      var top = column.reduce(function (t, o) {
+        return o.top - GAP_PX < bottom ? Math.max(t, o.bottom + GAP_PX) : t;
+      }, area.top);
+      var lines = Math.min(MAX_ITEMS, Math.floor((bottom - top + 4) / LINE_PX));
+      if (lines >= 1) {
+        var height = lines * LINE_PX - 4;
+        return { top: bottom - height, height: height, width: width };
+      }
+    }
+    return null;
+  }
 
   window.hfSaleFeed = function () {
     var url = '';
@@ -39,6 +85,10 @@
     var inflight = false;
     var stopped = false;
     var seq = 0;
+    var feed = null;      // le cadre .hf-feed
+    var scrolling = false;
+    var settleTimer = null;
+    var watchTimer = null;
 
     /* La ligne telle qu'elle est vraie MAINTENANT, ou null si elle ne l'est plus. */
     function line(entry) {
@@ -75,6 +125,7 @@
     return {
       on: false,
       off: false,         // masque pendant une saisie
+      parked: false,      // masque : defilement, ou aucune place libre
       leaving: false,     // fondu de fin de salve
       items: [],
       reduced: false,
@@ -83,6 +134,19 @@
       init: function () {
         var self = this;
         url = this.$el.dataset.feedUrl;
+        feed = this.$el.querySelector('.hf-feed');
+
+        var moving = function () {
+          scrolling = true;
+          self.parked = true;
+          clearTimeout(settleTimer);
+          settleTimer = setTimeout(function () { scrolling = false; self.reposition(); }, SETTLE_MS);
+        };
+        // « capture » : les defilements internes (carrousel) comptent aussi.
+        window.addEventListener('scroll', moving, { passive: true, capture: true });
+        window.addEventListener('touchmove', moving, { passive: true });
+        window.addEventListener('wheel', moving, { passive: true });
+        window.addEventListener('resize', moving);
 
         var motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
         if (motion) {
@@ -126,6 +190,41 @@
         this.poll();
       },
 
+      /* Pose le cadre dans une bande libre ; faux (et masque) s'il n'y en a pas. */
+      reposition: function () {
+        if (scrolling) return false;
+        var boxes = [];
+        Array.prototype.forEach.call(document.querySelectorAll(CLICKABLE), function (el) {
+          if (el.closest('.hf-feed')) return;
+          var r = el.getBoundingClientRect();
+          if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return;
+          if (window.getComputedStyle(el).visibility === 'hidden') return;
+          boxes.push(r);
+        });
+        var spot = place(boxes, {
+          top: 0,
+          bottom: window.innerHeight - BOTTOM_PX - this.lift,
+          width: Math.min(Math.round(window.innerWidth * 0.84), 320)
+        });
+        this.parked = !spot;
+        if (!spot) return false;
+        feed.style.bottom = 'auto';
+        feed.style.top = spot.top + 'px';
+        feed.style.height = spot.height + 'px';
+        feed.style.width = spot.width + 'px';
+        return true;
+      },
+
+      /* Tant que des messages sont affiches, la place est reverifiee. */
+      watch: function () {
+        var self = this;
+        clearTimeout(watchTimer);
+        watchTimer = setTimeout(function () {
+          self.reposition();
+          if (bursting) self.watch();
+        }, WATCH_MS);
+      },
+
       hideWhileTyping: function () {
         var off = orderEntry || typing;
         if (off === this.off) return;
@@ -139,6 +238,7 @@
         timers = [];
         clearTimeout(waitTimer);
         waitTimer = null;
+        clearTimeout(watchTimer);
         bursting = false;
         this.leaving = false;
         this.items = [];
@@ -234,6 +334,10 @@
           waitTimer = setTimeout(function () { waitTimer = null; self.next(); }, wait);
           return;
         }
+        if (!this.reposition()) {   // aucune place : les messages restent en file
+          waitTimer = setTimeout(function () { waitTimer = null; self.next(); }, RETRY_MS);
+          return;
+        }
         this.burst();
       },
 
@@ -247,6 +351,7 @@
         fill(batch);
         if (!batch.length) return;
         bursting = true;
+        this.watch();
         this.push(batch[0]);
         batch.slice(1).forEach(function (entry, i) {
           timers.push(setTimeout(function () { self.push(entry); }, (i + 1) * PUSH_MS));

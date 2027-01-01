@@ -9,7 +9,7 @@ Aucune donnee par visiteur dans ce HTML : compatible avec le cache public de la 
   {# Reserve de defilement : le bas de la page peut toujours passer au-dessus des bulles. #}
   <div class="hf-feed-spacer" x-show="on" x-cloak aria-hidden="true"></div>
   <div class="hf-feed" x-show="on" x-cloak aria-hidden="true"
-       :class="{ 'hf-feed--off': off, 'hf-feed--leaving': leaving, 'hf-feed--reduced': reduced }"
+       :class="{ 'hf-feed--off': off || parked, 'hf-feed--leaving': leaving, 'hf-feed--reduced': reduced }"
        :style="{ '--hf-feed-lift': lift + 'px' }">
     <template x-for="(m, i) in items" :key="m.key">
       {# La ligne garde sa place par le bas : une nouvelle pousse les precedentes. #}
