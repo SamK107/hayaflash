@@ -1,13 +1,13 @@
 /* Messages flottants (templates/analytics/partials/_sale_feed.html).
-   Feuille dediee, independante du build Tailwind fige. Sans fond : gris-bleu cerne
-   de blanc, lisible sur la page blanche, un bouton rouge ou une photo. Seuls
+   Feuille dediee, independante du build Tailwind fige. Chaque message a son fond
+   blanc : sans lui, le texte se melait au libelle des boutons (F-269). Seuls
    transform et opacity bougent (fluide sur un petit telephone). */
 
 .hf-feed-spacer { height: calc(200px + env(safe-area-inset-bottom, 0px)); }
 
 .hf-feed {
   position: fixed;
-  left: 10px;
+  left: 0;
   bottom: calc(56px + env(safe-area-inset-bottom, 0px) + var(--hf-feed-lift, 0px));
   width: 84vw;
   max-width: 320px;
@@ -29,9 +29,9 @@
 
 .hf-feed-slot {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  max-width: 100%;
+  left: 10px;  /* marge dans le cadre : l'ombre n'est pas coupee */
+  bottom: 6px;
+  max-width: calc(100% - 20px);
   transition: transform .28s cubic-bezier(.2, .8, .3, 1);
 }
 /* Les plus anciennes palissent en montant. */
@@ -44,16 +44,20 @@
   height: 36px;
   margin: 0;
   white-space: nowrap;
-  /* Halo epais : il efface juste ce qui passe derriere les lettres, sans pastille. */
-  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff, 0 0 6px #fff,
-               0 0 9px #fff, 0 0 9px #fff, 0 0 12px #fff, 0 0 12px #fff;
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 14px 0 8px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, .18);
   animation: hf-pop .18s .12s cubic-bezier(.2, .9, .3, 1.25) both;  /* laisse monter la precedente */
 }
 @keyframes hf-pop {
   from { opacity: 0; transform: translateY(10px) scale(.92); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
-.hf-feed-bolt { flex: none; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff); }
+.hf-feed-bolt { flex: none; }
 .hf-feed-text { min-width: 0; display: block; line-height: 17px; }
 .hf-feed-title,
 .hf-feed-detail { display: block; overflow: hidden; text-overflow: ellipsis; }

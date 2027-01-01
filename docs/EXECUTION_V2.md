@@ -73,7 +73,7 @@ Exploitation : `docs/RUNBOOK_BOUTIQUES_MAISON.md`.
 
 **29/12/2026. Boutiques maison : position affichée.** Pas de badge « Haya Boutique » (réservé au jour où HayaFlash
 aura son propre stock), mais l'étiquette « Livré par un partenaire » et, sur la page de vente et la confirmation,
-« Vendu par HayaFlash, livré par notre partenaire. Un problème ? Écris-nous sur WhatsApp. » (numéro :
+« Vendu par HayaFlash, livré et encaissé par notre partenaire. Un problème ? Écris-nous sur WhatsApp. » (numéro :
 `HAYAFLASH_TEAM_WHATSAPP`, réglage d'environnement). Ni le nom, ni le numéro, ni le prix de gros du grossiste ne
 sont montrés. **À faire relire par un juriste avant la première vraie vente : les textes légaux sur la garantie
 pour les boutiques maison** (la mention dit « Vendu par HayaFlash », alors que les textes actuels disent que

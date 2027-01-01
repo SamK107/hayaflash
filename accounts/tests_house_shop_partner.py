@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as html_mod
 import re
 from datetime import timedelta
 from uuid import uuid4
@@ -27,7 +28,13 @@ from orders.testing_confirmation import (
 
 MARK = 'data-testid="partner-label"'
 LABEL = "Livré par un partenaire"
-NOTICE = "Vendu par HayaFlash, livré par notre partenaire."
+NOTICE = "Vendu par HayaFlash, livré et encaissé par notre partenaire."
+# F-258 : l'avertissement d'une boutique maison ne parle ni de « vendeuse » ni de paiement avant.
+HOUSE_WARNING = (
+    "Paie à notre partenaire à la livraison, une fois le produit vérifié et conforme. "
+    "Ne paie rien avant d'avoir vu l'article."
+)
+SELLER_WARNING = "ne garantit pas les transactions entre toi et la vendeuse"
 CONTACT = "Un problème ? Écris-nous sur WhatsApp."
 TEAM = "+223 70 99 88 77"  # numero fictif de test
 TEAM_LINK = "https://wa.me/22370998877"
@@ -291,3 +298,47 @@ class WholesalerStaysHiddenTests(TestCase):
         surfaces["message WhatsApp"] = send_request_url(order, lambda path: f"https://hf.test{path}")
         for where, text in surfaces.items():
             self.assertEqual(self._leaks(text), [], where)
+
+
+@override_settings(CLIENT_CONFIRMATION_ENABLED=True, CLIENT_CONFIRMATION_AUTO_CANCEL=False,
+                   HAYAFLASH_TEAM_WHATSAPP=TEAM)
+class HouseShopPaymentWarningTests(TestCase):
+    """F-258 : sur une boutique maison, le partenaire livre et encaisse, partout le meme discours."""
+
+    def setUp(self) -> None:
+        cache.clear()
+        self.seller = make_seller("+22370000001")
+        self.sale, self.product = make_sale(self.seller)
+
+    def _house(self) -> None:
+        self.seller.is_house_shop = True
+        self.seller.save(update_fields=["is_house_shop"])
+        cache.clear()
+
+    def _pages(self) -> dict[str, str]:
+        order = place_order(self.sale, self.product)
+        urls = {
+            "vente": f"/f/{self.sale.public_slug}/",
+            "commande": reverse("client_order")
+            + f"?flash_sale_id={self.sale.pk}&product_id={self.product.pk}",
+            "confirmation": f"/c/{order.client_confirmation_token}/",
+        }
+        cache.clear()
+        return {name: html_mod.unescape(self.client.get(url).content.decode()) for name, url in urls.items()}
+
+    def test_house_shop_pages_name_the_partner_as_the_one_paid(self) -> None:
+        self._house()
+        for name, html in self._pages().items():
+            with self.subTest(page=name):
+                self.assertIn(HOUSE_WARNING, html)
+                self.assertIn(NOTICE, html)
+                self.assertNotIn(SELLER_WARNING, html)
+                self.assertNotIn("Si tu choisis de payer avant", html)
+
+    def test_other_shops_keep_the_current_warning(self) -> None:
+        for name, html in self._pages().items():
+            with self.subTest(page=name):
+                self.assertIn(SELLER_WARNING, html)
+                self.assertNotIn(HOUSE_WARNING, html)
+                self.assertNotIn(NOTICE, html)
+

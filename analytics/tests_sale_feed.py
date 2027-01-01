@@ -355,6 +355,12 @@ class SaleBubblePageTests(SaleFeedFixture):
     def test_order_drawer_tells_the_bubbles_to_hide(self) -> None:
         self.assertIn("hf-order-entry", self._html())
 
+    def test_bubbles_have_their_own_background(self) -> None:
+        # F-269 : sans fond, le texte se melait au libelle du bouton passe dessous.
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        rule = css.split(".hf-feed-msg {", 1)[1].split("}", 1)[0]
+        self.assertIn("background: #fff;", rule)
+
     def test_bubbles_never_take_the_touch(self) -> None:
         # Garde-fou ; le clic reel est verifie par scripts/captures_fil_vente.py.
         css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
