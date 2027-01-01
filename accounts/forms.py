@@ -79,19 +79,19 @@ class ChangePasswordForm(forms.Form):
     current_password = forms.CharField(
         label="Mot de passe actuel",
         widget=forms.PasswordInput(
-            attrs={"class": "hf-input", "autocomplete": "current-password"}
+            attrs={"class": "hf-input", "autocomplete": "current-password", "data-hf-password": True}
         ),
     )
     new_password = forms.CharField(
         label="Nouveau mot de passe",
         widget=forms.PasswordInput(
-            attrs={"class": "hf-input", "autocomplete": "new-password"}
+            attrs={"class": "hf-input", "autocomplete": "new-password", "data-hf-password": True}
         ),
     )
     confirm_password = forms.CharField(
         label="Confirmer le nouveau mot de passe",
         widget=forms.PasswordInput(
-            attrs={"class": "hf-input", "autocomplete": "new-password"}
+            attrs={"class": "hf-input", "autocomplete": "new-password", "data-hf-password": True}
         ),
     )
 
@@ -149,7 +149,7 @@ class PaymentPhoneForm(forms.Form):
     current_password = forms.CharField(
         label="Mot de passe de ton compte HayaFlash (celui de la connexion)",
         # F-239 : "current-password" fait remplir le champ numero avec un identifiant enregistre.
-        widget=forms.PasswordInput(attrs={"class": "hf-input", "autocomplete": "new-password"}),
+        widget=forms.PasswordInput(attrs={"class": "hf-input", "autocomplete": "new-password", "data-hf-password": True}),
     )
 
     def __init__(self, *args, user=None, **kwargs):

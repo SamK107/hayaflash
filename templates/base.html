@@ -54,6 +54,8 @@
     /* Rouge de marque : valeur unique. --hf-rouge-fonce = fond des petits textes blancs (contraste 4,6:1). */
     :root { --hf-rouge: #FF4D2E; --hf-rouge-rgb: 255,77,46; --hf-rouge-fonce: #D93A1C; }
     [x-cloak] { display: none !important; }
+    /* Edge ajoute son propre oeil : on garde seulement celui de hf-base.js. */
+    input[data-hf-password]::-ms-reveal { display: none; }
     body { font-family: 'Inter', system-ui, sans-serif; background: #F5F5F5; }
 
     @keyframes slide-in {
