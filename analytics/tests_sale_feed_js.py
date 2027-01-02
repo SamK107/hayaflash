@@ -1,151 +1,195 @@
-"""Messages flottants de la page de vente (static/js/hf-sale-feed.js) : trois lignes qui
-entrent coup sur coup, montent et disparaissent, puis 7 a 8 s d'ecran libre. Rien que
-des faits de la vente. Le vrai script tourne sous node avec une horloge factice."""
+"""Bulles de la page de vente : le vrai ``static/js/hf-sale-feed.js``, execute par Node.
+
+F-269 : les bulles ne recouvrent jamais un element cliquable.
+F-270 : le premier message attend 7 secondes de page visible.
+La verification sur la vraie page est dans ``scripts/captures_fil_vente.py``.
+"""
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
-import textwrap
-import unittest
 from pathlib import Path
+from unittest import skipIf
 
 from django.conf import settings
 from django.test import SimpleTestCase
 
-SCRIPT = Path(settings.BASE_DIR) / "static" / "js" / "hf-sale-feed.js"
-
-HARNESS = textwrap.dedent(
-    """
-    const fs = require('fs'), vm = require('vm');
-    const { polls, entry } = JSON.parse(process.argv[2]);
-    const listeners = {};
-    let now = 0, ids = 0, timers = [], call = 0;
-    const clock = {
-      setTimeout: (fn, ms) => { timers.push({ id: ++ids, at: now + ms, fn }); return ids; },
-      clearTimeout: (id) => { timers = timers.filter(t => t.id !== id); },
-    };
-    const store = {};
-    const window = { addEventListener(n, f) { (listeners[n] = listeners[n] || []).push(f); }, sessionStorage: {
-      getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } } };
-    const document = { hidden: false, readyState: 'complete', addEventListener(n, f) { (listeners[n] = listeners[n] || []).push(f); },
-      getElementById: () => null, body: {} };
-    const ctx = { window, document, console, ...clock, Date: { now: () => now },
-      fetch: async () => {
-        const poll = polls[Math.min(call++, polls.length - 1)];
-        const messages = poll.messages, events = poll.events;
-        return { ok: true, status: 200, json: async () => ({ state: 'live', seconds_left: 7200,
-          messages, events, shop_name: 'Awa', shop_key: 'awa', countries: [],
-          time_template: 'x', time_title: 'x', time_detail: 'x' }) };
-      } };
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);
-    const app = ctx.window.hfSaleFeed();
-    app.$el = { dataset: { feedUrl: '/feed/' } };
-    const shown = [], bursts = [];
-    const seen = new Set();
-    let most = 0, open = null;
-    const look = () => {
-      most = Math.max(most, app.items.length);
-      if (app.items.length && !open) { open = { start: now }; bursts.push(open); }
-      if (!app.items.length && open) { open.end = now; open = null; }
-      for (const m of app.items) if (!seen.has(m.key)) {
-        seen.add(m.key);
-        shown.push({ title: m.title, detail: m.detail, kind: m.kind, start: now });
-      }
-    };
-    const flush = () => new Promise(r => setImmediate(r));
-    (async () => {
-      app.init();
-      if (entry) timers.push({ id: ++ids, at: entry[0], fn: () => listeners['hf-order-entry'].forEach(f => f({ detail: true })) },
-                             { id: ++ids, at: entry[1], fn: () => listeners['hf-order-entry'].forEach(f => f({ detail: false })) });
-      for (;;) {
-        await flush(); await flush(); look();
-        timers.sort((a, b) => a.at - b.at || a.id - b.id);
-        const next = timers.shift();
-        if (!next || next.at > 200000) break;
-        now = next.at; next.fn(); look();
-      }
-      process.stdout.write(JSON.stringify({ shown, bursts: bursts.filter(b => b.end), most, left: app.items.length }));
-    })();
-    """
-)
+HARNESS = Path(__file__).resolve().parent / "js_tests" / "sale_feed_harness.js"
+NODE = shutil.which("node")
+GAP = 8  # marge minimale entre une bulle et un element cliquable
 
 
-def _msg(kind: str, title: str) -> dict:
-    return {"id": f"{kind}-{title}", "kind": kind, "text": title, "title": title,
-            "detail": "d", "image": ""}
+def box(top: int, bottom: int, left: int = 30, right: int = 330) -> dict:
+    return {"top": top, "bottom": bottom, "left": left, "right": right}
 
 
-def _order(n: int, product: str = "") -> dict:
-    return {"id": f"e{n}", "kind": "order", "title": f"Commande {n}",
-            "detail": product or f"Article {n}", "image": "", "text": f"e{n}"}
-
-
-def _poll(messages=(), events=()) -> dict:
-    return {"messages": list(messages), "events": list(events)}
-
-
-def _run(polls: list[dict], entry: tuple[int, int] | None = None) -> dict:
-    result = subprocess.run(
-        ["node", "-e", HARNESS, str(SCRIPT), json.dumps({"polls": polls, "entry": entry})],
-        capture_output=True, text=True, timeout=30, encoding="utf-8",
-    )
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
-
-
-def _events(out: dict) -> list[str]:
-    return [b["title"] for b in out["shown"] if b["kind"] != "welcome"]
-
-
-@unittest.skipUnless(shutil.which("node"), "node absent")
-class SaleBubbleTests(SimpleTestCase):
-    def test_three_lines_of_real_facts_then_a_clear_screen(self) -> None:
-        state = [_msg("product", "Disponible"), _msg("stock", "Plus que 2"),
-                 _msg("promo", "900 FCFA")]
-        out = _run([_poll(state)])
-        self.assertEqual(out["most"], 3)
-        self.assertEqual(sum(b["kind"] == "welcome" for b in out["shown"]), 1)
-        self.assertLessEqual(
-            {b["title"] for b in out["shown"] if b["kind"] != "welcome"},
-            {"Disponible", "Plus que 2", "900 FCFA"},
+@skipIf(NODE is None and not os.environ.get("CI"), "Node absent : test JavaScript ignoré en local")
+class _FeedScript(SimpleTestCase):
+    def _run(self, steps: list, obstacles: list | None = None) -> list[dict]:
+        payload = {
+            "script": str(Path(settings.BASE_DIR) / "static" / "js" / "hf-sale-feed.js"),
+            "obstacles": obstacles or [],
+            "steps": steps,
+        }
+        done = subprocess.run(
+            [NODE or "node", str(HARNESS), json.dumps(payload)],
+            capture_output=True, text=True, encoding="utf-8", timeout=30,
         )
-        self.assertGreaterEqual(len(out["bursts"]), 4)
-        for burst in out["bursts"]:
-            self.assertTrue(5000 <= burst["end"] - burst["start"] <= 7500, out["bursts"])
-        for before, after in zip(out["bursts"], out["bursts"][1:]):
-            self.assertTrue(7000 <= after["start"] - before["end"] <= 8000, out["bursts"])
-        second = [b["start"] for b in out["shown"] if b["start"] >= out["bursts"][1]["start"]][:3]
-        self.assertTrue(all(300 <= y - x <= 900 for x, y in zip(second, second[1:])), second)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
 
-    def test_an_empty_sale_shows_only_the_welcome(self) -> None:
-        out = _run([_poll()])
-        self.assertEqual([b["kind"] for b in out["shown"]], ["welcome"])
-        self.assertEqual(out["left"], 0)
 
-    def test_an_event_comes_back_once_only(self) -> None:
-        out = _run([_poll(events=[_order(1)])])
-        self.assertEqual(_events(out), ["Commande 1", "Commande 1"])
+class BubblePlacementTests(_FeedScript):
+    def _shown(self, obstacles: list) -> dict:
+        # 12 s : au-dela de tout delai d'arrivee, en pleine salve.
+        return self._run([["advance", 9000], ["read", None]], obstacles)[0]
 
-    def test_a_change_during_the_visit_shows_at_the_next_burst(self) -> None:
-        first = _poll([_msg("product", "Disponible")])
-        second = _poll([_msg("product", "Disponible"), _msg("stock", "Plus que 2")])
-        out = _run([first, second])
-        starts = [b["start"] for b in out["shown"] if b["title"] == "Plus que 2"]
-        self.assertTrue(starts and 20000 <= starts[0] <= 34000, starts)
+    def _assert_clear(self, state: dict, obstacles: list) -> None:
+        self.assertFalse(state["parked"])
+        top, bottom = state["top"], state["top"] + state["height"]
+        left, right = 10, 10 + state["width"]
+        for o in obstacles:
+            if o["right"] > left and o["left"] < right:
+                self.assertTrue(
+                    bottom <= o["top"] - GAP or top >= o["bottom"] + GAP,
+                    f"cadre des bulles {top}-{bottom} sur l'element {o}",
+                )
 
-    def test_orders_of_one_product_are_grouped(self) -> None:
-        out = _run([_poll(events=[_order(n, "Sac") for n in range(3)])])
-        self.assertEqual(_events(out), ["3 commandes", "3 commandes"])
+    def test_free_page_keeps_the_usual_place(self) -> None:
+        state = self._shown([])
+        self.assertEqual((state["top"] + state["height"], state["height"]), (684, 134))
 
-    def test_a_cancelled_order_does_not_come_back(self) -> None:
-        out = _run([_poll(events=[_order(1)]), _poll()], entry=(6000, 25000))
-        self.assertEqual(_events(out), ["Commande 1"])
+    def test_moves_above_a_button_at_the_bottom(self) -> None:
+        obstacles = [box(640, 700)]
+        state = self._shown(obstacles)
+        self._assert_clear(state, obstacles)
+        self.assertEqual(state["top"] + state["height"], 632)
 
-    def test_nothing_appears_while_an_order_is_typed(self) -> None:
-        out = _run([_poll(events=[_order(n) for n in range(4)])], entry=(1000, 60000))
-        later = [b for b in out["shown"] if b["start"] > 1000]
-        self.assertTrue(later)
-        self.assertGreaterEqual(min(b["start"] for b in later), 60000)
+    def test_shows_fewer_lines_in_a_small_gap(self) -> None:
+        obstacles = [box(100, 500), box(560, 700)]  # 44 px libres : une ligne
+        state = self._shown(obstacles)
+        self._assert_clear(state, obstacles)
+        self.assertEqual(state["height"], 42)
+
+    def test_narrows_beside_a_small_button_on_the_right(self) -> None:
+        obstacles = [box(600, 684, left=296, right=340)]
+        state = self._shown(obstacles)
+        self._assert_clear(state, obstacles)
+        self.assertEqual((state["width"], state["top"] + state["height"]), (278, 684))
+
+    def test_no_room_shows_nothing_and_keeps_the_messages(self) -> None:
+        full = [box(0, 740)]
+        states = self._run(
+            [["advance", 9000], ["read", None],
+             ["obstacles", []], ["advance", 1500], ["read", None]], full)
+        self.assertEqual((states[0]["items"], states[0]["parked"]), (0, True))
+        self.assertGreater(states[1]["items"], 0)
+
+    def test_hidden_while_scrolling_then_placed_again(self) -> None:
+        states = self._run(
+            [["advance", 9000], ["obstacles", [box(640, 700)]], ["scroll", None], ["read", None],
+             ["advance", 300], ["read", None]])
+        self.assertTrue(states[0]["parked"])
+        self.assertFalse(states[1]["parked"])
+        self.assertEqual(states[1]["top"] + states[1]["height"], 632)
+
+    def test_content_that_shifts_is_followed(self) -> None:
+        """Sans defilement : une image qui charge deplace un bouton sous les bulles."""
+        states = self._run(
+            [["advance", 9000], ["obstacles", [box(640, 700)]], ["advance", 250], ["read", None]])
+        self.assertEqual(states[0]["top"] + states[0]["height"], 632)
+
+
+class BubbleStylesheetTests(SimpleTestCase):
+    def test_exit_never_moves_the_frame(self) -> None:
+        """Le cadre place par le script ne bouge pas : seules les lignes montent, rognees par lui."""
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        rule = css.split(".hf-feed--leaving {", 1)[1].split("}", 1)[0]
+        self.assertNotIn("transform", rule)
+
+
+class BubbleLookTests(SimpleTestCase):
+    """Bulle blanche a halo doux, police Poppins, montee sans rebond."""
+
+    def _rule(self, selector: str) -> str:
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        return css.split(selector + " {", 1)[1].split("}", 1)[0]
+
+    def test_white_bubble_with_soft_halo_and_friendly_font(self) -> None:
+        rule = self._rule("\n.hf-feed-msg")
+        self.assertIn("background: #fff", rule)
+        self.assertIn("box-shadow:", rule)
+        self.assertIn("Poppins", self._rule("\n.hf-feed-title"))
+        self.assertNotIn("text-shadow", rule)
+
+    def test_bubbles_are_fully_opaque(self) -> None:
+        """Une bulle palie laisserait voir le texte de la page a travers elle."""
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        self.assertNotIn("nth-last-of-type", css)
+
+    def test_rises_without_bounce(self) -> None:
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        self.assertNotIn("scale(", css)
+        self.assertNotIn("1.25)", css)
+
+    def test_disappears_at_once_and_fades_back(self) -> None:
+        """Un fondu a la disparition laisserait la bulle passer sur un bouton (F-269)."""
+        self.assertIn("visibility: hidden", self._rule("\n.hf-feed--off"))
+        self.assertIn("animation: hf-back", self._rule(".hf-feed:not(.hf-feed--off)"))
+
+
+class FirstMessageDelayTests(_FeedScript):
+    """F-270 : 7 secondes de page visible avant le premier message, a l'arrivee seulement."""
+
+    def _counts(self, steps: list) -> list[int]:
+        return [state["items"] for state in self._run(steps)]
+
+    def test_nothing_before_seven_seconds(self) -> None:
+        self.assertEqual(
+            self._counts([["advance", 6999], ["read", None], ["advance", 1], ["read", None]]), [0, 1])
+
+    def test_background_tab_does_not_count(self) -> None:
+        self.assertEqual(
+            self._counts([
+                ["advance", 3000], ["hidden", True], ["advance", 60000], ["read", None],
+                ["hidden", False], ["advance", 3999], ["read", None],
+                ["advance", 1], ["read", None],
+            ]), [0, 0, 1])
+
+    def test_page_opened_in_a_background_tab(self) -> None:
+        self.assertEqual(
+            self._counts([
+                ["hidden", True], ["advance", 30000], ["hidden", False],
+                ["advance", 6000], ["read", None], ["advance", 1000], ["read", None],
+            ]), [0, 1])
+
+    def test_lines_arrive_one_by_one(self) -> None:
+        # Salve a 7 s : une bulle toutes les 1,5 s.
+        self.assertEqual(
+            self._counts([
+                ["advance", 8499], ["read", None], ["advance", 1], ["read", None],
+                ["advance", 1500], ["read", None],
+            ]), [1, 2, 3])
+
+    def test_three_bubbles_stay_five_seconds_then_twenty_quiet(self) -> None:
+        # Complete a 10 s, sortie a 15 s, vide a 15,8 s, salve suivante a 35,8 s.
+        self.assertEqual(
+            self._counts([
+                ["advance", 15799], ["read", None], ["advance", 1], ["read", None],
+                ["advance", 19999], ["read", None], ["advance", 1], ["read", None],
+            ]), [3, 0, 0, 1])
+
+    def test_coming_back_later_does_not_wait_again(self) -> None:
+        self.assertEqual(
+            self._counts([
+                ["advance", 9000], ["hidden", True], ["advance", 60000], ["hidden", False],
+                ["advance", 100], ["read", None],
+            ]), [1])
+
+    def test_the_duration_is_written_once(self) -> None:
+        js = (Path(settings.BASE_DIR) / "static" / "js" / "hf-sale-feed.js").read_text("utf-8")
+        self.assertEqual(js.count("7000"), 1)
+        self.assertIn("var FIRST_DELAY_MS = 7000;", js)

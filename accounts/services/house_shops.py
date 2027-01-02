@@ -27,7 +27,7 @@ HOUSE_PAYMENT_TEXT = (
 )
 
 # 29/12/2026 : qui vend, qui livre (page de vente et confirmation).
-HOUSE_SELLER_TEXT = "Vendu par HayaFlash, livré par notre partenaire."
+HOUSE_SELLER_TEXT = "Vendu par HayaFlash, livré et encaissé par notre partenaire."
 
 
 def team_whatsapp_url() -> str:

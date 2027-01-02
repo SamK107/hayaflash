@@ -74,7 +74,7 @@ Au-delà de 10 000 FCFA dus pour une boutique, ses nouveaux imports et allocatio
 
 ## 5. Livraison
 
-La cliente lit « Vendu par HayaFlash, livré par notre partenaire. ». À convenir par écrit avec chaque grossiste,
+La cliente lit « Vendu par HayaFlash, livré et encaissé par notre partenaire. ». À convenir par écrit avec chaque grossiste,
 avant sa première livraison :
 
 - le livreur se présente **« pour HayaFlash »** ;

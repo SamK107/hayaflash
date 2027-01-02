@@ -8,6 +8,7 @@ from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.services.house_shops import HOUSE_SELLER_TEXT, team_whatsapp_url
 from accounts.services.users import normalize_phone
 from analytics.services.sale_source import record_order_source
 from analytics.services.share_links import build_order_share_urls
@@ -283,7 +284,11 @@ def resolve_client_order_page(request: HttpRequest) -> dict[str, Any]:
         # Vente fermee avant l'heure, ou pas encore ouverte.
         cta_state = "ended" if flash_sale.start_time <= timezone.now() else "closed"
 
+    house_shop = flash_sale.owner.is_house_shop
+
     return {
+        "house_seller_text": HOUSE_SELLER_TEXT if house_shop else "",
+        "team_whatsapp_url": team_whatsapp_url() if house_shop else "",
         "cta_state": cta_state,
         "page_error": page_error,
         "flash_sale_id": str(flash_sale_id),

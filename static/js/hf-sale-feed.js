@@ -1,11 +1,16 @@
 /* hf-sale-feed.js — messages flottants (/f/<slug>/ et /s/<slug>/ en vente).
  *
  * Interroge GET /f/<slug>/feed/ toutes les 20 s. Seuls de vrais evenements
- * s'affichent. Par salves : trois messages surgissent coup sur coup, restent,
- * montent ensemble et disparaissent, puis 7,5 s d'ecran libre. Les nouveautes
+ * s'affichent. Par salves : trois bulles montent une a une, restent 5 s,
+ * sortent ensemble, puis 20 s d'ecran libre. Les nouveautes
  * (commandes, changements) passent d'abord, chacune revue une fois au plus ; la
  * salve est completee par des faits en cours de la vente (disponible, promo,
  * stock). Masque pendant la saisie d'une commande. Aucune donnee de la visiteuse.
+ *
+ * F-269 : les bulles ne recouvrent jamais un element cliquable. Le cadre qui les
+ * rogne est pose dans une bande libre de l'ecran (rien ne se dessine hors de lui,
+ * entree et sortie comprises), masque pendant le defilement, et les messages
+ * attendent quand aucune bande n'est libre.
  *
  * Script classique (non differe) : hfSaleFeed doit exister avant Alpine.
  */
@@ -14,12 +19,54 @@
 
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
-  var PUSH_MS = 600;          // entre deux lignes d'une salve
-  var BURST_MS = 5000;        // duree d'une salve, avant la sortie
+  var PUSH_MS = 1500;         // entre deux bulles d'une salve
+  var HOLD_MS = 5000;         // apres la derniere bulle, avant la sortie
   var FADE_MS = 800;          // sortie vers le haut, meme valeur dans le CSS
-  var QUIET_MS = 7500;        // ecran libre entre deux salves
+  var QUIET_MS = 20000;       // ecran libre entre deux salves
+  var FIRST_DELAY_MS = 7000;  // page VISIBLE avant le premier message, a l'arrivee (F-270)
   var MAX_ITEMS = 3;
   var QUEUE_MAX = 6;
+
+  var LINE_PX = 46;           // place reservee par bulle (36 px, ecart et halo)
+  var GAP_PX = 8;             // marge autour d'un element cliquable
+  var COLUMN_LEFT = 10;       // « left » du cadre dans le CSS
+  var MIN_WIDTH = 200;        // en dessous, une ligne n'est plus lisible
+  var BOTTOM_PX = 56;         // « bottom » habituel du cadre
+  var SETTLE_MS = 200;        // fin de defilement
+  var WATCH_MS = 200;         // suivi d'une page qui bouge sans defilement
+  var RETRY_MS = 500;         // aucune place : on reessaie
+  // Tout ce qui se touche, et le bandeau du compte a rebours.
+  var CLICKABLE = 'a[href], button, input, select, textarea, label, summary, audio, video, ' +
+    '[role="button"], [tabindex]:not([tabindex="-1"]), [\\@click], [x-on\\:click], ' +
+    'img[data-hf-gallery], [data-hf-carousel], [data-hf-copy], .hf-top';
+
+  /* La bande libre la plus basse de l'ecran, ou null. */
+  function place(boxes, area) {
+    var width = area.width;
+    var right = COLUMN_LEFT + width;
+    // Un petit bouton sur le cote droit : on retrecit au lieu de le contourner.
+    boxes.forEach(function (o) {
+      var room = o.left - GAP_PX - COLUMN_LEFT;
+      if (room >= MIN_WIDTH && o.left < right) width = Math.min(width, room);
+    });
+    right = COLUMN_LEFT + width;
+    var column = boxes.filter(function (o) { return o.right > COLUMN_LEFT && o.left < right; });
+    var bottoms = [area.bottom].concat(column.map(function (o) { return o.top - GAP_PX; }))
+      .filter(function (b) { return b <= area.bottom; })
+      .sort(function (a, b) { return b - a; });
+    for (var i = 0; i < bottoms.length; i++) {
+      var bottom = bottoms[i];
+      var top = column.reduce(function (t, o) {
+        return o.top - GAP_PX < bottom ? Math.max(t, o.bottom + GAP_PX) : t;
+      }, area.top);
+      var lines = Math.min(MAX_ITEMS, Math.floor((bottom - top + 4) / LINE_PX));
+      if (lines >= 1) {
+        var height = lines * LINE_PX - 4;
+        return { top: bottom - height, height: height, width: width };
+      }
+    }
+    return null;
+  }
 
   window.hfSaleFeed = function () {
     var url = '';
@@ -39,6 +86,14 @@
     var inflight = false;
     var stopped = false;
     var seq = 0;
+    var feed = null;      // le cadre .hf-feed
+    var scrolling = false;
+    var settleTimer = null;
+    var watchTimer = null;
+    var arrived = false;              // le delai d'arrivee est ecoule
+    var arrivalLeft = FIRST_DELAY_MS; // ce qu'il reste a passer page visible
+    var arrivalSince = null;
+    var arrivalTimer = null;
 
     /* La ligne telle qu'elle est vraie MAINTENANT, ou null si elle ne l'est plus. */
     function line(entry) {
@@ -75,6 +130,7 @@
     return {
       on: false,
       off: false,         // masque pendant une saisie
+      parked: false,      // masque : defilement, ou aucune place libre
       leaving: false,     // fondu de fin de salve
       items: [],
       reduced: false,
@@ -83,6 +139,19 @@
       init: function () {
         var self = this;
         url = this.$el.dataset.feedUrl;
+        feed = this.$el.querySelector('.hf-feed');
+
+        var moving = function () {
+          scrolling = true;
+          self.parked = true;
+          clearTimeout(settleTimer);
+          settleTimer = setTimeout(function () { scrolling = false; self.reposition(); }, SETTLE_MS);
+        };
+        // « capture » : les defilements internes (carrousel) comptent aussi.
+        window.addEventListener('scroll', moving, { passive: true, capture: true });
+        window.addEventListener('touchmove', moving, { passive: true });
+        window.addEventListener('wheel', moving, { passive: true });
+        window.addEventListener('resize', moving);
 
         var motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
         if (motion) {
@@ -93,6 +162,7 @@
         }
 
         document.addEventListener('visibilitychange', function () {
+          self.arrival();
           self.halt();
           if (!document.hidden) self.poll();
         });
@@ -123,7 +193,55 @@
         }
         window.addEventListener('resize', measure);
 
+        this.arrival();
         this.poll();
+      },
+
+      /* Le delai d'arrivee ne s'ecoule que page visible. */
+      arrival: function () {
+        var self = this;
+        if (arrived) return;
+        clearTimeout(arrivalTimer);
+        if (arrivalSince !== null) arrivalLeft -= Date.now() - arrivalSince;
+        arrivalSince = null;
+        if (document.hidden) return;
+        arrivalSince = Date.now();
+        arrivalTimer = setTimeout(function () { arrived = true; self.next(); }, Math.max(0, arrivalLeft));
+      },
+
+      /* Pose le cadre dans une bande libre ; faux (et masque) s'il n'y en a pas. */
+      reposition: function () {
+        if (scrolling) return false;
+        var boxes = [];
+        Array.prototype.forEach.call(document.querySelectorAll(CLICKABLE), function (el) {
+          if (el.closest('.hf-feed')) return;
+          var r = el.getBoundingClientRect();
+          if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return;
+          if (window.getComputedStyle(el).visibility === 'hidden') return;
+          boxes.push(r);
+        });
+        var spot = place(boxes, {
+          top: 0,
+          bottom: window.innerHeight - BOTTOM_PX - this.lift,
+          width: Math.min(Math.round(window.innerWidth * 0.84), 320)
+        });
+        this.parked = !spot;
+        if (!spot) return false;
+        feed.style.bottom = 'auto';
+        feed.style.top = spot.top + 'px';
+        feed.style.height = spot.height + 'px';
+        feed.style.width = spot.width + 'px';
+        return true;
+      },
+
+      /* Tant que des messages sont affiches, la place est reverifiee. */
+      watch: function () {
+        var self = this;
+        clearTimeout(watchTimer);
+        watchTimer = setTimeout(function () {
+          self.reposition();
+          if (bursting) self.watch();
+        }, WATCH_MS);
       },
 
       hideWhileTyping: function () {
@@ -139,6 +257,7 @@
         timers = [];
         clearTimeout(waitTimer);
         waitTimer = null;
+        clearTimeout(watchTimer);
         bursting = false;
         this.leaving = false;
         this.items = [];
@@ -227,11 +346,15 @@
 
       next: function () {
         var self = this;
-        if (stopped || this.off || document.hidden || bursting || waitTimer || !data) return;
+        if (!arrived || stopped || this.off || document.hidden || bursting || waitTimer || !data) return;
         if (!queue.length && !data.messages.length) return;
         var wait = quietUntil - Date.now();
         if (wait > 0) {
           waitTimer = setTimeout(function () { waitTimer = null; self.next(); }, wait);
+          return;
+        }
+        if (!this.reposition()) {   // aucune place : les messages restent en file
+          waitTimer = setTimeout(function () { waitTimer = null; self.next(); }, RETRY_MS);
           return;
         }
         this.burst();
@@ -247,6 +370,7 @@
         fill(batch);
         if (!batch.length) return;
         bursting = true;
+        this.watch();
         this.push(batch[0]);
         batch.slice(1).forEach(function (entry, i) {
           timers.push(setTimeout(function () { self.push(entry); }, (i + 1) * PUSH_MS));
@@ -254,7 +378,7 @@
         timers.push(setTimeout(function () {
           self.leaving = true;
           timers.push(setTimeout(function () { self.end(batch); }, FADE_MS));
-        }, BURST_MS));
+        }, (batch.length - 1) * PUSH_MS + HOLD_MS));
       },
 
       push: function (entry) {

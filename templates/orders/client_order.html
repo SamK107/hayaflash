@@ -46,6 +46,7 @@
       {% endwith %}
       <div class="p-4">
         <h1 class="text-xl font-bold text-gray-900">{{ product.name }}</h1>
+        {% if house_seller_text %}{% include "partials/_partner_notice.html" %}{% endif %}
         {% if product.description %}
         <div class="mt-1">{% include "partials/_description.html" with text=product.description css="text-gray-500 text-sm" %}</div>
         {% endif %}
