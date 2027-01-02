@@ -22,6 +22,7 @@
  *   data-hf-interest="slug"          + data-hf-interest-sfx : formulaire
  *                                    d'interet (submitInterest, hf-public.js)
  *   data-hf-nav-prefix="?a=1&b="     <select> : navigue vers prefix + valeur
+ *   input[data-hf-password]          ajoute l'oeil afficher / masquer
  *   img[data-zoom]                   double-clic -> lightbox plein ecran
  */
 (function () {
@@ -149,6 +150,60 @@
       dot.style.opacity = i === current ? '1' : '.45';
     });
   }, true);
+
+  /* ── Mot de passe : oeil afficher / masquer ── */
+  function svgNode(name, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+
+  function eyeIcon() {
+    var svg = svgNode('svg', {
+      width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    });
+    svg.appendChild(svgNode('path', { d: 'M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z' }));
+    svg.appendChild(svgNode('circle', { cx: 12, cy: 12, r: 3 }));
+    // Barre oblique, visible seulement quand le mot de passe est affiche.
+    svg.appendChild(svgNode('path', { d: 'M3 3l18 18', 'data-hf-slash': '' }));
+    return svg;
+  }
+
+  function setRevealed(input, btn, shown) {
+    input.type = shown ? 'text' : 'password';
+    btn.querySelector('[data-hf-slash]').style.display = shown ? '' : 'none';
+    btn.setAttribute('aria-label', shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+    btn.setAttribute('aria-pressed', shown ? 'true' : 'false');
+  }
+
+  function addReveal(input) {
+    var wrap = document.createElement('div');
+    wrap.style.position = 'relative';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    input.style.paddingRight = '3rem';
+    // Une fois affiche, le champ est un champ texte : pas de majuscule ni de correction.
+    input.setAttribute('autocapitalize', 'none');
+    input.setAttribute('autocorrect', 'off');
+    input.spellcheck = false;
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = 'position:absolute;top:0;bottom:0;right:0;width:3rem;display:flex;'
+      + 'align-items:center;justify-content:center;color:#6B7280';
+    btn.appendChild(eyeIcon());
+    setRevealed(input, btn, false);
+    // Garde le curseur dans le champ (et le clavier ouvert sur telephone).
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    btn.addEventListener('click', function () { setRevealed(input, btn, input.type === 'password'); });
+    wrap.appendChild(btn);
+    if (input.form) {
+      input.form.addEventListener('submit', function () { setRevealed(input, btn, false); });
+    }
+  }
+
+  document.querySelectorAll('input[data-hf-password]').forEach(addReveal);
 
   /* ── Actions declaratives data-hf-* ── */
   function flashCopied(btn) {
