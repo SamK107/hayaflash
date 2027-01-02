@@ -1,10 +1,11 @@
 {% load static %}{% comment %}
-Messages flottants sans fond (bas gauche) d'une vente EN COURS. Attend :
+Messages flottants en bulles blanches (bas gauche) d'une vente EN COURS. Attend :
   feed_sale  : la vente en cours ;
   load_buyer : vrai si la page ne charge pas deja hf-live-pulse.js.
 A inclure dans {% block extra_js %}. Messages poses avec x-text uniquement (noms saisis par les vendeurs).
 Aucune donnee par visiteur dans ce HTML : compatible avec le cache public de la page.
-{% endcomment %}<link rel="stylesheet" href="{% static 'css/hf-sale-feed.css' %}">
+{% endcomment %}<link rel="stylesheet" href="{% static 'fonts/poppins/poppins.css' %}">
+<link rel="stylesheet" href="{% static 'css/hf-sale-feed.css' %}">
 <div x-data="hfSaleFeed()" data-feed-url="{% url 'flash_sale_feed' slug=feed_sale.public_slug %}">
   {# Reserve de defilement : le bas de la page peut toujours passer au-dessus des bulles. #}
   <div class="hf-feed-spacer" x-show="on" x-cloak aria-hidden="true"></div>
@@ -13,7 +14,7 @@ Aucune donnee par visiteur dans ce HTML : compatible avec le cache public de la 
        :style="{ '--hf-feed-lift': lift + 'px' }">
     <template x-for="(m, i) in items" :key="m.key">
       {# La ligne garde sa place par le bas : une nouvelle pousse les precedentes. #}
-      <div class="hf-feed-slot" :style="{ transform: 'translateY(-' + ((items.length - 1 - i) * 46) + 'px)' }">
+      <div class="hf-feed-slot" :style="{ transform: 'translateY(-' + ((items.length - 1 - i) * 44) + 'px)' }">
         <p class="hf-feed-msg" :class="'hf-feed-msg--' + m.kind">
           <img class="hf-feed-bolt" src="{% static 'img/brand/bolt.svg' %}" alt="" width="24" height="24">
           <span class="hf-feed-text"><span class="hf-feed-title" x-text="m.title"></span><span class="hf-feed-detail" x-text="m.detail"></span></span>

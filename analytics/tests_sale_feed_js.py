@@ -111,6 +111,36 @@ class BubbleStylesheetTests(SimpleTestCase):
         self.assertNotIn("transform", rule)
 
 
+class BubbleLookTests(SimpleTestCase):
+    """Bulle blanche a halo doux, police Poppins, montee sans rebond."""
+
+    def _rule(self, selector: str) -> str:
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        return css.split(selector + " {", 1)[1].split("}", 1)[0]
+
+    def test_white_bubble_with_soft_halo_and_friendly_font(self) -> None:
+        rule = self._rule("\n.hf-feed-msg")
+        self.assertIn("background: #fff", rule)
+        self.assertIn("box-shadow:", rule)
+        self.assertIn("Poppins", self._rule("\n.hf-feed-title"))
+        self.assertNotIn("text-shadow", rule)
+
+    def test_bubbles_are_fully_opaque(self) -> None:
+        """Une bulle palie laisserait voir le texte de la page a travers elle."""
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        self.assertNotIn("nth-last-of-type", css)
+
+    def test_rises_without_bounce(self) -> None:
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "hf-sale-feed.css").read_text("utf-8")
+        self.assertNotIn("scale(", css)
+        self.assertNotIn("1.25)", css)
+
+    def test_disappears_at_once_and_fades_back(self) -> None:
+        """Un fondu a la disparition laisserait la bulle passer sur un bouton (F-269)."""
+        self.assertIn("visibility: hidden", self._rule("\n.hf-feed--off"))
+        self.assertIn("animation: hf-back", self._rule(".hf-feed:not(.hf-feed--off)"))
+
+
 class FirstMessageDelayTests(_FeedScript):
     """F-270 : 7 secondes de page visible avant le premier message, a l'arrivee seulement."""
 
@@ -136,12 +166,21 @@ class FirstMessageDelayTests(_FeedScript):
                 ["advance", 6000], ["read", None], ["advance", 1000], ["read", None],
             ]), [0, 1])
 
-    def test_rhythm_between_bursts_is_unchanged(self) -> None:
-        # Salve a 7 s : 5 s d'affichage, 0,8 s de sortie, 7,5 s libres -> suivante a 20,3 s.
+    def test_lines_arrive_one_by_one(self) -> None:
+        # Salve a 7 s : une bulle toutes les 1,5 s.
         self.assertEqual(
             self._counts([
-                ["advance", 20299], ["read", None], ["advance", 1], ["read", None],
-            ]), [0, 1])
+                ["advance", 8499], ["read", None], ["advance", 1], ["read", None],
+                ["advance", 1500], ["read", None],
+            ]), [1, 2, 3])
+
+    def test_three_bubbles_stay_five_seconds_then_twenty_quiet(self) -> None:
+        # Complete a 10 s, sortie a 15 s, vide a 15,8 s, salve suivante a 35,8 s.
+        self.assertEqual(
+            self._counts([
+                ["advance", 15799], ["read", None], ["advance", 1], ["read", None],
+                ["advance", 19999], ["read", None], ["advance", 1], ["read", None],
+            ]), [3, 0, 0, 1])
 
     def test_coming_back_later_does_not_wait_again(self) -> None:
         self.assertEqual(

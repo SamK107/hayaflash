@@ -227,7 +227,7 @@ def scenario(run: Run, page, base, sale) -> None:
         page.evaluate("y => window.scrollTo(0, y)", y)
         page.wait_for_timeout(600)
         avant = page.evaluate("() => window.__sonde.visibles")
-        page.wait_for_timeout(13000)
+        page.wait_for_timeout(30000)
         places[y] = page.evaluate("() => window.__sonde.visibles") > avant
     etat = page.evaluate(ETAT)
     run.check(not etat["hits"], f"aucune bulle sur un élément cliquable ({etat['visibles']} images "

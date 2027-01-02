@@ -1,8 +1,8 @@
 /* hf-sale-feed.js — messages flottants (/f/<slug>/ et /s/<slug>/ en vente).
  *
  * Interroge GET /f/<slug>/feed/ toutes les 20 s. Seuls de vrais evenements
- * s'affichent. Par salves : trois messages surgissent coup sur coup, restent,
- * montent ensemble et disparaissent, puis 7,5 s d'ecran libre. Les nouveautes
+ * s'affichent. Par salves : trois bulles montent une a une, restent 5 s,
+ * sortent ensemble, puis 20 s d'ecran libre. Les nouveautes
  * (commandes, changements) passent d'abord, chacune revue une fois au plus ; la
  * salve est completee par des faits en cours de la vente (disponible, promo,
  * stock). Masque pendant la saisie d'une commande. Aucune donnee de la visiteuse.
@@ -19,15 +19,15 @@
 
   var POLL_MS = 20000;
   var MAX_POLL_MS = 120000;
-  var PUSH_MS = 600;          // entre deux lignes d'une salve
-  var BURST_MS = 5000;        // duree d'une salve, avant la sortie
+  var PUSH_MS = 1500;         // entre deux bulles d'une salve
+  var HOLD_MS = 5000;         // apres la derniere bulle, avant la sortie
   var FADE_MS = 800;          // sortie vers le haut, meme valeur dans le CSS
-  var QUIET_MS = 7500;        // ecran libre entre deux salves
+  var QUIET_MS = 20000;       // ecran libre entre deux salves
   var FIRST_DELAY_MS = 7000;  // page VISIBLE avant le premier message, a l'arrivee (F-270)
   var MAX_ITEMS = 3;
   var QUEUE_MAX = 6;
 
-  var LINE_PX = 46;           // pas d'une ligne (36 px + 10), meme valeur que dans le gabarit
+  var LINE_PX = 46;           // place reservee par bulle (36 px, ecart et halo)
   var GAP_PX = 8;             // marge autour d'un element cliquable
   var COLUMN_LEFT = 10;       // « left » du cadre dans le CSS
   var MIN_WIDTH = 200;        // en dessous, une ligne n'est plus lisible
@@ -378,7 +378,7 @@
         timers.push(setTimeout(function () {
           self.leaving = true;
           timers.push(setTimeout(function () { self.end(batch); }, FADE_MS));
-        }, BURST_MS));
+        }, (batch.length - 1) * PUSH_MS + HOLD_MS));
       },
 
       push: function (entry) {

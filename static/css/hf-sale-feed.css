@@ -1,6 +1,6 @@
 /* Messages flottants (templates/analytics/partials/_sale_feed.html).
-   Feuille dediee, independante du build Tailwind fige. Sans fond : gris-bleu cerne
-   de blanc, lisible sur la page blanche, un bouton rouge ou une photo. Seuls
+   Feuille dediee, independante du build Tailwind fige. Bulle blanche a halo doux :
+   elle masque ce qui passe dessous au lieu de s'y meler. Seuls
    transform et opacity bougent (fluide sur un petit telephone). */
 
 .hf-feed-spacer { height: calc(200px + env(safe-area-inset-bottom, 0px)); }
@@ -19,7 +19,11 @@
 }
 /* Les messages ne captent jamais un toucher : les boutons dessous restent utilisables. */
 .hf-feed, .hf-feed * { pointer-events: none; }
+/* Disparition immediate (un fondu passerait sur un bouton pendant le defilement),
+   retour en fondu. */
 .hf-feed--off { visibility: hidden; }
+.hf-feed:not(.hf-feed--off) { animation: hf-back .35s ease-out; }
+@keyframes hf-back { from { opacity: 0; } }
 /* Sortie : les lignes montent et s'effacent (.8s = FADE_MS). Le cadre, place par le
    script hors de tout bouton, ne bouge pas : il rogne ce qui en sortirait (F-269). */
 .hf-feed--leaving {
@@ -33,42 +37,43 @@
 
 .hf-feed-slot {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  max-width: 100%;
-  transition: transform .28s cubic-bezier(.2, .8, .3, 1);
+  left: 5px;                 /* marge pour le halo, rogne par le cadre sinon */
+  bottom: 5px;
+  max-width: calc(100% - 10px);
+  transition: transform .6s ease-in-out;
 }
-/* Les plus anciennes palissent en montant. */
-.hf-feed-slot:nth-last-of-type(3) { opacity: .8; }
-
 .hf-feed-msg {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
+  width: fit-content;        /* ajustee au texte : cache le moins possible */
+  max-width: 100%;
   height: 36px;
   margin: 0;
+  padding: 0 14px 0 8px;
   white-space: nowrap;
-  /* Halo epais : il efface juste ce qui passe derriere les lettres, sans pastille. */
-  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff, 0 0 6px #fff,
-               0 0 9px #fff, 0 0 9px #fff, 0 0 12px #fff, 0 0 12px #fff;
-  animation: hf-pop .18s .12s cubic-bezier(.2, .9, .3, 1.25) both;  /* laisse monter la precedente */
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, .06), 0 1px 4px rgba(15, 23, 42, .2);
+  animation: hf-pop .6s ease-out both;
 }
 @keyframes hf-pop {
-  from { opacity: 0; transform: translateY(10px) scale(.92); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-.hf-feed-bolt { flex: none; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff); }
+.hf-feed-bolt { flex: none; }
 .hf-feed-text { min-width: 0; display: block; line-height: 17px; }
 .hf-feed-title,
 .hf-feed-detail { display: block; overflow: hidden; text-overflow: ellipsis; }
-.hf-feed-title { font-size: 13px; font-weight: 600; color: #475569; }
-.hf-feed-detail { font-size: 13px; font-weight: 500; color: #64748B; }
+.hf-feed-title { font-family: 'Poppins', 'Inter', sans-serif; font-size: 13px; font-weight: 700; color: #0F172A; }
+.hf-feed-detail { font-size: 13px; font-weight: 500; color: #475569; }
 
 /* Animations reduites : les lignes apparaissent sans mouvement. */
 .hf-feed--reduced .hf-feed-slot, .hf-feed--reduced { transition: none; transform: none; }
-.hf-feed--reduced .hf-feed-msg { animation: none; }
+.hf-feed--reduced:not(.hf-feed--off), .hf-feed--reduced .hf-feed-msg { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .hf-feed, .hf-feed-slot { transition: none; }
+  .hf-feed:not(.hf-feed--off) { animation: none; }
   .hf-feed--leaving .hf-feed-msg { translate: none; }
   .hf-feed-msg { animation: none; }
 }
