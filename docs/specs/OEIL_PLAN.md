@@ -5,4 +5,4 @@
 - [x] Bouton dans `static/js/hf-base.js`
 - [x] Vérification dans le navigateur
 - [x] ruff + une suite complète chronométrée
-- [ ] Suite complète à repasser avant toute fusion (correctif `innerHTML` fait après le dernier passage)
+- [x] Suite complète à repasser avant toute fusion (correctif `innerHTML` fait après le dernier passage) : repassée sur `4b4c4fc`, 3551 réussis, 10 ignorés, 0 échec, 13 min 43
